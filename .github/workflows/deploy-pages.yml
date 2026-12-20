@@ -47,6 +47,8 @@ jobs:
         run: |
           make dst
           test -s dst/doc/resume.pdf
+          test -s dst/doc/courses_grad.pdf
+          test -s dst/doc/courses_grad.svg
           test -s dst/doc/courses_undergrad.pdf
           test -s dst/doc/courses_undergrad.svg
 

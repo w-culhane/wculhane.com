@@ -4,6 +4,9 @@ Format: `[CREDITS] COURSE CODE: COURSE NAME`
 
 ## Graduate
 
+Also available in flowchart form:
+[SVG](/doc/courses_grad.svg) [PDF](/doc/courses_grad.pdf) [SRC](https://github.com/w-culhane/courses-flowchart)
+
 ### Computer architecture
 
 - [3] [ECE 506](https://catalog.ncsu.edu/search/?P=%22ECE%20506%22): Architecture of Parallel Computers
