@@ -741,8 +741,6 @@
           legendNode: legend,
         });
 
-      figure.classList.add("is-enhanced");
-
       const viewer = new HtmlPanZoomViewer({
         stage,
         scene,
@@ -761,6 +759,8 @@
         wheelRequiresModifier: true,
         onExpand: openLightbox,
       });
+
+      figure.classList.add("is-enhanced");
 
       figure.addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-action]");

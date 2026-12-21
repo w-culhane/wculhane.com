@@ -719,6 +719,12 @@ def build_site(
                             head_extra_lines.append(
                                 f'  <link rel="preload" href="/fonts/{font_name}" as="font" type="font/woff2" crossorigin>'
                             )
+                head_extra_lines.append(
+                    '  <script>document.documentElement.classList.add("js");</script>'
+                )
+                head_extra_lines.append(
+                    '  <script src="/js/flowchart.js" defer onerror="document.documentElement.classList.remove(\'js\')"></script>'
+                )
             head_extra = "\n".join(head_extra_lines) + ("\n" if head_extra_lines else "")
 
             document = (

@@ -12,5 +12,3 @@ aliases = ["/courses.html"]
 ## Undergraduate
 
 <!-- courses:undergrad degree="B.S. Computer Engineering & B.S. Chemical Engineering" school="Montana State University" school_url="https://www.montana.edu/" year="2024" catalog="https://catalog.montana.edu/search/?P=%22{code}%22" group_label="Coursework by subject area" title="Undergraduate coursework flowchart" focus="0.56,0.12" -->
-
-<script src="/js/flowchart.js" defer></script>

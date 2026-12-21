@@ -328,6 +328,10 @@ footer {
     max-height: 62vh;
 }
 
+.js .flowchart-stage {
+    overflow: hidden;
+}
+
 .flowchart.is-enhanced .flowchart-stage {
     overflow: hidden;
     cursor: grab;
@@ -352,11 +356,16 @@ footer {
     font-family: "Iosevka Curly Slab", "Iosevka Fallback", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
+.js .flowchart-scene,
 .flowchart.is-enhanced .flowchart-scene,
 .flowchart-dialog-stage .flowchart-scene {
     position: absolute;
     top: 0;
     left: 0;
+}
+
+.js .flowchart:not(.is-enhanced) .flowchart-scene {
+    visibility: hidden;
 }
 
 .flowchart-edges {
@@ -809,9 +818,14 @@ footer {
     gap: 0.35em;
 }
 
+.js .flowchart-controls,
 .is-enhanced .flowchart-controls,
 .flowchart-dialog .flowchart-controls {
     display: inline-flex;
+}
+
+.js .flowchart:not(.is-enhanced) .flowchart-controls {
+    visibility: hidden;
 }
 
 .flowchart-zoom {
@@ -962,8 +976,13 @@ footer {
     font-size: 0.85em;
 }
 
+.js .course-groups-toggle,
 .is-enhanced .course-groups-toggle {
     display: inline-block;
+}
+
+.js .course-groups:not(.is-enhanced) .course-groups-toggle {
+    visibility: hidden;
 }
 
 .course-group {
