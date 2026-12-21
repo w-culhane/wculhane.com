@@ -1,4 +1,4 @@
 [submodule "src/doc"]
 	path = src/doc
-	url = https://github.com/w-culhane/wculhane.com-doc.git
+	url = ssh://git@github.com/w-culhane/wculhane.com-doc.git
 	branch = tonic
