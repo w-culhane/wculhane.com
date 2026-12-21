@@ -209,6 +209,16 @@ pre code {
     padding: 0;
 }
 
+footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1em;
+    margin-top: 4em;
+    color: var(--muted);
+    font-size: 0.9em;
+}
+
 @media (min-width: 48em) {
     main > p,
     main > ul,
