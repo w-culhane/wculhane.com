@@ -25,17 +25,23 @@ jobs:
       - name: Check out the site
         uses: actions/checkout@v6
 
-      # The resume flake input is private. RESUME_DEPLOY_KEY must be a
-      # read-only SSH deploy key registered on w-culhane/resume.
-      - name: Configure SSH for private flake inputs
+      # The resume flake input (and its resume-template submodule) are private.
+      # RESUME_TOKEN must be a fine-grained PAT with Contents: Read on both
+      # w-culhane/resume and w-culhane/resume-template.
+      - name: Configure git auth for private flake inputs
         env:
-          RESUME_DEPLOY_KEY: ${{ secrets.RESUME_DEPLOY_KEY }}
+          RESUME_TOKEN: ${{ secrets.RESUME_TOKEN }}
         run: |
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          printf '%s\n' "$RESUME_DEPLOY_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H github.com >> ~/.ssh/known_hosts
+          if [ -z "$RESUME_TOKEN" ]; then
+            echo "RESUME_TOKEN secret is not set" >&2
+            exit 1
+          fi
+          git config --global \
+            "url.https://x-access-token:${RESUME_TOKEN}@github.com/w-culhane/.insteadOf" \
+            "ssh://git@github.com/w-culhane/"
+          git config --global --add \
+            "url.https://x-access-token:${RESUME_TOKEN}@github.com/w-culhane/.insteadOf" \
+            "git@github.com:w-culhane/"
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
