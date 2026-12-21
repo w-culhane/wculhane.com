@@ -378,10 +378,21 @@ footer {
     overflow: visible;
 }
 
+/* Lines take their starting course's group color, if it has one. */
+.fc-edge-group {
+    --fc-line: var(--fc-line-dark, var(--fc-edge));
+}
+
+@media (prefers-color-scheme: light) {
+    .fc-edge-group {
+        --fc-line: var(--fc-line-light, var(--fc-edge));
+    }
+}
+
 .fc-edge {
     fill: none;
-    stroke: var(--fc-edge);
-    stroke-width: 1.15;
+    stroke: var(--fc-line);
+    stroke-width: 1.4;
     vector-effect: non-scaling-stroke;
 }
 
@@ -391,7 +402,7 @@ footer {
 
 .fc-arrow,
 .fc-junction {
-    fill: var(--fc-edge);
+    fill: var(--fc-line);
     stroke: none;
 }
 

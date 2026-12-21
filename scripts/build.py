@@ -370,6 +370,13 @@ def render_courses_section(
         g["name"]: (g["color"], g.get("dark_color", "#0e0e0e")) for g in groups
     }
 
+    line_styles = {
+        g["name"]: f'style="--fc-line-light:{html.escape(g["line_color"], quote=True)};'
+        f'--fc-line-dark:{html.escape(g["dark_line_color"], quote=True)};" '
+        for g in groups
+        if g.get("line_color") and g.get("dark_line_color")
+    }
+
     degree = attrs.get("degree", "")
     school = attrs.get("school", "")
     school_url = attrs.get("school_url", "")
@@ -425,7 +432,7 @@ def render_courses_section(
             else ""
         )
         svg_parts.append(
-            f'<g class="fc-edge-group" '
+            f'<g class="fc-edge-group" {line_styles.get(from_g, "")}'
             f'data-from-group="{html.escape(from_g, quote=True)}" '
             f'data-to-group="{html.escape(to_g, quote=True)}">'
             f'<path class="{cls}" d="{html.escape(edge["d"], quote=True)}"/>'
@@ -435,10 +442,10 @@ def render_courses_section(
         from_g = course_group.get(str(junction.get("from", "")), "")
         to_g = str(junction.get("group", ""))
         svg_parts.append(
-            f'<circle class="fc-edge-group fc-junction" '
+            f'<circle class="fc-edge-group fc-junction" {line_styles.get(from_g, "")}'
             f'data-from-group="{html.escape(from_g, quote=True)}" '
             f'data-to-group="{html.escape(to_g, quote=True)}" '
-            f'cx="{junction["x"]}" cy="{junction["y"]}" r="2"/>'
+            f'cx="{junction["x"]}" cy="{junction["y"]}" r="3"/>'
         )
 
     edges_svg = (
@@ -512,16 +519,18 @@ def render_courses_section(
         '<span class="fc-legend-card-title">Title</span>'
         "</span>"
     )
-    arrows_html = (
-        '<span class="fc-legend-arrows">'
+    # Only the line types this chart uses.
+    arrow_items = "".join(
         '<span class="fc-legend-item">'
-        '<span class="fc-legend-line fc-legend-line--prereq" aria-hidden="true"></span>'
-        "prerequisite</span>"
-        '<span class="fc-legend-item">'
-        '<span class="fc-legend-line fc-legend-line--coreq" aria-hidden="true"></span>'
-        "corequisite</span>"
-        "</span>"
+        f'<span class="fc-legend-line fc-legend-line--{kind}" aria-hidden="true"></span>'
+        f"{label}</span>"
+        for kind, label, is_coreq in (
+            ("prereq", "prerequisite", False),
+            ("coreq", "corequisite", True),
+        )
+        if any(bool(edge.get("is_coreq")) == is_coreq for edge in edges)
     )
+    arrows_html = f'<span class="fc-legend-arrows">{arrow_items}</span>'
     group_chips: list[str] = []
     for g in groups:
         light_c, dark_c = g["color"], g.get("dark_color", "#0e0e0e")
