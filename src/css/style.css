@@ -1,20 +1,47 @@
+:root {
+    color-scheme: dark light;
+    --bg: #000;
+    --fg: #fff;
+    --border: #333;
+    --code-bg: #1c1c1c;
+    --link: #e00;
+    --link-hover-fg: #000;
+    --visited: #bbb;
+    --sel-bg: #ff0;
+    --sel-fg: #000;
+}
+
+@media (prefers-color-scheme: light) {
+    :root {
+        --bg: #fff;
+        --fg: #000;
+        --border: #ccc;
+        --code-bg: #eaeaea;
+        --link: #a00;
+        --link-hover-fg: #fff;
+        --visited: #555;
+        --sel-bg: #000;
+        --sel-fg: #fff;
+    }
+}
+
 html {
     margin: 1em auto;
     max-width: 40em;
-    color: white;
-    background: black;
+    color: var(--fg);
+    background: var(--bg);
 }
 
 pre {
-    border: 2px dotted black;
-    background-color: #222;
+    border: 2px dotted var(--bg);
+    background-color: var(--code-bg);
     overflow: auto;
     text-overflow: clip;
 }
 
 ::selection {
-    color: black;
-    background: yellow;
+    color: var(--sel-fg);
+    background: var(--sel-bg);
 }
 
 #logo {
@@ -31,58 +58,24 @@ h1::before { content: "* "; }
 h2::before { content: "** "; }
 h3::before { content: "*** "; }
 
-a, a:link { color: #e00; }
-a:visited { color: #bbb; }
+a, a:link { color: var(--link); }
+a:visited { color: var(--visited); }
 
 a:hover {
-    background-color: #e00;
-    color: #000;
+    background-color: var(--link);
+    color: var(--link-hover-fg);
     text-decoration: none;
 }
 
 a:visited:hover {
-    background-color: #bbb;
-    color: #000;
+    background-color: var(--visited);
+    color: var(--link-hover-fg);
 }
 
 code {
-    background-color: #222;
+    background-color: var(--code-bg);
 }
 
 ul {
     list-style-type: square;
-}
-
-@media (prefers-color-scheme: light) {
-    html {
-	color: black;
-	background: white;
-    }
-
-    pre {
-	border: 2px dotted white;
-	background-color: #ddd;
-    }
-
-    ::selection {
-	color: white;
-	background: black;
-    }
-
-    a, a:link { color: #a00; }
-    a:visited { color: #555; }
-
-    a:hover {
-	background-color: #a00;
-	color: #fff;
-    }
-
-    a:visited:hover {
-	background-color: #555;
-	color: #fff;
-    }
-
-    code {
-	background-color: #ddd;
-    }
 }
