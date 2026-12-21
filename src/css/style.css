@@ -151,8 +151,16 @@ ol {
     padding-left: 1.5em;
 }
 
+li {
+    line-height: 1.45;
+}
+
 li + li {
-    margin-top: 0.25em;
+    margin-top: 0.4em;
+}
+
+ul li::marker {
+    color: var(--muted);
 }
 
 a,
