@@ -208,6 +208,22 @@ def alias_output_rel(alias: str) -> Path:
     return Path(stripped)
 
 
+def mark_active_nav(document: str, url_path: str) -> str:
+    """Add aria-current="page" to the matching link inside <nav>."""
+
+    def replace_nav(match: re.Match[str]) -> str:
+        nav_html = match.group(0)
+        escaped_href = re.escape(html.escape(url_path, quote=True))
+        return re.sub(
+            rf'(<a\s+href="{escaped_href}")>',
+            r'\1 aria-current="page">',
+            nav_html,
+            count=1,
+        )
+
+    return re.sub(r"<nav(?:\s[^>]*)?>.*?</nav>", replace_nav, document, count=1, flags=re.DOTALL)
+
+
 def render_head_meta(
     *,
     full_title: str,
@@ -346,6 +362,7 @@ def build_site(
                 .replace("{{head_meta}}", head_meta)
                 .replace("{{content}}", rendered_body)
             )
+            document = mark_active_nav(document, url_path)
             if live_reload:
                 document = document.replace("</body>", f"{LIVE_RELOAD_SNIPPET}</body>")
 

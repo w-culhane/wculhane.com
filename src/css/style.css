@@ -65,6 +65,12 @@ nav {
     gap: 0.25em 1.25em;
 }
 
+nav a[aria-current="page"] {
+    font-weight: bold;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+}
+
 h1,
 h2,
 h3 {
