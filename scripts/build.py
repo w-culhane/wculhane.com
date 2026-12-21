@@ -6,8 +6,10 @@ from __future__ import annotations
 import argparse
 import html
 import http.server
+import json
 import posixpath
 import re
+import shlex
 import shutil
 import sys
 import tempfile
@@ -313,6 +315,325 @@ def format_title(page_title: str, site_title: str) -> str:
     return f"{page_title} — {site_title}"
 
 
+COURSES_PLACEHOLDER_RE = re.compile(
+    r"<!--\s*courses:([a-zA-Z0-9_-]+)\s+(.*?)\s*-->", re.DOTALL
+)
+COURSE_CODE_SORT_RE = re.compile(r"^([A-Za-z]+)\s+(\d+)(.*)$")
+FLOWCHART_SRC_URL = "https://github.com/w-culhane/courses-flowchart"
+
+
+def _course_sort_key(course: dict[str, Any]) -> tuple[str, int, str]:
+    code = str(course["code"])
+    match = COURSE_CODE_SORT_RE.match(code)
+    if not match:
+        return (code, 0, "")
+    return (match.group(1), int(match.group(2)), match.group(3))
+
+
+def _parse_kv_attrs(raw: str) -> dict[str, str]:
+    attrs: dict[str, str] = {}
+    for token in shlex.split(raw):
+        if "=" not in token:
+            raise ValueError(f"Invalid courses directive token: {token!r}")
+        key, val = token.split("=", 1)
+        attrs[key] = val
+    return attrs
+
+
+def _format_degree_name(name: str) -> str:
+    escaped = html.escape(name)
+    return re.sub(r"\b([BM]\.S\.) ", r"\1&nbsp;", escaped)
+
+
+def render_courses_section(
+    chart_name: str, attrs: dict[str, str], doc_dir: Path | None
+) -> str:
+    if doc_dir is None:
+        raise ValueError(
+            f"Page uses <!-- courses:{chart_name} ... --> but --doc-dir was not provided"
+        )
+    json_path = doc_dir / f"courses_{chart_name}.json"
+    if not json_path.is_file():
+        raise FileNotFoundError(f"Course layout JSON not found: {json_path}")
+
+    data = json.loads(json_path.read_text(encoding="utf-8"))
+    width = data["width"]
+    height = data["height"]
+    groups = data["groups"]
+    terms = data["terms"]
+    courses = data["courses"]
+    edges = data["edges"]
+    timeline_edges = data.get("timeline_edges", [])
+
+    group_colors = {
+        g["name"]: (g["color"], g.get("dark_color", "#0e0e0e")) for g in groups
+    }
+
+    degree = attrs.get("degree", "")
+    school = attrs.get("school", "")
+    school_url = attrs.get("school_url", "")
+    year = attrs.get("year", "")
+    catalog_tpl = attrs.get("catalog", "")
+    group_label = attrs.get("group_label", "Coursework")
+    focus = attrs.get("focus", "0,0")
+    title_attr = attrs.get("title", f"{chart_name.capitalize()} coursework flowchart")
+
+    total_courses = len(courses)
+    total_credits = sum(int(c["credits"]) for c in courses)
+
+    def catalog_href(code: str) -> str:
+        if not catalog_tpl:
+            return ""
+        return catalog_tpl.replace("{code}", urllib.parse.quote(code))
+
+    # 1. Degree summary header
+    school_html = (
+        f'<a href="{html.escape(school_url, quote=True)}">{html.escape(school)}</a>'
+        if school_url
+        else html.escape(school)
+    )
+    year_html = f"&nbsp;({html.escape(year)})" if year else ""
+    degree_html = (
+        '<div class="degree-info">\n'
+        f'  <div class="degree-name">{_format_degree_name(degree)}</div>\n'
+        '  <div class="degree-meta">\n'
+        f"    <span>{school_html}{year_html}</span>\n"
+        f'    <span class="degree-stats">{total_courses} courses &middot; {total_credits} cr</span>\n'
+        "  </div>\n"
+        "</div>"
+    )
+
+    # 2. SVG edges layer
+    course_group = {str(c["id"]): str(c["group"]) for c in courses}
+    svg_parts: list[str] = []
+    for te in timeline_edges:
+        svg_parts.append(
+            f'<path class="fc-timeline-edge" d="{html.escape(te["d"], quote=True)}"/>'
+        )
+        if te.get("arrow"):
+            svg_parts.append(
+                f'<polygon class="fc-timeline-arrow" points="{html.escape(te["arrow"], quote=True)}"/>'
+            )
+    for edge in edges:
+        cls = "fc-edge fc-edge--coreq" if edge.get("is_coreq") else "fc-edge"
+        from_g = course_group.get(str(edge.get("from", "")), "")
+        to_g = course_group.get(str(edge.get("to", "")), "")
+        arrow_svg = (
+            f'<polygon class="fc-arrow" points="{html.escape(edge["arrow"], quote=True)}"/>'
+            if edge.get("arrow")
+            else ""
+        )
+        svg_parts.append(
+            f'<g class="fc-edge-group" '
+            f'data-from-group="{html.escape(from_g, quote=True)}" '
+            f'data-to-group="{html.escape(to_g, quote=True)}">'
+            f'<path class="{cls}" d="{html.escape(edge["d"], quote=True)}"/>'
+            f"{arrow_svg}</g>"
+        )
+
+    edges_svg = (
+        f'<svg class="flowchart-edges" viewBox="0 0 {width} {height}" '
+        f'width="{width}" height="{height}" aria-hidden="true">'
+        + "".join(svg_parts)
+        + "</svg>"
+    )
+
+    # 3. Term headers
+    term_nodes: list[str] = []
+    for term in terms:
+        t_name = html.escape(term["name"])
+        t_cr = int(term["credits"])
+        for hdr in term["headers"]:
+            cls = "fc-term" if hdr.get("show_credits") else "fc-term fc-term--bottom"
+            cr_html = (
+                f'<div class="fc-term-cr">{t_cr} credits</div>'
+                if hdr.get("show_credits")
+                else ""
+            )
+            term_nodes.append(
+                f'<div class="{cls}" style="--x:{hdr["x"]}px;--y:{hdr["y"]}px;'
+                f'--w:{hdr["w"]}px;--h:{hdr["h"]}px;">'
+                f'<div class="fc-term-name">{t_name}</div>{cr_html}</div>'
+            )
+
+    # 4. Course cards
+    card_nodes: list[str] = []
+    for course in courses:
+        code = str(course["code"])
+        light_c, dark_c = group_colors.get(
+            course["group"], (course.get("color", "white"), "#0e0e0e")
+        )
+        href = catalog_href(code)
+        code_el = (
+            f'<a class="fc-code" href="{html.escape(href, quote=True)}">{html.escape(code)}</a>'
+            if href
+            else f'<span class="fc-code">{html.escape(code)}</span>'
+        )
+        title_lines = course.get("title_lines") or [course["title"]]
+        title_inner = "<br>".join(html.escape(line) for line in title_lines)
+        instr = str(course.get("instructor_label", "N/A"))
+        term_name = str(course.get("term", ""))
+        cr = int(course["credits"])
+        summary = f"{code} — {course['title']} · {term_name} · {instr} ({cr} cr)"
+        card_nodes.append(
+            f'<div class="fc-card" style="--x:{course["x"]}px;--y:{course["y"]}px;'
+            f'--w:{course["w"]}px;--h:{course["h"]}px;'
+            f'--fc-bg-light:{html.escape(light_c, quote=True)};'
+            f'--fc-bg-dark:{html.escape(dark_c, quote=True)};" '
+            f'data-group="{html.escape(str(course["group"]), quote=True)}" '
+            f'data-summary="{html.escape(summary, quote=True)}" '
+            f'title="{html.escape(summary, quote=True)}">'
+            '<div class="fc-card-head">'
+            f'{code_el}<span class="fc-instr">{html.escape(instr)}</span>'
+            f'<span class="fc-cr">{cr}</span>'
+            "</div>"
+            f'<div class="fc-card-title">{title_inner}</div>'
+            "</div>"
+        )
+
+    # 5. Native HTML legend (card anatomy + edge key + interactive category chips)
+    sample_card_html = (
+        '<span class="fc-legend-card" aria-hidden="true">'
+        '<span class="fc-legend-card-head">'
+        '<span class="fc-legend-card-code">Code</span>'
+        '<span class="fc-legend-card-instr">Instructor</span>'
+        '<span class="fc-legend-card-cr">Cr</span>'
+        "</span>"
+        '<span class="fc-legend-card-title">Title</span>'
+        "</span>"
+    )
+    arrows_html = (
+        '<span class="fc-legend-arrows">'
+        '<span class="fc-legend-item">'
+        '<span class="fc-legend-line fc-legend-line--prereq" aria-hidden="true"></span>'
+        "prerequisite</span>"
+        '<span class="fc-legend-item">'
+        '<span class="fc-legend-line fc-legend-line--coreq" aria-hidden="true"></span>'
+        "corequisite</span>"
+        "</span>"
+    )
+    group_chips: list[str] = []
+    for g in groups:
+        light_c, dark_c = g["color"], g.get("dark_color", "#0e0e0e")
+        g_esc = html.escape(g["name"], quote=True)
+        group_chips.append(
+            f'<button type="button" class="fc-legend-group" data-group="{g_esc}" aria-pressed="false">'
+            f'<span class="fc-swatch" style="--fc-bg-light:{html.escape(light_c, quote=True)};'
+            f'--fc-bg-dark:{html.escape(dark_c, quote=True)};" aria-hidden="true"></span>'
+            f"<span>{html.escape(g['name'])}</span></button>"
+        )
+    legend_html = (
+        '<div class="flowchart-legend">'
+        f'<div class="fc-legend-key">{sample_card_html}{arrows_html}</div>'
+        f'<div class="fc-legend-groups">{"".join(group_chips)}</div>'
+        "</div>"
+    )
+
+    svg_url = f"/doc/courses_{chart_name}.svg"
+    pdf_url = f"/doc/courses_{chart_name}.pdf"
+    stage_cls = f"flowchart-stage flowchart-stage--{chart_name}"
+
+    flowchart_html = (
+        f'<figure class="flowchart flowchart--html" data-flowchart="html" '
+        f'data-chart="{html.escape(chart_name, quote=True)}" '
+        f'data-title="{html.escape(title_attr, quote=True)}" '
+        f'data-svg="{html.escape(svg_url, quote=True)}" '
+        f'data-pdf="{html.escape(pdf_url, quote=True)}" '
+        f'data-width="{width}" data-height="{height}" '
+        f'data-focus="{html.escape(focus, quote=True)}">\n'
+        f'  <div class="{stage_cls}" style="aspect-ratio:{width}/{height};" tabindex="0" role="region" '
+        f'aria-label="{html.escape(title_attr, quote=True)}. Drag to pan, double-click or use Ctrl+scroll to zoom.">\n'
+        f'    <div class="flowchart-scene" style="--scene-w:{width}px;--scene-h:{height}px;--fc-scale:1;">\n'
+        f"      {edges_svg}\n"
+        f"      {''.join(term_nodes)}\n"
+        f"      {''.join(card_nodes)}\n"
+        "    </div>\n"
+        '    <div class="flowchart-status" aria-live="polite"></div>\n'
+        '    <div class="flowchart-hint" aria-hidden="true">drag &middot; dblclick &middot; ctrl+scroll</div>\n'
+        "  </div>\n"
+        f"  {legend_html}\n"
+        '  <figcaption class="flowchart-bar">\n'
+        '    <span class="flowchart-controls">\n'
+        '      <button type="button" class="flowchart-btn" data-action="zoom-out" aria-label="Zoom out">&minus;</button>\n'
+        '      <span class="flowchart-zoom" aria-live="polite">100%</span>\n'
+        '      <button type="button" class="flowchart-btn" data-action="zoom-in" aria-label="Zoom in">+</button>\n'
+        '      <button type="button" class="flowchart-btn" data-action="actual">1:1</button>\n'
+        '      <button type="button" class="flowchart-btn" data-action="fit">fit</button>\n'
+        '      <button type="button" class="flowchart-btn" data-action="expand">expand</button>\n'
+        "    </span>\n"
+        '    <span class="flowchart-links">\n'
+        f'      <a href="{html.escape(svg_url, quote=True)}">SVG</a> &middot; '
+        f'<a href="{html.escape(pdf_url, quote=True)}">PDF</a> &middot; '
+        f'<a href="{FLOWCHART_SRC_URL}">SRC</a>\n'
+        "    </span>\n"
+        "  </figcaption>\n"
+        "</figure>"
+    )
+
+    # 6. Collapsible course tables grouped by flowchart category
+    by_group: dict[str, list[dict[str, Any]]] = {g["name"]: [] for g in groups}
+    for course in courses:
+        by_group.setdefault(course["group"], []).append(course)
+
+    group_blocks: list[str] = []
+    for g in groups:
+        g_name = g["name"]
+        g_courses = sorted(by_group.get(g_name, []), key=_course_sort_key)
+        if not g_courses:
+            continue
+        light_c, dark_c = g["color"], g.get("dark_color", "#0e0e0e")
+        g_count = len(g_courses)
+        g_cr = sum(int(c["credits"]) for c in g_courses)
+        noun = "course" if g_count == 1 else "courses"
+        rows_html: list[str] = []
+        for c in g_courses:
+            code = str(c["code"])
+            href = catalog_href(code)
+            code_link = (
+                f'<a href="{html.escape(href, quote=True)}">{html.escape(code)}</a>'
+                if href
+                else html.escape(code)
+            )
+            rows_html.append(
+                f"<tr><td>{code_link}</td>"
+                f"<td>{html.escape(str(c['title']))}</td>"
+                f"<td>{int(c['credits'])}</td></tr>"
+            )
+        group_blocks.append(
+            f'<details class="course-group" data-group="{html.escape(g_name, quote=True)}">\n'
+            "<summary>"
+            f'<span class="fc-swatch" style="--fc-bg-light:{html.escape(light_c, quote=True)};'
+            f'--fc-bg-dark:{html.escape(dark_c, quote=True)};" aria-hidden="true"></span>'
+            f'<span class="course-group-title">{html.escape(g_name)}</span>'
+            f'<span class="course-group-meta">{g_count} {noun} &middot; {g_cr} cr</span>'
+            "</summary>\n"
+            "<table><thead><tr><th>Code</th><th>Course</th><th>Cr</th></tr></thead>\n"
+            f"<tbody>{''.join(rows_html)}</tbody></table>\n"
+            "</details>"
+        )
+
+    tables_html = (
+        f'<div class="course-groups" data-course-groups data-chart="{html.escape(chart_name, quote=True)}">\n'
+        '<div class="course-groups-bar">\n'
+        f'  <span class="course-groups-label">{html.escape(group_label)}</span>\n'
+        '  <button type="button" class="flowchart-btn course-groups-toggle" data-action="toggle-all">expand all</button>\n'
+        "</div>\n"
+        + "\n".join(group_blocks)
+        + "\n</div>"
+    )
+
+    return f"{degree_html}\n{flowchart_html}\n{tables_html}"
+
+
+def expand_courses_placeholders(rendered_html: str, doc_dir: Path | None) -> str:
+    def replace(match: re.Match[str]) -> str:
+        chart_name = match.group(1)
+        attrs = _parse_kv_attrs(match.group(2))
+        return render_courses_section(chart_name, attrs, doc_dir)
+
+    return COURSES_PLACEHOLDER_RE.sub(replace, rendered_html)
+
+
 def build_site(
     src_dir: Path,
     template_path: Path,
@@ -361,6 +682,7 @@ def build_site(
             raw = src_file.read_text(encoding="utf-8")
             frontmatter, body_md = parse_frontmatter(raw)
             rendered_body = md.render(body_md).rstrip()
+            rendered_body = expand_courses_placeholders(rendered_body, doc_dir)
 
             page_title = str(frontmatter.get("title") or "").strip()
             if not page_title:
