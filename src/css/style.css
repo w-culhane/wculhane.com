@@ -389,7 +389,8 @@ footer {
     stroke-dasharray: 5 3;
 }
 
-.fc-arrow {
+.fc-arrow,
+.fc-junction {
     fill: var(--fc-edge);
     stroke: none;
 }

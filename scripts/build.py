@@ -363,6 +363,7 @@ def render_courses_section(
     terms = data["terms"]
     courses = data["courses"]
     edges = data["edges"]
+    junctions = data.get("junctions", [])
     timeline_edges = data.get("timeline_edges", [])
 
     group_colors = {
@@ -429,6 +430,15 @@ def render_courses_section(
             f'data-to-group="{html.escape(to_g, quote=True)}">'
             f'<path class="{cls}" d="{html.escape(edge["d"], quote=True)}"/>'
             f"{arrow_svg}</g>"
+        )
+    for junction in junctions:
+        from_g = course_group.get(str(junction.get("from", "")), "")
+        to_g = str(junction.get("group", ""))
+        svg_parts.append(
+            f'<circle class="fc-edge-group fc-junction" '
+            f'data-from-group="{html.escape(from_g, quote=True)}" '
+            f'data-to-group="{html.escape(to_g, quote=True)}" '
+            f'cx="{junction["x"]}" cy="{junction["y"]}" r="2"/>'
         )
 
     edges_svg = (
