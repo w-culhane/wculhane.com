@@ -12,7 +12,6 @@ import shutil
 import sys
 import tempfile
 import threading
-import time
 import tomllib
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -209,6 +208,36 @@ def alias_output_rel(alias: str) -> Path:
     return Path(stripped)
 
 
+def render_head_meta(
+    *,
+    full_title: str,
+    site_title: str,
+    canonical_url: str,
+    description: str,
+) -> str:
+    lines: list[str] = []
+    if description:
+        lines.append(
+            f'  <meta name="description" content="{html.escape(description, quote=True)}">'
+        )
+    lines.append(f'  <link rel="canonical" href="{html.escape(canonical_url, quote=True)}">')
+    lines.append('  <meta property="og:type" content="website">')
+    lines.append(
+        f'  <meta property="og:site_name" content="{html.escape(site_title, quote=True)}">'
+    )
+    lines.append(
+        f'  <meta property="og:title" content="{html.escape(full_title, quote=True)}">'
+    )
+    if description:
+        lines.append(
+            f'  <meta property="og:description" content="{html.escape(description, quote=True)}">'
+        )
+    lines.append(
+        f'  <meta property="og:url" content="{html.escape(canonical_url, quote=True)}">'
+    )
+    return "\n".join(lines) + "\n"
+
+
 def render_redirect_html(target_path: str, canonical_url: str) -> str:
     escaped_target = html.escape(target_path, quote=True)
     escaped_canonical = html.escape(canonical_url, quote=True)
@@ -305,16 +334,16 @@ def build_site(
             canonical_url = f"{base_url}{url_path}"
 
             desc = str(frontmatter.get("description") or "").strip()
-            meta_desc = (
-                f'  <meta name="description" content="{html.escape(desc, quote=True)}">\n'
-                if desc
-                else ""
+            head_meta = render_head_meta(
+                full_title=full_title,
+                site_title=site_title,
+                canonical_url=canonical_url,
+                description=desc,
             )
 
             document = (
                 template_str.replace("{{title}}", html.escape(full_title))
-                .replace("{{canonical_url}}", html.escape(canonical_url, quote=True))
-                .replace("{{meta_description}}", meta_desc)
+                .replace("{{head_meta}}", head_meta)
                 .replace("{{content}}", rendered_body)
             )
             if live_reload:

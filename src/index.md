@@ -1,3 +1,7 @@
++++
+description = "Personal website of William Culhane."
++++
+
 # About
 
 ## General

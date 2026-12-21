@@ -1,4 +1,5 @@
 +++
+description = "Graduate and undergraduate coursework taken by William Culhane."
 aliases = ["/courses.html"]
 +++
 
