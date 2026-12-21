@@ -1,7 +1,10 @@
 :root {
     color-scheme: dark light;
     --bg: #000;
-    --fg: #fff;
+    --fg: #ddd;
+    --fg-strong: #fff;
+    --muted: #888;
+    --accent: #daa520;
     --border: #333;
     --code-bg: #1c1c1c;
     --link: #f33;
@@ -14,7 +17,10 @@
 @media (prefers-color-scheme: light) {
     :root {
         --bg: #fff;
-        --fg: #000;
+        --fg: #1a1a1a;
+        --fg-strong: #000;
+        --muted: #666;
+        --accent: #8a6100;
         --border: #ccc;
         --code-bg: #eaeaea;
         --link: #a00;
@@ -49,13 +55,14 @@ body {
 }
 
 header {
-    margin-bottom: 2em;
-    padding-bottom: 0.75em;
-    border-bottom: 1px solid var(--border);
+    margin-bottom: 2.5em;
 }
 
 #logo {
     white-space: pre;
+    font-weight: bold;
+    letter-spacing: 0.02em;
+    color: var(--fg-strong);
     margin-bottom: 0.5em;
 }
 
@@ -147,7 +154,7 @@ a:visited:focus-visible {
 }
 
 a:focus-visible {
-    outline: 2px solid var(--fg);
+    outline: 2px solid var(--fg-strong);
     outline-offset: 2px;
 }
 
