@@ -57,6 +57,7 @@ class Page:
     url_path: str
     output_rel: Path
     title: str
+    in_sitemap: bool = True
     aliases: tuple[str, ...] = ()
 
 
@@ -67,6 +68,7 @@ class HtmlInspection:
     ids: set[str] = field(default_factory=set)
     links: list[tuple[str, str]] = field(default_factory=list)  # (attr, value)
     is_redirect: bool = False
+    is_noindex: bool = False
 
 
 class _FirstH1Extractor(HTMLParser):
@@ -113,6 +115,11 @@ class _HtmlInspector(HTMLParser):
                 self.result.has_charset = True
             if attr_map.get("http-equiv", "").lower() == "refresh":
                 self.result.is_redirect = True
+            if (
+                attr_map.get("name", "").lower() == "robots"
+                and "noindex" in attr_map.get("content", "").lower()
+            ):
+                self.result.is_noindex = True
         elif tag_l == "title":
             self._in_title = True
             self._title_chunks = []
@@ -180,8 +187,16 @@ def should_skip(rel_path: Path) -> bool:
     return False
 
 
-def md_output_mapping(rel_path: Path) -> tuple[Path, str]:
+def md_output_mapping(rel_path: Path, custom_output: str | None = None) -> tuple[Path, str]:
     """Map a source .md relative path to (output_rel_path, canonical_url_path)."""
+    if custom_output:
+        cleaned = custom_output.strip().lstrip("/")
+        if not cleaned:
+            raise ValueError(f"Invalid 'output' path in {rel_path}: {custom_output!r}")
+        out_rel = Path(cleaned)
+        url_path = "/" + out_rel.as_posix()
+        return out_rel, url_path
+
     if rel_path.name == "index.md":
         parent = rel_path.parent
         out_rel = parent / "index.html"
@@ -230,28 +245,32 @@ def render_head_meta(
     site_title: str,
     canonical_url: str,
     description: str,
+    noindex: bool,
 ) -> str:
     lines: list[str] = []
     if description:
         lines.append(
             f'  <meta name="description" content="{html.escape(description, quote=True)}">'
         )
-    lines.append(f'  <link rel="canonical" href="{html.escape(canonical_url, quote=True)}">')
-    lines.append('  <meta property="og:type" content="website">')
-    lines.append(
-        f'  <meta property="og:site_name" content="{html.escape(site_title, quote=True)}">'
-    )
-    lines.append(
-        f'  <meta property="og:title" content="{html.escape(full_title, quote=True)}">'
-    )
-    if description:
+    if noindex:
+        lines.append('  <meta name="robots" content="noindex">')
+    else:
+        lines.append(f'  <link rel="canonical" href="{html.escape(canonical_url, quote=True)}">')
+        lines.append('  <meta property="og:type" content="website">')
         lines.append(
-            f'  <meta property="og:description" content="{html.escape(description, quote=True)}">'
+            f'  <meta property="og:site_name" content="{html.escape(site_title, quote=True)}">'
         )
-    lines.append(
-        f'  <meta property="og:url" content="{html.escape(canonical_url, quote=True)}">'
-    )
-    return "\n".join(lines) + "\n"
+        lines.append(
+            f'  <meta property="og:title" content="{html.escape(full_title, quote=True)}">'
+        )
+        if description:
+            lines.append(
+                f'  <meta property="og:description" content="{html.escape(description, quote=True)}">'
+            )
+        lines.append(
+            f'  <meta property="og:url" content="{html.escape(canonical_url, quote=True)}">'
+        )
+    return "\n".join(lines) + ("\n" if lines else "")
 
 
 def render_redirect_html(target_path: str, canonical_url: str) -> str:
@@ -346,15 +365,22 @@ def build_site(
                 page_title = extract_first_h1(rendered_body)
 
             full_title = format_title(page_title, site_title)
-            out_rel, url_path = md_output_mapping(rel_path)
-            canonical_url = f"{base_url}{url_path}"
+            custom_output = frontmatter.get("output")
+            if custom_output is not None and not isinstance(custom_output, str):
+                raise ValueError(f"Invalid 'output' in {rel_path}: expected string")
 
+            out_rel, url_path = md_output_mapping(rel_path, custom_output)
+            canonical_url = f"{base_url}{url_path}"
             desc = str(frontmatter.get("description") or "").strip()
+            noindex = bool(frontmatter.get("noindex", False))
+            in_sitemap = bool(frontmatter.get("sitemap", not noindex))
+
             head_meta = render_head_meta(
                 full_title=full_title,
                 site_title=site_title,
                 canonical_url=canonical_url,
                 description=desc,
+                noindex=noindex,
             )
 
             document = (
@@ -362,7 +388,8 @@ def build_site(
                 .replace("{{head_meta}}", head_meta)
                 .replace("{{content}}", rendered_body)
             )
-            document = mark_active_nav(document, url_path)
+            if not noindex:
+                document = mark_active_nav(document, url_path)
             if live_reload:
                 document = document.replace("</body>", f"{LIVE_RELOAD_SNIPPET}</body>")
 
@@ -392,6 +419,7 @@ def build_site(
                     url_path=url_path,
                     output_rel=out_rel,
                     title=full_title,
+                    in_sitemap=in_sitemap,
                     aliases=tuple(aliases),
                 )
             )
@@ -399,7 +427,7 @@ def build_site(
             out_abs = claim_output(rel_path, str(rel_path))
             shutil.copyfile(src_file, out_abs)
 
-    sitemap_urls = [f"{base_url}{page.url_path}" for page in pages]
+    sitemap_urls = [f"{base_url}{page.url_path}" for page in pages if page.in_sitemap]
     sitemap_abs = claim_output(Path("sitemap.xml"), "generated sitemap")
     sitemap_abs.write_text(render_sitemap(sitemap_urls), encoding="utf-8")
 
@@ -447,6 +475,7 @@ def check_site(
     # Check required files exist and are non-empty
     default_required = [
         "index.html",
+        "404.html",
         "courses/index.html",
         "courses.html",
         "css/style.css",
@@ -527,6 +556,8 @@ def check_site(
                     errors.append(f"sitemap.xml: <loc> target missing: {loc}")
                 elif target in inspections and inspections[target].is_redirect:
                     errors.append(f"sitemap.xml: <loc> points to redirect page: {loc}")
+                elif target in inspections and inspections[target].is_noindex:
+                    errors.append(f"sitemap.xml: <loc> points to noindex page: {loc}")
         except ET.ParseError as exc:
             errors.append(f"sitemap.xml: XML parse error: {exc}")
 
@@ -629,6 +660,22 @@ def serve_site(
             def end_headers(self) -> None:
                 self.send_header("Cache-Control", "no-store")
                 super().end_headers()
+
+            def send_error(
+                self, code: int, message: str | None = None, explain: str | None = None
+            ) -> None:
+                if code == 404:
+                    not_found = Path(self.directory) / "404.html"
+                    if not_found.is_file():
+                        body = not_found.read_bytes()
+                        self.send_response(404)
+                        self.send_header("Content-Type", "text/html; charset=utf-8")
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        if self.command != "HEAD":
+                            self.wfile.write(body)
+                        return
+                super().send_error(code, message, explain)
 
             def do_GET(self) -> None:
                 if self.path == "/__reload":
