@@ -2,12 +2,26 @@
   description = "Personal website for William Culhane (wculhane.com)";
 
   inputs = {
-    self.submodules = true;
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+
+    courses-flowchart = {
+      url = "github:w-culhane/courses-flowchart/tonic";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    resume = {
+      url = "git+ssh://git@github.com/w-culhane/resume.git?submodules=1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      courses-flowchart,
+      resume,
+    }:
     let
       systems = [
         "x86_64-linux"
@@ -28,15 +42,30 @@
         "doc/courses_undergrad.pdf"
         "doc/courses_undergrad.svg"
       ];
+
+      docsFor =
+        pkgs:
+        pkgs.symlinkJoin {
+          name = "wculhane-docs";
+          paths = [
+            courses-flowchart.packages.${pkgs.stdenv.hostPlatform.system}.default
+            resume.packages.${pkgs.stdenv.hostPlatform.system}.default
+          ];
+        };
+
+      pythonEnvFor =
+        pkgs:
+        pkgs.python3.withPackages (ps: [
+          ps.markdown-it-py
+          ps.mdit-py-plugins
+        ]);
     in
     {
       packages = forAllSystems (
         pkgs:
         let
-          pythonEnv = pkgs.python3.withPackages (ps: [
-            ps.markdown-it-py
-            ps.mdit-py-plugins
-          ]);
+          pythonEnv = pythonEnvFor pkgs;
+          docs = docsFor pkgs;
 
           site =
             pkgs.runCommand "wculhane-site"
@@ -46,6 +75,7 @@
               ''
                 python3 ${./scripts/build.py} build \
                   --src ${pkgs.lib.cleanSource ./src} \
+                  --doc-dir ${docs} \
                   --template ${./templates/base.html} \
                   --dst "$out" \
                   --base-url "${siteBaseUrl}" \
@@ -53,7 +83,7 @@
               '';
         in
         {
-          inherit site;
+          inherit site docs;
           default = site;
         }
       );
@@ -61,10 +91,7 @@
       checks = forAllSystems (
         pkgs:
         let
-          pythonEnv = pkgs.python3.withPackages (ps: [
-            ps.markdown-it-py
-            ps.mdit-py-plugins
-          ]);
+          pythonEnv = pythonEnvFor pkgs;
 
           requireFlags = pkgs.lib.concatMapStringsSep " " (
             f: "--require-file ${pkgs.lib.escapeShellArg f}"
@@ -89,16 +116,15 @@
       apps = forAllSystems (
         pkgs:
         let
-          pythonEnv = pkgs.python3.withPackages (ps: [
-            ps.markdown-it-py
-            ps.mdit-py-plugins
-          ]);
+          pythonEnv = pythonEnvFor pkgs;
+          docs = docsFor pkgs;
 
           serve = pkgs.writeShellApplication {
             name = "serve-site";
             runtimeInputs = [ pythonEnv ];
             text = ''
               exec python3 ${./scripts/build.py} serve \
+                --doc-dir ${docs} \
                 --base-url "${siteBaseUrl}" \
                 --site-title "${siteTitle}" \
                 "$@"
@@ -118,10 +144,7 @@
       devShells = forAllSystems (
         pkgs:
         let
-          pythonEnv = pkgs.python3.withPackages (ps: [
-            ps.markdown-it-py
-            ps.mdit-py-plugins
-          ]);
+          pythonEnv = pythonEnvFor pkgs;
         in
         {
           default = pkgs.mkShell {

@@ -1,5 +1,26 @@
 {
   "nodes": {
+    "courses-flowchart": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797880574,
+        "narHash": "sha256-3EUANKancBazF6a9t8uJL8H+cCdtn7DKf57+hcppOOk=",
+        "owner": "w-culhane",
+        "repo": "courses-flowchart",
+        "rev": "d47e29d6140417a55856e51ac6acb7d99e7f5c9f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "w-culhane",
+        "ref": "tonic",
+        "repo": "courses-flowchart",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1797493581,
@@ -16,9 +37,33 @@
         "type": "github"
       }
     },
+    "resume": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797844157,
+        "narHash": "sha256-J+3MFP853T4UsuEbDcfIqme/A6cgtsreF63t0690xEw=",
+        "ref": "refs/heads/master",
+        "rev": "f3507ee9dec0dff442e83bd52066408623065655",
+        "revCount": 106,
+        "submodules": true,
+        "type": "git",
+        "url": "ssh://git@github.com/w-culhane/resume.git"
+      },
+      "original": {
+        "submodules": true,
+        "type": "git",
+        "url": "ssh://git@github.com/w-culhane/resume.git"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "courses-flowchart": "courses-flowchart",
+        "nixpkgs": "nixpkgs",
+        "resume": "resume"
       }
     }
   },

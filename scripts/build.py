@@ -317,6 +317,7 @@ def build_site(
     src_dir: Path,
     template_path: Path,
     dst_dir: Path,
+    doc_dir: Path | None = None,
     base_url: str = DEFAULT_BASE_URL,
     site_title: str = DEFAULT_SITE_TITLE,
     live_reload: bool = False,
@@ -426,6 +427,15 @@ def build_site(
         else:
             out_abs = claim_output(rel_path, str(rel_path))
             shutil.copyfile(src_file, out_abs)
+
+    if doc_dir is not None:
+        if not doc_dir.is_dir():
+            raise FileNotFoundError(f"Documents directory not found: {doc_dir}")
+        for doc_file in sorted(p for p in doc_dir.iterdir() if p.is_file()):
+            if doc_file.suffix.lower() not in (".pdf", ".svg"):
+                continue
+            out_abs = claim_output(Path("doc") / doc_file.name, f"doc-dir:{doc_file.name}")
+            shutil.copyfile(doc_file, out_abs)
 
     sitemap_urls = [f"{base_url}{page.url_path}" for page in pages if page.in_sitemap]
     sitemap_abs = claim_output(Path("sitemap.xml"), "generated sitemap")
@@ -564,16 +574,20 @@ def check_site(
     return errors
 
 
-def _snapshot_inputs(src_dir: Path, template_path: Path) -> dict[str, tuple[int, int]]:
+def _snapshot_inputs(
+    src_dir: Path, template_path: Path, doc_dir: Path | None = None
+) -> dict[str, tuple[int, int]]:
     snap: dict[str, tuple[int, int]] = {}
     if template_path.is_file():
         st = template_path.stat()
         snap[str(template_path)] = (st.st_mtime_ns, st.st_size)
-    if src_dir.is_dir():
-        for p in sorted(src_dir.rglob("*")):
+    for root_dir in (src_dir, doc_dir):
+        if root_dir is None or not root_dir.is_dir():
+            continue
+        for p in sorted(root_dir.rglob("*")):
             if p.is_file():
-                rel = p.relative_to(src_dir)
-                if should_skip(rel):
+                rel = p.relative_to(root_dir)
+                if root_dir == src_dir and should_skip(rel):
                     continue
                 try:
                     st = p.stat()
@@ -590,6 +604,7 @@ def serve_site(
     port: int,
     base_url: str,
     site_title: str,
+    doc_dir: Path | None = None,
 ) -> int:
     with tempfile.TemporaryDirectory(prefix="wculhane-site-") as tmp_root_str:
         tmp_root = Path(tmp_root_str)
@@ -604,6 +619,7 @@ def serve_site(
                     src_dir=src_dir,
                     template_path=template_path,
                     dst_dir=next_root,
+                    doc_dir=doc_dir,
                     base_url=base_url,
                     site_title=site_title,
                     live_reload=True,
@@ -630,9 +646,9 @@ def serve_site(
         stop_event = threading.Event()
 
         def watch_loop() -> None:
-            last_snap = _snapshot_inputs(src_dir, template_path)
+            last_snap = _snapshot_inputs(src_dir, template_path, doc_dir)
             while not stop_event.wait(0.3):
-                current_snap = _snapshot_inputs(src_dir, template_path)
+                current_snap = _snapshot_inputs(src_dir, template_path, doc_dir)
                 if current_snap != last_snap:
                     changed = sorted(
                         (set(current_snap) ^ set(last_snap))
@@ -718,6 +734,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_build = sub.add_parser("build", help="Build the static site")
     p_build.add_argument("--src", type=Path, default=Path("src"))
+    p_build.add_argument("--doc-dir", type=Path, default=None)
     p_build.add_argument("--template", type=Path, default=Path("templates/base.html"))
     p_build.add_argument("--dst", type=Path, required=True)
     p_build.add_argument("--base-url", default=DEFAULT_BASE_URL)
@@ -735,6 +752,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_serve = sub.add_parser("serve", help="Run local live-reload preview server")
     p_serve.add_argument("--src", type=Path, default=Path("src"))
+    p_serve.add_argument("--doc-dir", type=Path, default=None)
     p_serve.add_argument("--template", type=Path, default=Path("templates/base.html"))
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8000)
@@ -748,6 +766,7 @@ def main(argv: list[str] | None = None) -> int:
             src_dir=args.src,
             template_path=args.template,
             dst_dir=args.dst,
+            doc_dir=args.doc_dir,
             base_url=args.base_url,
             site_title=args.site_title,
         )
@@ -775,6 +794,7 @@ def main(argv: list[str] | None = None) -> int:
             port=args.port,
             base_url=args.base_url,
             site_title=args.site_title,
+            doc_dir=args.doc_dir,
         )
 
     return 2

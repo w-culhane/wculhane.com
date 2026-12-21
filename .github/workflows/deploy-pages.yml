@@ -25,20 +25,17 @@ jobs:
       - name: Check out the site
         uses: actions/checkout@v6
 
-      - name: Read pinned documents revision
-        id: documents
-        run: echo "revision=$(git rev-parse HEAD:src/doc)" >> "$GITHUB_OUTPUT"
-
-      # The documents repository is private. DOCS_DEPLOY_KEY must be a
-      # read-only SSH deploy key registered on w-culhane/wculhane.com-doc.
-      - name: Check out documents
-        uses: actions/checkout@v6
-        with:
-          repository: w-culhane/wculhane.com-doc
-          ref: ${{ steps.documents.outputs.revision }}
-          path: src/doc
-          ssh-key: ${{ secrets.DOCS_DEPLOY_KEY }}
-          persist-credentials: false
+      # The resume flake input is private. RESUME_DEPLOY_KEY must be a
+      # read-only SSH deploy key registered on w-culhane/resume.
+      - name: Configure SSH for private flake inputs
+        env:
+          RESUME_DEPLOY_KEY: ${{ secrets.RESUME_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$RESUME_DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H github.com >> ~/.ssh/known_hosts
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
