@@ -1,2 +1,4 @@
-/dst
-site.tar.gz
+/result
+/result-*
+__pycache__/
+*.pyc

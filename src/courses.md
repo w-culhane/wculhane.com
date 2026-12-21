@@ -1,3 +1,7 @@
++++
+aliases = ["/courses.html"]
++++
+
 # Courses
 
 Format: `[CREDITS] COURSE CODE: COURSE NAME`
