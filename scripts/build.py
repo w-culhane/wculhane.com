@@ -318,6 +318,7 @@ def build_site(
     template_path: Path,
     dst_dir: Path,
     doc_dir: Path | None = None,
+    font_dir: Path | None = None,
     base_url: str = DEFAULT_BASE_URL,
     site_title: str = DEFAULT_SITE_TITLE,
     live_reload: bool = False,
@@ -436,6 +437,15 @@ def build_site(
                 continue
             out_abs = claim_output(Path("doc") / doc_file.name, f"doc-dir:{doc_file.name}")
             shutil.copyfile(doc_file, out_abs)
+
+    if font_dir is not None:
+        if not font_dir.is_dir():
+            raise FileNotFoundError(f"Fonts directory not found: {font_dir}")
+        for font_file in sorted(p for p in font_dir.iterdir() if p.is_file()):
+            if font_file.suffix.lower() not in (".woff2", ".woff"):
+                continue
+            out_abs = claim_output(Path("fonts") / font_file.name, f"font-dir:{font_file.name}")
+            shutil.copyfile(font_file, out_abs)
 
     sitemap_urls = [f"{base_url}{page.url_path}" for page in pages if page.in_sitemap]
     sitemap_abs = claim_output(Path("sitemap.xml"), "generated sitemap")
@@ -605,6 +615,7 @@ def serve_site(
     base_url: str,
     site_title: str,
     doc_dir: Path | None = None,
+    font_dir: Path | None = None,
 ) -> int:
     with tempfile.TemporaryDirectory(prefix="wculhane-site-") as tmp_root_str:
         tmp_root = Path(tmp_root_str)
@@ -620,6 +631,7 @@ def serve_site(
                     template_path=template_path,
                     dst_dir=next_root,
                     doc_dir=doc_dir,
+                    font_dir=font_dir,
                     base_url=base_url,
                     site_title=site_title,
                     live_reload=True,
@@ -735,6 +747,7 @@ def main(argv: list[str] | None = None) -> int:
     p_build = sub.add_parser("build", help="Build the static site")
     p_build.add_argument("--src", type=Path, default=Path("src"))
     p_build.add_argument("--doc-dir", type=Path, default=None)
+    p_build.add_argument("--font-dir", type=Path, default=None)
     p_build.add_argument("--template", type=Path, default=Path("templates/base.html"))
     p_build.add_argument("--dst", type=Path, required=True)
     p_build.add_argument("--base-url", default=DEFAULT_BASE_URL)
@@ -753,6 +766,7 @@ def main(argv: list[str] | None = None) -> int:
     p_serve = sub.add_parser("serve", help="Run local live-reload preview server")
     p_serve.add_argument("--src", type=Path, default=Path("src"))
     p_serve.add_argument("--doc-dir", type=Path, default=None)
+    p_serve.add_argument("--font-dir", type=Path, default=None)
     p_serve.add_argument("--template", type=Path, default=Path("templates/base.html"))
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8000)
@@ -767,6 +781,7 @@ def main(argv: list[str] | None = None) -> int:
             template_path=args.template,
             dst_dir=args.dst,
             doc_dir=args.doc_dir,
+            font_dir=args.font_dir,
             base_url=args.base_url,
             site_title=args.site_title,
         )
@@ -795,6 +810,7 @@ def main(argv: list[str] | None = None) -> int:
             base_url=args.base_url,
             site_title=args.site_title,
             doc_dir=args.doc_dir,
+            font_dir=args.font_dir,
         )
 
     return 2

@@ -41,6 +41,8 @@
         "doc/courses_grad.svg"
         "doc/courses_undergrad.pdf"
         "doc/courses_undergrad.svg"
+        "fonts/iosevka-curly-slab-regular.woff2"
+        "fonts/iosevka-curly-slab-bold.woff2"
       ];
 
       docsFor =
@@ -52,6 +54,30 @@
             resume.packages.${pkgs.stdenv.hostPlatform.system}.default
           ];
         };
+
+      fontsFor =
+        pkgs:
+        let
+          iosevka = pkgs.iosevka-bin.override { variant = "CurlySlab"; };
+          subsetEnv = pkgs.python3.withPackages (ps: [
+            ps.fonttools
+            ps.brotli
+          ]);
+        in
+        pkgs.runCommand "wculhane-fonts"
+          {
+            nativeBuildInputs = [ subsetEnv ];
+          }
+          ''
+            mkdir -p "$out"
+            for weight in Regular Bold; do
+              pyftsubset "${iosevka}/share/fonts/truetype/IosevkaCurlySlab-$weight.ttc" \
+                --font-number=0 \
+                --unicodes="U+0020-007E,U+00A0-00FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2026" \
+                --flavor=woff2 \
+                --output-file="$out/iosevka-curly-slab-''${weight,,}.woff2"
+            done
+          '';
 
       pythonEnvFor =
         pkgs:
@@ -66,6 +92,7 @@
         let
           pythonEnv = pythonEnvFor pkgs;
           docs = docsFor pkgs;
+          fonts = fontsFor pkgs;
 
           site =
             pkgs.runCommand "wculhane-site"
@@ -76,6 +103,7 @@
                 python3 ${./scripts/build.py} build \
                   --src ${pkgs.lib.cleanSource ./src} \
                   --doc-dir ${docs} \
+                  --font-dir ${fonts} \
                   --template ${./templates/base.html} \
                   --dst "$out" \
                   --base-url "${siteBaseUrl}" \
@@ -83,7 +111,7 @@
               '';
         in
         {
-          inherit site docs;
+          inherit site docs fonts;
           default = site;
         }
       );
@@ -118,6 +146,7 @@
         let
           pythonEnv = pythonEnvFor pkgs;
           docs = docsFor pkgs;
+          fonts = fontsFor pkgs;
 
           serve = pkgs.writeShellApplication {
             name = "serve-site";
@@ -125,6 +154,7 @@
             text = ''
               exec python3 ${./scripts/build.py} serve \
                 --doc-dir ${docs} \
+                --font-dir ${fonts} \
                 --base-url "${siteBaseUrl}" \
                 --site-title "${siteTitle}" \
                 "$@"
