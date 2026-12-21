@@ -682,6 +682,7 @@ def build_site(
             raw = src_file.read_text(encoding="utf-8")
             frontmatter, body_md = parse_frontmatter(raw)
             rendered_body = md.render(body_md).rstrip()
+            has_courses = bool(COURSES_PLACEHOLDER_RE.search(rendered_body))
             rendered_body = expand_courses_placeholders(rendered_body, doc_dir)
 
             page_title = str(frontmatter.get("title") or "").strip()
@@ -707,9 +708,23 @@ def build_site(
                 noindex=noindex,
             )
 
+            head_extra_lines: list[str] = []
+            if has_courses:
+                if font_dir is not None:
+                    for font_name in (
+                        "iosevka-curly-slab-regular.woff2",
+                        "iosevka-curly-slab-bold.woff2",
+                    ):
+                        if (font_dir / font_name).is_file():
+                            head_extra_lines.append(
+                                f'  <link rel="preload" href="/fonts/{font_name}" as="font" type="font/woff2" crossorigin>'
+                            )
+            head_extra = "\n".join(head_extra_lines) + ("\n" if head_extra_lines else "")
+
             document = (
                 template_str.replace("{{title}}", html.escape(full_title))
                 .replace("{{head_meta}}", head_meta)
+                .replace("{{head_extra}}", head_extra)
                 .replace("{{content}}", rendered_body)
             )
             if not noindex:

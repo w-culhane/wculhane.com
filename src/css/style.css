@@ -3,7 +3,7 @@
     src: url("/fonts/iosevka-curly-slab-regular.woff2") format("woff2");
     font-weight: 400;
     font-style: normal;
-    font-display: swap;
+    font-display: fallback;
 }
 
 @font-face {
@@ -11,7 +11,29 @@
     src: url("/fonts/iosevka-curly-slab-bold.woff2") format("woff2");
     font-weight: 700;
     font-style: normal;
-    font-display: swap;
+    font-display: fallback;
+}
+
+@font-face {
+    font-family: "Iosevka Fallback";
+    src: local("SF Mono"), local("Menlo"), local("Liberation Mono"), local("DejaVu Sans Mono"), local("Courier New");
+    font-weight: 400;
+    font-style: normal;
+    size-adjust: 83.33%;
+    ascent-override: 117%;
+    descent-override: 33%;
+    line-gap-override: 0%;
+}
+
+@font-face {
+    font-family: "Iosevka Fallback";
+    src: local("SF Mono Bold"), local("Menlo Bold"), local("Liberation Mono Bold"), local("DejaVu Sans Mono Bold"), local("Courier New Bold");
+    font-weight: 700;
+    font-style: normal;
+    size-adjust: 83.33%;
+    ascent-override: 117%;
+    descent-override: 33%;
+    line-gap-override: 0%;
 }
 
 :root {
@@ -327,7 +349,7 @@ footer {
     width: calc(var(--scene-w) * var(--fc-scale, 1));
     height: calc(var(--scene-h) * var(--fc-scale, 1));
     transform-origin: 0 0;
-    font-family: "Iosevka Curly Slab", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    font-family: "Iosevka Curly Slab", "Iosevka Fallback", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 .flowchart.is-enhanced .flowchart-scene,
@@ -612,7 +634,7 @@ footer {
     border: 1px solid var(--fc-border);
     background: var(--bg);
     color: var(--fg);
-    font-family: "Iosevka Curly Slab", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    font-family: "Iosevka Curly Slab", "Iosevka Fallback", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
     font-size: 10.5px;
     line-height: 1.15;
     user-select: none;
