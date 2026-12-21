@@ -4,7 +4,7 @@
     --fg: #fff;
     --border: #333;
     --code-bg: #1c1c1c;
-    --link: #e00;
+    --link: #f33;
     --link-hover-fg: #000;
     --visited: #bbb;
     --sel-bg: #ff0;
@@ -58,18 +58,32 @@ h1::before { content: "* "; }
 h2::before { content: "** "; }
 h3::before { content: "*** "; }
 
-a, a:link { color: var(--link); }
-a:visited { color: var(--visited); }
+a,
+a:link {
+    color: var(--link);
+    text-underline-offset: 0.15em;
+}
 
-a:hover {
+a:visited {
+    color: var(--visited);
+}
+
+a:hover,
+a:focus-visible {
     background-color: var(--link);
     color: var(--link-hover-fg);
     text-decoration: none;
 }
 
-a:visited:hover {
+a:visited:hover,
+a:visited:focus-visible {
     background-color: var(--visited);
     color: var(--link-hover-fg);
+}
+
+a:focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: 2px;
 }
 
 code {
