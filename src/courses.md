@@ -1,5 +1,5 @@
 +++
-description = "Graduate and undergraduate coursework taken by William Culhane."
+description = "Graduate and undergraduate coursework completed by William Culhane."
 aliases = ["/courses.html"]
 +++
 
@@ -9,8 +9,10 @@ Format: `[CREDITS] COURSE CODE: COURSE NAME`
 
 ## Graduate
 
-Also available in flowchart form:
-[SVG](/doc/courses_grad.svg) [PDF](/doc/courses_grad.pdf) [SRC](https://github.com/w-culhane/courses-flowchart)
+- M.S. Computer Engineering
+- [North Carolina State University](https://www.ncsu.edu/) (2026)
+
+Flowchart: [SVG](/doc/courses_grad.svg) · [PDF](/doc/courses_grad.pdf) · [SRC](https://github.com/w-culhane/courses-flowchart)
 
 ### Computer architecture
 
@@ -38,8 +40,10 @@ Also available in flowchart form:
 
 ## Undergraduate
 
-Also available in flowchart form:
-[SVG](/doc/courses_undergrad.svg) [PDF](/doc/courses_undergrad.pdf) [SRC](https://github.com/w-culhane/courses-flowchart)
+- B.S. Computer Engineering & B.S. Chemical Engineering
+- [Montana State University](https://www.montana.edu/) (2024)
+
+Flowchart: [SVG](/doc/courses_undergrad.svg) · [PDF](/doc/courses_undergrad.pdf) · [SRC](https://github.com/w-culhane/courses-flowchart)
 
 ### Chemical & biological engineering
 
