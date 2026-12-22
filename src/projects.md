@@ -1,5 +1,5 @@
 +++
-description = "Hardware projects by William Culhane, including a full-custom SRAM."
+description = "Hardware and software projects by William Culhane: a full-custom SRAM and a Navidrome client."
 +++
 
 # Projects
@@ -28,5 +28,14 @@ transistor sizing.
     </div>
   </div>
 </figure>
+
+## Software
+
+<h3 id="nytra"><a href="https://github.com/w-culhane/nytra">Nytra</a> <span class="date">2026–present</span></h3>
+
+A desktop client for the [Navidrome](https://www.navidrome.org/) music server,
+written in Rust with Dioxus and GStreamer.
+It can sync an entire library for offline use, with the server transcoding to
+Opus. It also has gapless playback, keyboard controls, and media key support.
 
 <script src="/js/sram.js" defer></script>
