@@ -759,7 +759,8 @@ footer {
     width: 0.85em;
     height: 0.85em;
     border: 1px solid var(--fc-border);
-    background: var(--fc-bg-dark);
+    /* Dark card fills are too dim to tell apart at this size. */
+    background: var(--fc-line-dark, var(--fc-bg-dark));
     flex-shrink: 0;
 }
 

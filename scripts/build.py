@@ -370,12 +370,13 @@ def render_courses_section(
         g["name"]: (g["color"], g.get("dark_color", "#0e0e0e")) for g in groups
     }
 
-    line_styles = {
-        g["name"]: f'style="--fc-line-light:{html.escape(g["line_color"], quote=True)};'
-        f'--fc-line-dark:{html.escape(g["dark_line_color"], quote=True)};" '
+    line_vars = {
+        g["name"]: f'--fc-line-light:{html.escape(g["line_color"], quote=True)};'
+        f'--fc-line-dark:{html.escape(g["dark_line_color"], quote=True)};'
         for g in groups
         if g.get("line_color") and g.get("dark_line_color")
     }
+    line_styles = {name: f'style="{css}" ' for name, css in line_vars.items()}
 
     degree = attrs.get("degree", "")
     school = attrs.get("school", "")
@@ -535,7 +536,8 @@ def render_courses_section(
         group_chips.append(
             f'<button type="button" class="fc-legend-group" data-group="{g_esc}" aria-pressed="false">'
             f'<span class="fc-swatch" style="--fc-bg-light:{html.escape(light_c, quote=True)};'
-            f'--fc-bg-dark:{html.escape(dark_c, quote=True)};" aria-hidden="true"></span>'
+            f'--fc-bg-dark:{html.escape(dark_c, quote=True)};'
+            f'{line_vars.get(g["name"], "")}" aria-hidden="true"></span>'
             f"<span>{html.escape(g['name'])}</span></button>"
         )
     legend_html = (
@@ -615,7 +617,8 @@ def render_courses_section(
             f'<details class="course-group" data-group="{html.escape(g_name, quote=True)}">\n'
             "<summary>"
             f'<span class="fc-swatch" style="--fc-bg-light:{html.escape(light_c, quote=True)};'
-            f'--fc-bg-dark:{html.escape(dark_c, quote=True)};" aria-hidden="true"></span>'
+            f'--fc-bg-dark:{html.escape(dark_c, quote=True)};'
+            f'{line_vars.get(g["name"], "")}" aria-hidden="true"></span>'
             f'<span class="course-group-title">{html.escape(g_name)}</span>'
             "</summary>\n"
             "<table><thead><tr><th>Code</th><th>Course</th><th>Cr</th></tr></thead>\n"
