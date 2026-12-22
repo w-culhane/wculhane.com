@@ -521,7 +521,9 @@ def render_courses_section(
     # Only the line types this chart uses.
     arrow_items = "".join(
         '<span class="fc-legend-item">'
-        f'<span class="fc-legend-line fc-legend-line--{kind}" aria-hidden="true"></span>'
+        f'<svg class="fc-legend-line fc-legend-line--{kind}" viewBox="0 0 36 8" '
+        'width="36" height="8" aria-hidden="true">'
+        '<path d="M0 4H29"/><polygon points="28,1 36,4 28,7"/></svg>'
         f"{label}</span>"
         for kind, label, is_coreq in (
             ("prereq", "prerequisite", False),

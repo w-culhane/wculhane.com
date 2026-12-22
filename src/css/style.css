@@ -743,26 +743,19 @@ footer {
 }
 
 .fc-legend-line {
-    position: relative;
-    display: inline-block;
-    width: 2.2em;
-    height: 0;
-    margin-right: 0.35em;
-    border-top: 1.5px solid var(--fc-edge);
+    flex: none;
+    fill: none;
+    stroke: var(--fc-edge);
+    stroke-width: 1.4;
 }
 
-.fc-legend-line--coreq {
-    border-top-style: dashed;
+.fc-legend-line--coreq path {
+    stroke-dasharray: 5 3;
 }
 
-.fc-legend-line::after {
-    content: "";
-    position: absolute;
-    right: -0.45em;
-    top: -0.32em;
-    border-top: 0.28em solid transparent;
-    border-bottom: 0.28em solid transparent;
-    border-left: 0.48em solid var(--fc-edge);
+.fc-legend-line polygon {
+    fill: var(--fc-edge);
+    stroke: none;
 }
 
 .fc-swatch {
