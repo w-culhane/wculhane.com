@@ -816,16 +816,16 @@ def build_site(
             )
 
             head_extra_lines: list[str] = []
+            if font_dir is not None:
+                for font_name in (
+                    "iosevka-curly-slab-regular.woff2",
+                    "iosevka-curly-slab-bold.woff2",
+                ):
+                    if (font_dir / font_name).is_file():
+                        head_extra_lines.append(
+                            f'  <link rel="preload" href="/fonts/{font_name}" as="font" type="font/woff2" crossorigin>'
+                        )
             if has_courses:
-                if font_dir is not None:
-                    for font_name in (
-                        "iosevka-curly-slab-regular.woff2",
-                        "iosevka-curly-slab-bold.woff2",
-                    ):
-                        if (font_dir / font_name).is_file():
-                            head_extra_lines.append(
-                                f'  <link rel="preload" href="/fonts/{font_name}" as="font" type="font/woff2" crossorigin>'
-                            )
                 head_extra_lines.append(
                     '  <script>document.documentElement.classList.add("js");</script>'
                 )

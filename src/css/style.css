@@ -93,7 +93,9 @@ body {
     margin: 1.5em auto 3em;
     padding: 0 1rem;
     max-width: 42em;
-    font: 16px/1.6 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    font: 16px/1.6 "Iosevka Curly Slab", "Iosevka Fallback", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    /* Otherwise, >> looks like a much-greater-than sign */
+    font-variant-ligatures: none;
 }
 
 ::selection {
@@ -764,7 +766,6 @@ figure:not(.flowchart) figcaption {
     width: calc(var(--scene-w) * var(--fc-scale, 1));
     height: calc(var(--scene-h) * var(--fc-scale, 1));
     transform-origin: 0 0;
-    font-family: "Iosevka Curly Slab", "Iosevka Fallback", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 .js .flowchart-scene,
@@ -1110,7 +1111,6 @@ figure:not(.flowchart) figcaption {
     border: 1px solid var(--fc-border);
     background: var(--bg);
     color: var(--fg);
-    font-family: "Iosevka Curly Slab", "Iosevka Fallback", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
     font-size: 10.5px;
     line-height: 1.15;
     user-select: none;

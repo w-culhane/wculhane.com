@@ -73,7 +73,7 @@
             for weight in Regular Bold; do
               pyftsubset "${iosevka}/share/fonts/truetype/IosevkaCurlySlab-$weight.ttc" \
                 --font-number=0 \
-                --unicodes="U+0020-007E,U+00A0-00FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2026" \
+                --unicodes="U+0020-007E,U+00A0-00FF,U+2013-2014,U+2018-2019,U+201C-201D,U+2026,U+2039-203A,U+2192,U+2212" \
                 --flavor=woff2 \
                 --output-file="$out/iosevka-curly-slab-''${weight,,}.woff2"
             done
