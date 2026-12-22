@@ -314,11 +314,45 @@ h3 .date {
     white-space: nowrap;
 }
 
-/* Between the two dates, so that long ranges fit on phones */
+/* Resume entries */
+h3.entry {
+    margin-top: 2.2em;
+}
+
+:is(h2, .heading-line) + h3.entry {
+    margin-top: 1.15em;
+}
+
+h3.entry a:not(:hover, :focus-visible) {
+    color: inherit;
+    text-decoration-color: var(--muted);
+}
+
+/* On phones, dates and locations go on their own lines, so they don't squeeze the text */
 @media (max-width: 30em) {
-    h3 .date.range {
+    h3.entry {
+        display: grid;
+        grid-template-columns: auto 1fr;
+    }
+
+    h3.entry::before {
+        width: 3ch;
+    }
+
+    h3.entry .date {
+        grid-column: 2;
+        margin: 0;
+        padding: 0;
+    }
+
+    /* Only between the two dates */
+    h3.entry .date.range {
         white-space: normal;
-        text-align: right;
+    }
+
+    .role,
+    .role span {
+        display: block;
     }
 }
 

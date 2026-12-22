@@ -713,7 +713,7 @@ def render_resume_section(section: str, entries: list[dict[str, Any]]) -> str:
         if "page" in entry:
             heading = f'<a href="{html.escape(entry["page"], quote=True)}">{heading}</a>'
         anchor = html.escape(entry["id"], quote=True)
-        parts.append(f'<h3 id="{anchor}">{heading} {_resume_dates(entry)}</h3>')
+        parts.append(f'<h3 class="entry" id="{anchor}">{heading} {_resume_dates(entry)}</h3>')
         if role_key and detail_key:
             detail = html.escape(entry[detail_key])
             if detail_key == "gpa":
