@@ -29,6 +29,13 @@ three address bits go to the row decoder, which selects one of eight word lines,
 the lowest bit goes to the column decoder, which selects one of the two words on that
 line. Output data is held in a pair of flip-flops.
 
+<figure class="sram-map" data-lit="" hidden></figure>
+
+This map is arranged like the layout and is repeated in the sections below to show
+where each component fits. Write data comes in from the left through the write column
+decoder, and read data leaves on the right through the read column decoder and
+flip-flops.
+
 The layout is rotated a quarter turn to fit the page, so the word lines are vertical
 and the bit lines are horizontal.
 
@@ -37,6 +44,8 @@ and the bit lines are horizontal.
 </figure>
 
 ## Bit cell
+
+<figure class="sram-map" data-lit="cell" hidden></figure>
 
 We used a standard 8T bit cell since it has separate bit lines for reading and writing.
 Reads go through a two-transistor stack that doesn't disturb the stored value, which
@@ -116,6 +125,8 @@ doubled to four fins to improve write speed.
 
 ## Bit cell matrix
 
+<figure class="sram-map" data-lit="matrix" hidden></figure>
+
 The matrix is eight rows of four cells. Each row shares a read and a write word line,
 and each column shares a read bit line and a pair of write bit lines. Since a word is
 only two bits, each row holds two words.
@@ -123,6 +134,8 @@ only two bits, each row holds two words.
 <figure class="viz circuit" data-part="matrix" hidden></figure>
 
 ## Row decoders
+
+<figure class="sram-map" data-lit="row_decoder_write row_decoder_read" hidden></figure>
 
 Both row decoders use a NOR decoder style, where a series of NMOS transistors pull each
 word line to ground unless it is selected. A clocked PMOS pulls up the line that is
@@ -135,6 +148,8 @@ high.
 
 ## Write column decoder
 
+<figure class="sram-map" data-lit="full_write_col_decoder_power" hidden></figure>
+
 The write column decoder connects the write data to the correct bit lines based on the
 lowest write address bit. The bit lines that aren't selected are pulled to
 V<sub>DD</sub>.
@@ -142,6 +157,8 @@ V<sub>DD</sub>.
 <figure class="viz circuit" data-part="full_write_col_decoder_power" hidden></figure>
 
 ## Read column decoder
+
+<figure class="sram-map" data-lit="full_read_col_decoder" hidden></figure>
 
 The read bit lines are precharged while the clock is high. The bit cell reads out the
 inverse of the stored value, so each bit line goes through an inverter before a pass
@@ -151,6 +168,8 @@ amplifiers.
 <figure class="viz circuit" data-part="full_read_col_decoder" hidden></figure>
 
 ## Output flip-flops
+
+<figure class="sram-map" data-lit="dflipflop" hidden></figure>
 
 Each output bit has a flip-flop, which is made of two latches that are open on opposite
 clock levels. This means the output only changes on the rising edge.

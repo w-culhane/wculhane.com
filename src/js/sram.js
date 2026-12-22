@@ -313,6 +313,94 @@
     dflipflop: ["flip-flops", "output-flip-flops"],
   };
 
+  // A small map of the blocks, arranged as in the layout. light() fills in the ones named,
+  // where "cell" is a single bit cell and "matrix" is all of them.
+  function blockMap() {
+    const root = svg("svg", { class: "fig map", viewBox: "0 0 324 196", role: "group", "aria-label": "Map of the SRAM's blocks" });
+    const parts = [];
+    const text = (content, x, y, anchor) => {
+      const t = svg("text", { x, y, "text-anchor": anchor });
+      t.textContent = content;
+      return t;
+    };
+    const wire = (d, dir, [x, y], label, [lx, ly, anchor = "middle"], ...ends) => {
+      const head = { right: "l-6 -3v6z", down: "l-3 -6h6z", up: "l-3 6h6z" }[dir];
+      const g = svg("g", { class: "link" });
+      g.append(svg("path", { d, class: "wire" }), svg("path", { d: `M${x} ${y}${head}`, class: "arrow" }), text(label, lx, ly, anchor));
+      root.append(g);
+      parts.push([g, ends]);
+    };
+    const [writes, reads, cells] = ["full_write_col_decoder_power", "full_read_col_decoder", ["matrix", "cell"]];
+    wire("M20 98H34", "right", [34, 98], "DW", [17, 102, "end"], writes);
+    wire("M48 38V48", "down", [48, 48], "AW0", [48, 35], writes);
+    wire("M62 98H98", "right", [98, 98], "WBL", [79, 92], writes, ...cells);
+    wire("M84 14H98", "right", [98, 14], "AW3\u20131", [81, 18, "end"], "row_decoder_write");
+    wire("M84 182H98", "right", [98, 182], "AR3\u20131", [81, 186, "end"], "row_decoder_read");
+    wire("M143 26V46", "down", [143, 46], "WWL", [149, 40, "start"], "row_decoder_write", ...cells);
+    wire("M143 170V150", "up", [143, 150], "RWL", [149, 164, "start"], "row_decoder_read", ...cells);
+    wire("M188 98H226", "right", [226, 98], "RBLn", [206, 92], reads, ...cells);
+    wire("M240 38V48", "down", [240, 48], "AR0", [240, 35], reads);
+    wire("M254 98H264", "right", [264, 98], "", [0, 0], reads, "dflipflop");
+    wire("M292 98H304", "right", [304, 98], "DR", [307, 102, "start"], "dflipflop");
+    for (const [id, x, y, w, h, label] of [
+      ["cell", 98, 46, 90, 104, "bit cells"],
+      ["row_decoder_write", 98, 2, 90, 24, "write rows"],
+      ["row_decoder_read", 98, 170, 90, 24, "read rows"],
+      [writes, 34, 48, 28, 100, "write columns"],
+      [reads, 226, 48, 28, 100, "read columns"],
+      ["dflipflop", 264, 48, 28, 100, "flip-flops"],
+    ]) {
+      const link = svg("a", { href: `#${BLOCKS[id][1]}`, class: `spot ${KIND[id]}` });
+      link.append(svg("rect", { x, y, width: w, height: h }));
+      if (id === "cell") {
+        // The 8 by 4 grid, with one cell filled at the same corner as the one shown.
+        const mesh = svg("g", { class: "mesh" });
+        mesh.append(
+          svg("path", { d: [1, 2, 3].map((i) => `M${x} ${y + i * 26}h${w}`).join("") + [1, 2, 3, 4, 5, 6, 7].map((i) => `M${x + i * 11.25} ${y}v${h}`).join("") }),
+          svg("rect", { x: x + w - 11.25, y, width: 11.25, height: 26 }));
+        link.append(mesh);
+        parts.push([mesh, ["cell"]]);
+      }
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      const t = text(label, cx, cy + 4, "middle");
+      if (h > 90 && w < 50) t.setAttribute("transform", `rotate(-90 ${cx} ${cy})`);
+      link.append(t);
+      root.append(link);
+      parts.push([link, id === "cell" ? ["matrix"] : [id]]);
+    }
+    const light = (lit) => {
+      const on = lit.split(" ");
+      parts.forEach(([g, ids]) => g.classList.toggle("on", ids.some((id) => on.includes(id))));
+    };
+    return { root, light };
+  }
+
+  // On wide screens one map stays beside the text and follows the section being read.
+  function buildSideMap(maps) {
+    const { root, light } = blockMap();
+    const side = el("aside", { className: "sram-side" }, root);
+    side.setAttribute("aria-label", "Current block");
+    const litBy = new Map(maps.map((host) => [host.previousElementSibling, host.dataset.lit]));
+    const headings = [...document.querySelectorAll("main > h2")];
+    let last = null;
+    const followSections = () => {
+      // The last section is too short to reach that high, so it counts at the bottom of the page.
+      const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      const line = innerHeight * (atEnd ? 1 : 0.4);
+      const heading = headings.filter((h) => h.getBoundingClientRect().top < line).pop();
+      const lit = litBy.get(heading) || "";
+      if (lit === last) return;
+      last = lit;
+      side.classList.toggle("shown", Boolean(lit));
+      if (lit) light(lit);
+    };
+    document.querySelector("main").append(side);
+    addEventListener("scroll", followSections, { passive: true });
+    addEventListener("resize", followSections);
+    followSections();
+  }
+
   // One circuit from each block, shown beside its schematic. The picture covers the devices
   // listed in focus, or all of them.
   const CIRCUITS = {
@@ -938,6 +1026,15 @@
       setView(!fit.disabled ? limited([x, y + (h - height) / 2, w, height]) : fitted(full));
     }).observe(root);
   }
+
+  const maps = [...document.querySelectorAll(".sram-map")];
+  for (const host of maps) {
+    const { root, light } = blockMap();
+    light(host.dataset.lit);
+    host.replaceChildren(root);
+    host.hidden = false;
+  }
+  if (maps.length) buildSideMap(maps.filter((host) => host.dataset.lit));
 
   const viewer = document.getElementById("sram-viewer");
   fetch("/js/sram-layout.json")
