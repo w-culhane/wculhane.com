@@ -1,5 +1,5 @@
 +++
-description = "Hardware and software projects by William Culhane: a full-custom SRAM and a Navidrome client."
+description = "Hardware and software projects by William Culhane: a full-custom SRAM, a Navidrome client, and a colony-picking robot."
 +++
 
 # Projects
@@ -37,5 +37,24 @@ A desktop client for the [Navidrome](https://www.navidrome.org/) music server,
 written in Rust with Dioxus and GStreamer.
 It can sync an entire library for offline use, with the server transcoding to
 Opus. It also has gapless playback, keyboard controls, and media key support.
+
+## Robotics
+
+<h3 id="colony-picking-robot"><a href="https://github.com/msudesigncpr">Colony-picking robot</a> <span class="date">2023–2024</span></h3>
+
+A senior design project for the [Walk Lab](https://thewalklab.com/) at Montana
+State, done by a team of five. The robot finds bacterial colonies in petri dishes and samples them.
+Starting from an existing prototype, we stabilized the arm, redesigned
+the baseplate, and added motor control, image processing, and a user interface.
+It can pick 416 colonies in 40 minutes with over 95.5% sampling reliability.
+
+I wrote the [motor control library](https://github.com/msudesigncpr/libmotorctrl),
+which drives the three axes over Modbus, and most of the
+[operator interface and process control](https://github.com/msudesigncpr/slate-ui).
+
+<figure>
+  <video src="/img/colony-picking.mp4" poster="/img/colony-picking.webp" width="1280" height="720" controls muted loop playsinline preload="none" aria-label="A needle descends into a petri dish and touches two bacterial colonies, one after the other."></video>
+  <figcaption>Picking two colonies (stabilized, no sound).</figcaption>
+</figure>
 
 <script src="/js/sram.js" defer></script>
