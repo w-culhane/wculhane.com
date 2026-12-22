@@ -678,8 +678,8 @@
       svg("path", { class: "shade", "fill-rule": "evenodd", d: outline([grow(box, 50), circuit]) }),
       dim(data), trace, wireNames(labels));
 
-    const drawing = part.draw();
-    const readout = el("output", {});
+    const drawing = host.querySelector(".schematic");
+    const readout = host.querySelector("output");
     let pinned = null;
 
     // Nets go by name, transistors by "device" and a key, and cells by word line and column.
@@ -727,10 +727,7 @@
     });
 
     light(null);
-    const type = (cls, text) => el("span", { className: "legend" }, el("span", { className: `key ${cls}` }), text);
-    host.replaceChildren(el("div", { className: "linked" }, root, drawing),
-      el("div", { className: "controls types" }, type("nmos", "NMOS"), type("pmos", "PMOS")), readout);
-    host.hidden = false;
+    host.querySelector(".chip").replaceWith(root);
   }
 
   // The whole layout, which can be panned and zoomed in the page or expanded.
@@ -1047,11 +1044,8 @@
       sideStep = parts[c][0][step].dataset.blocks;
       followSections();
     };
-    const buttons = cases.map((c, i) => {
-      const b = el("button", { type: "button", textContent: c.dataset.label });
-      b.addEventListener("click", () => show(i));
-      return b;
-    });
+    const buttons = [...host.querySelectorAll(".controls button")];
+    buttons.forEach((b, i) => b.addEventListener("click", () => show(i)));
     const show = (shown) => {
       cases.forEach((c, i) => { c.hidden = i !== shown; });
       buttons.forEach((b, i) => b.setAttribute("aria-pressed", i === shown));
@@ -1061,16 +1055,19 @@
       node.addEventListener("pointerenter", () => mark(c, i));
       node.addEventListener("click", () => mark(c, i));
     })));
-    host.prepend(el("div", { className: "controls" }, ...buttons));
     show(0);
   }
+
+  // The page has an empty drawing of the right size for everything below, so that nothing moves
+  // as they are filled in. Only the layout pictures wait for the data.
+  const circuits = [...document.querySelectorAll(".circuit")];
+  for (const host of circuits) host.querySelector(".schematic").replaceWith(CIRCUITS[host.dataset.part].draw());
 
   const maps = [...document.querySelectorAll(".sram-map")];
   for (const host of maps) {
     const { root, light } = blockMap();
     light(host.dataset.lit);
     host.replaceChildren(root);
-    host.hidden = false;
   }
   if (maps.length) buildSideMap(maps.filter((host) => host.dataset.lit));
 
@@ -1082,7 +1079,11 @@
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
     .then((data) => {
       buildViewer(viewer, data);
-      document.querySelectorAll(".circuit").forEach((host) => buildCircuit(host, data));
+      circuits.forEach((host) => buildCircuit(host, data));
     })
-    .catch(() => viewer.querySelector("img + .flowchart-bar")?.remove()); // The static images stay in place.
+    .catch(() => {
+      // The image and the schematics stay in place.
+      viewer.querySelector("img + .flowchart-bar")?.remove();
+      document.querySelectorAll(".circuit .chip:empty").forEach((chip) => chip.remove());
+    });
 })();

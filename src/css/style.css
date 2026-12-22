@@ -444,7 +444,11 @@ main > table th {
 }
 
 @media (scripting: none) {
-    .viz .flowchart-bar { display: none; }
+    .viz .flowchart-bar,
+    .viz .controls,
+    .circuit,
+    .sram-map { display: none; }
+    .case[hidden] { display: block; margin-top: 2em; }
 }
 
 .viz .flowchart-bar output {
@@ -553,7 +557,6 @@ svg.timing { --w: #b3501a; --r: #00806b; min-width: 0; font-size: 12px; }
 .stage-band.on rect { fill-opacity: 0.25; }
 .stage-band text { fill: var(--muted); }
 .stage-band.on text { fill: var(--fg-strong); font-weight: bold; }
-.case:not([hidden]) + .case { margin-top: 2em; }
 .case ol { margin: 0.8em 0; }
 .case li { padding: 0.15em 0.5em; border-left: 3px solid transparent; }
 .case li.on { border-left-color: #ffc53d; }
@@ -568,6 +571,7 @@ svg.timing { --w: #b3501a; --r: #00806b; min-width: 0; font-size: 12px; }
         width: min(21rem, 50vw - 21em - 2.75rem);
         visibility: hidden;
         opacity: 0;
+        transition: opacity 0.15s, visibility 0.15s;
     }
     .sram-side.shown { visibility: visible; opacity: 1; }
     .sram-map:not([data-lit=""]) { display: none; }

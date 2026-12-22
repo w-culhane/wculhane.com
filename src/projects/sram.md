@@ -29,7 +29,7 @@ three address bits go to the row decoder, which selects one of eight word lines,
 the lowest bit goes to the column decoder, which selects one of the two words on that
 line. Output data is held in a pair of flip-flops.
 
-<figure class="sram-map" data-lit="" hidden></figure>
+<figure class="sram-map" data-lit=""><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
 
 This map is arranged like the layout and is repeated in the sections below to show
 where each component fits. Write data comes in from the left through the write column
@@ -51,7 +51,7 @@ and the bit lines are horizontal.
 
 ## Bit cell
 
-<figure class="sram-map" data-lit="cell" hidden></figure>
+<figure class="sram-map" data-lit="cell"><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
 
 We used a standard 8T bit cell since it has separate bit lines for reading and writing.
 Reads go through a two-transistor stack that doesn't disturb the stored value, which
@@ -59,6 +59,16 @@ makes it more stable than a 6T cell. The write access transistors (M4 and M5) we
 doubled to four fins to improve write speed.
 
 <figure class="viz circuit" data-part="cell">
+<div class="linked">
+<svg class="chip" viewBox="7647 1245 997 554"></svg>
+<svg class="fig schematic" viewBox="0 0 500 266"></svg>
+</div>
+<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
+<output>The cell at word line 0, column 0.</output>
+</figure>
+
+<noscript>
+<figure>
 <svg class="fig" viewBox="0 0 690 276" role="img" aria-label="Schematic of the 8T bit cell: two cross-coupled inverters, two write access transistors, and a two-transistor read stack.">
 <path d="M60 34H440" class="sch"/>
 <text x="52" y="38" class="strong" text-anchor="end">WWL</text>
@@ -128,20 +138,28 @@ doubled to four fins to improve write speed.
 <text x="440" y="176" class="muted" text-anchor="middle">M5</text>
 </svg>
 </figure>
+</noscript>
 
 ## Bit cell matrix
 
-<figure class="sram-map" data-lit="matrix" hidden></figure>
+<figure class="sram-map" data-lit="matrix"><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
 
 The matrix is eight rows of four cells. Each row shares a read and a write word line,
 and each column shares a read bit line and a pair of write bit lines. Since a word is
 only two bits, each row holds two words.
 
-<figure class="viz circuit" data-part="matrix" hidden></figure>
+<figure class="viz circuit" data-part="matrix">
+<div class="linked">
+<svg class="chip" viewBox="1932 1245 6695 1814"></svg>
+<svg class="fig schematic" viewBox="0 0 500 276"></svg>
+</div>
+<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
+<output>All 32 cells.</output>
+</figure>
 
 ## Row decoders
 
-<figure class="sram-map" data-lit="row_decoder_write row_decoder_read" hidden></figure>
+<figure class="sram-map" data-lit="row_decoder_write row_decoder_read"><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
 
 Both row decoders use a NOR decoder style, where a series of NMOS transistors pull each
 word line to ground unless it is selected. A clocked PMOS pulls up the line that is
@@ -150,37 +168,65 @@ write enable, along with an NMOS that holds the line low when writes are disable
 Write word lines rise when the clock goes low, and read word lines rise when it goes
 high.
 
-<figure class="viz circuit" data-part="row_decoder_write" hidden></figure>
+<figure class="viz circuit" data-part="row_decoder_write">
+<div class="linked">
+<svg class="chip" viewBox="7547 517 1199 666"></svg>
+<svg class="fig schematic" viewBox="0 0 500 250"></svg>
+</div>
+<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
+<output>Write word line 0, one of eight. The others use the inverse of some address bits.</output>
+</figure>
 
 ## Write column decoder
 
-<figure class="sram-map" data-lit="full_write_col_decoder_power" hidden></figure>
+<figure class="sram-map" data-lit="full_write_col_decoder_power"><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
 
 The write column decoder connects the write data to the correct bit lines based on the
 lowest write address bit. The bit lines that aren't selected are pulled to
 V<sub>DD</sub>.
 
-<figure class="viz circuit" data-part="full_write_col_decoder_power" hidden></figure>
+<figure class="viz circuit" data-part="full_write_col_decoder_power">
+<div class="linked">
+<svg class="chip" viewBox="970 1264 1081 601"></svg>
+<svg class="fig schematic" viewBox="0 0 500 276"></svg>
+</div>
+<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
+<output>Column 0, one of four, in the copy next to the bit cells.</output>
+</figure>
 
 ## Read column decoder
 
-<figure class="sram-map" data-lit="full_read_col_decoder" hidden></figure>
+<figure class="sram-map" data-lit="full_read_col_decoder"><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
 
 The read bit lines are precharged while the clock is high. The bit cell reads out the
 inverse of the stored value, so each bit line goes through an inverter before a pass
 transistor mux connects the selected pair to the output flip-flops. There are no sense
 amplifiers.
 
-<figure class="viz circuit" data-part="full_read_col_decoder" hidden></figure>
+<figure class="viz circuit" data-part="full_read_col_decoder">
+<div class="linked">
+<svg class="chip" viewBox="8325 1273 896 498"></svg>
+<svg class="fig schematic" viewBox="0 0 500 226"></svg>
+</div>
+<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
+<output>The path to output bit 0. Bit 1 uses columns 1 and 3.</output>
+</figure>
 
 ## Output flip-flops
 
-<figure class="sram-map" data-lit="dflipflop" hidden></figure>
+<figure class="sram-map" data-lit="dflipflop"><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
 
 Each output bit has a flip-flop, which is made of two latches that are open on opposite
 clock levels. This means the output only changes on the rising edge.
 
-<figure class="viz circuit" data-part="dflipflop" hidden></figure>
+<figure class="viz circuit" data-part="dflipflop">
+<div class="linked">
+<svg class="chip" viewBox="8178 937 2257 1254"></svg>
+<svg class="fig schematic" viewBox="0 0 500 190"></svg>
+</div>
+<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
+<output>Output bit 0, one of two.</output>
+</figure>
 
 ### Latch
 
@@ -188,14 +234,28 @@ Each latch is made of four NAND gates. While E is 1, the two on the left pull ei
 or Rn low depending on D, which sets or resets the pair on the right. While E is 0, Sn
 and Rn are both 1, so the pair holds its value.
 
-<figure class="viz circuit" data-part="latch" hidden></figure>
+<figure class="viz circuit" data-part="latch">
+<div class="linked">
+<svg class="chip" viewBox="8783 1609 1048 582"></svg>
+<svg class="fig schematic" viewBox="0 0 500 382"></svg>
+</div>
+<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
+<output>The first latch of output bit 0.</output>
+</figure>
 
 ### Inverter
 
 The latch enables come from the clock through two inverters, so one latch closes as the
 other opens. The inverters in the column decoders use the same transistor sizes.
 
-<figure class="viz circuit" data-part="inverter" hidden></figure>
+<figure class="viz circuit" data-part="inverter">
+<div class="linked">
+<svg class="chip" viewBox="8928 1441 443 246"></svg>
+<svg class="fig schematic" viewBox="0 0 500 150"></svg>
+</div>
+<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
+<output>The first clock inverter of output bit 0.</output>
+</figure>
 
 ## Read and write timing
 
@@ -206,11 +266,18 @@ drives the bit line when it goes low, and the output changes on the next rising 
 The ports are independent, so a read and a write can happen in the same cycle.
 
 <figure class="viz" id="sram-timing">
-<div class="case" data-label="write and read a 1">
+<div class="controls">
+<button type="button" aria-pressed="true">write and read a 1</button>
+<button type="button" aria-pressed="false">write and read a 0</button>
+<button type="button" aria-pressed="false">two writes to one row</button>
+<button type="button" aria-pressed="false">read and write together</button>
+<button type="button" aria-pressed="false">same address</button>
+</div>
+<div class="case">
 <svg class="fig timing" viewBox="0 0 480 350" role="img" aria-label="Simulated waveforms. A 1 is written to a cell and read back on the next cycle. The steps are listed below.">
 <text x="176.2" y="12" class="strong" text-anchor="middle">write a 1</text>
 <text x="348.4" y="12" class="strong" text-anchor="middle">read it back</text>
-<g class="stage-band" data-blocks="full_write_col_decoder_power"><rect x="107.2" y="18" width="68.0" height="298"/><text x="141.2" y="32" text-anchor="middle">1</text></g>
+<g class="stage-band on" data-blocks="full_write_col_decoder_power"><rect x="107.2" y="18" width="68.0" height="298"/><text x="141.2" y="32" text-anchor="middle">1</text></g>
 <g class="stage-band" data-blocks="row_decoder_write access"><rect x="175.2" y="18" width="70.1" height="298"/><text x="210.2" y="32" text-anchor="middle">2</text></g>
 <g class="stage-band" data-blocks="row_decoder_read"><rect x="245.2" y="18" width="68.2" height="298"/><text x="279.3" y="32" text-anchor="middle">3</text></g>
 <g class="stage-band" data-blocks="access full_read_col_decoder"><rect x="313.4" y="18" width="70.3" height="298"/><text x="348.5" y="32" text-anchor="middle">4</text></g>
@@ -229,14 +296,14 @@ The ports are independent, so a read and a write can happen in the same cycle.
 <text x="395.2" y="330" class="muted" text-anchor="middle">150</text>
 <text x="280.0" y="345" class="muted" text-anchor="middle">ps</text></svg>
 <ol>
-<li><strong>Clock high.</strong> The write column decoder starts pulling WBLn low to write a 1.</li>
+<li class="on"><strong>Clock high.</strong> The write column decoder starts pulling WBLn low to write a 1.</li>
 <li><strong>Clock low.</strong> The write word line rises and connects the cell to its bit lines. The cell flips just after the clock rises again.</li>
 <li><strong>Clock high.</strong> The read word line rises while the read bit line is held high.</li>
 <li><strong>Clock low.</strong> The cell holds a 1, so it pulls RBLn low. The read column decoder inverts that onto RBL.</li>
 <li><strong>Clock high.</strong> The flip-flop captures the 1 and drives it out on DR.</li>
 </ol>
 </div>
-<div class="case" data-label="write and read a 0">
+<div class="case" hidden>
 <svg class="fig timing" viewBox="0 0 480 350" role="img" aria-label="Simulated waveforms. A 0 is written over a 1 and read back on the next cycle. The steps are listed below.">
 <text x="176.2" y="12" class="strong" text-anchor="middle">write a 0</text>
 <text x="348.4" y="12" class="strong" text-anchor="middle">read it back</text>
@@ -266,7 +333,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 <li><strong>Clock high.</strong> The flip-flop captures a 0, so DR stays low.</li>
 </ol>
 </div>
-<div class="case" data-label="two writes to one row">
+<div class="case" hidden>
 <svg class="fig timing" viewBox="0 0 480 210" role="img" aria-label="Simulated waveforms. The other word on the row is written, and then a 1 is written to this cell. The steps are listed below.">
 <text x="183.4" y="12" class="strong" text-anchor="middle">write next to it</text>
 <text x="332.7" y="12" class="strong" text-anchor="middle">write a 1</text>
@@ -290,7 +357,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 <li><strong>Clock low.</strong> WBLn falls and the cell flips. This is the case that failed with a single write column decoder.</li>
 </ol>
 </div>
-<div class="case" data-label="read and write together">
+<div class="case" hidden>
 <svg class="fig timing" viewBox="0 0 480 401" role="img" aria-label="Simulated waveforms. A 1 is written to one row while a 1 is read from another. The steps are listed below.">
 <text x="225.9" y="12" class="strong" text-anchor="middle">write a 1 to row 1</text>
 <text x="279.1" y="28" class="strong" text-anchor="middle">read a 1 from row 0</text>
@@ -318,7 +385,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 <li><strong>Clock high.</strong> The flip-flop outputs the 1 from row 0.</li>
 </ol>
 </div>
-<div class="case" data-label="same address">
+<div class="case" hidden>
 <svg class="fig timing" viewBox="0 0 480 366" role="img" aria-label="Simulated waveforms. A 0 is written over a 1 while the same cell is read, and then it is read again. The steps are listed below.">
 <text x="176.2" y="12" class="strong" text-anchor="middle">write a 0</text>
 <text x="176.2" y="28" class="strong" text-anchor="middle">read</text>
