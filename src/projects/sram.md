@@ -153,7 +153,6 @@ only two bits, each row holds two words.
 <svg class="chip" viewBox="1932 1245 6695 1814"></svg>
 <svg class="fig schematic" viewBox="0 0 500 276"></svg>
 </div>
-<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
 <output>All 32 cells.</output>
 </figure>
 
@@ -224,7 +223,6 @@ clock levels. This means the output only changes on the rising edge.
 <svg class="chip" viewBox="8178 937 2257 1254"></svg>
 <svg class="fig schematic" viewBox="0 0 500 190"></svg>
 </div>
-<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
 <output>Output bit 0, one of two.</output>
 </figure>
 
