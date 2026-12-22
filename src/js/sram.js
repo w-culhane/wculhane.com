@@ -798,7 +798,7 @@
       percent.textContent = `${Math.round(zoom * 100)}%`;
       zoomOut.disabled = zoom < 1.01;
       fit.disabled = zoom < 1.01;
-      fitHere.hidden = zoom < 1.01;
+      fitHere.disabled = zoom < 1.01;
       zoomIn.disabled = view[2] <= MIN_WIDTH * 1.01;
       // The blocks fade out to show the wiring, and the wires get names once there is room.
       root.classList.toggle("whole", overlay && !chosen && zoom < 1.6);

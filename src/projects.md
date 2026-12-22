@@ -22,7 +22,7 @@ transistor sizing.
     <img src="/img/sram-layout.svg" width="1344" height="570" alt="Layout of the full SRAM, rotated a quarter turn, with the bit cell matrix in the center and column decoders at either end.">
     <div class="flowchart-bar">
       <button type="button" class="flowchart-btn" data-action="expand">expand</button>
-      <button type="button" class="flowchart-btn" data-action="fit" hidden>fit</button>
+      <button type="button" class="flowchart-btn" data-action="fit" disabled>fit</button>
       <output></output>
       <button type="button" class="flowchart-btn" data-action="labels" aria-pressed="true">labels</button>
     </div>
