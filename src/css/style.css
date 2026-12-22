@@ -52,8 +52,8 @@
     --sel-fg: #000;
     --fc-border: #666;
     --fc-edge: #7a7a7a;
-    --fc-timeline: #666;
     --fc-muted: #b0b0b0;
+    --fc-band: #0f0f0f;
 }
 
 @media (prefers-color-scheme: light) {
@@ -72,8 +72,8 @@
         --sel-fg: #fff;
         --fc-border: #555;
         --fc-edge: #555;
-        --fc-timeline: #777;
         --fc-muted: #444;
+        --fc-band: #f5f5f5;
     }
 }
 
@@ -402,49 +402,80 @@ footer {
     stroke: none;
 }
 
-.fc-timeline-edge {
-    fill: none;
-    stroke: var(--fc-timeline);
-    stroke-width: 1.2;
-    vector-effect: non-scaling-stroke;
-}
-
-.fc-timeline-arrow {
-    fill: var(--fc-timeline);
-    stroke: none;
-}
-
-.fc-term {
+/* Term columns, or academic years when zoomed out */
+.fc-band {
     position: absolute;
     left: calc(var(--x) * var(--fc-scale, 1));
-    top: calc(var(--y) * var(--fc-scale, 1));
     width: calc(var(--w) * var(--fc-scale, 1));
-    height: calc(var(--h) * var(--fc-scale, 1));
+    top: 0;
+    bottom: 0;
+    background: var(--fc-band);
+    pointer-events: none;
+}
+
+/* Fill the stage even where the chart is shorter than it. */
+.js .fc-band {
+    top: -100vh;
+    bottom: -100vh;
+}
+
+.fc-axis {
+    --axis-scale: min(var(--fc-scale, 1), 1.15);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: calc(46px * var(--axis-scale));
+}
+
+.js .fc-axis {
+    position: absolute;
+    left: 0;
+    right: 0;
+}
+
+.fc-axis::before {
+    content: "";
+    position: absolute;
+    inset: 0 -100vw;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+}
+
+.fc-term,
+.fc-year {
+    position: absolute;
+    left: calc(var(--x) * var(--fc-scale, 1));
+    width: calc(var(--w) * var(--fc-scale, 1));
+    top: 0;
+    bottom: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    text-align: center;
     line-height: 1.25;
+    white-space: nowrap;
     pointer-events: none;
 }
 
 .fc-term-name {
-    font-size: calc(14px * var(--fc-scale, 1));
+    font-size: calc(14px * var(--axis-scale));
     font-weight: bold;
     color: var(--fg-strong);
-    white-space: nowrap;
 }
 
 .fc-term-cr {
-    font-size: calc(11px * var(--fc-scale, 1));
+    font-size: calc(11px * var(--axis-scale));
     color: var(--muted);
-    white-space: nowrap;
 }
 
-.fc-term--bottom .fc-term-name {
-    font-size: calc(12px * var(--fc-scale, 1));
+.fc-year {
+    display: none;
+    font-size: 11px;
     color: var(--muted);
+}
+
+.fc-band--year {
+    display: none;
 }
 
 .fc-card {
@@ -580,18 +611,31 @@ footer {
     text-overflow: ellipsis;
 }
 
+:is(.flowchart-stage, .flowchart-dialog-stage)[data-lod="code"] .fc-axis {
+    height: 24px;
+}
+
 :is(.flowchart-stage, .flowchart-dialog-stage)[data-lod="code"] .fc-term-name {
-    padding: 0 2px;
-    background: var(--bg);
     font-size: clamp(9.5px, calc(20px * var(--fc-scale, 1)), 14px);
 }
 
 :is(.flowchart-stage, .flowchart-dialog-stage)[data-lod="tile"] .fc-card-head,
 :is(.flowchart-stage, .flowchart-dialog-stage)[data-lod="tile"] .fc-card-title,
 :is(.flowchart-stage, .flowchart-dialog-stage)[data-lod="tile"] .fc-term,
-:is(.flowchart-stage, .flowchart-dialog-stage)[data-lod="tile"] .fc-timeline-edge,
-:is(.flowchart-stage, .flowchart-dialog-stage)[data-lod="tile"] .fc-timeline-arrow {
+:is(.flowchart-stage, .flowchart-dialog-stage)[data-lod="tile"] .fc-band--term {
     display: none;
+}
+
+:is(.flowchart-stage, .flowchart-dialog-stage)[data-lod="tile"] .fc-axis {
+    height: 18px;
+}
+
+:is(.flowchart-stage, .flowchart-dialog-stage)[data-lod="tile"] .fc-year {
+    display: flex;
+}
+
+:is(.flowchart-stage, .flowchart-dialog-stage)[data-lod="tile"] .fc-band--year {
+    display: block;
 }
 
 :is(.flowchart-stage, .flowchart-dialog-stage)[data-lod="tile"] .fc-card {
@@ -770,9 +814,20 @@ footer {
     }
 }
 
-.flowchart-stage:focus-visible {
-    outline: 2px solid var(--fg-strong);
-    outline-offset: -2px;
+/* Draw the focus ring over the chart, which would cover an inset outline. */
+.js .flowchart-stage:focus-visible,
+.flowchart-dialog-stage:focus-visible {
+    outline: none;
+}
+
+.js .flowchart-stage:focus-visible::after,
+.flowchart-dialog-stage:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border: 2px solid var(--fg-strong);
+    pointer-events: none;
 }
 
 .flowchart-bar {
@@ -937,9 +992,8 @@ footer {
     cursor: grabbing;
 }
 
-.flowchart-dialog-stage:focus-visible {
-    outline: 1px solid var(--accent);
-    outline-offset: -1px;
+.flowchart-dialog-stage:focus-visible::after {
+    border: 1px solid var(--accent);
 }
 
 /* Collapsible course groups & aligned course tables */

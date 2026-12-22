@@ -60,6 +60,7 @@
     }) {
       this.stage = stage;
       this.scene = scene;
+      this.axis = scene.querySelector(".fc-axis");
       this.naturalWidth = width;
       this.naturalHeight = height;
       this.focus = focus;
@@ -175,6 +176,12 @@
         } else {
           this.scene.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${rel})`;
         }
+      }
+
+      // Keep the term labels at the top of the stage while the scene moves.
+      if (this.axis) {
+        const sceneTop = this.scene.style.transform === "none" ? Math.round(this.ty) : this.ty;
+        this.axis.style.transform = `translateY(${-sceneTop}px)`;
       }
 
       const atFit = Math.abs(this.scale - this.fitScale) < 0.015;

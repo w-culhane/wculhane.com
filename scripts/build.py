@@ -345,6 +345,36 @@ def _format_degree_name(name: str) -> str:
     return re.sub(r"\b([BM]\.S\.) ", r"\1&nbsp;", escaped)
 
 
+TERM_NAME_RE = re.compile(r"^(Fall|Winter|Spring|Summer) (\d{4})(-\d{2})?$")
+
+
+def _academic_year(term_name: str) -> str:
+    """Name the academic year a term falls in, counting summer as its end."""
+    match = TERM_NAME_RE.match(term_name)
+    if not match:
+        raise ValueError(f"Can't tell the academic year of term {term_name!r}")
+    season, year, spans_years = match.groups()
+    start = int(year) if season == "Fall" or spans_years else int(year) - 1
+    return f"{start}\u2013{(start + 1) % 100:02d}"
+
+
+def _term_columns(
+    terms: list[dict[str, Any]], courses: list[dict[str, Any]], width: float
+) -> list[tuple[float, float]]:
+    """Split the chart's width into one column per term, midway between cards."""
+    extents: list[tuple[float, float]] = []
+    for term in terms:
+        boxes = [c for c in courses if c.get("term") == term["name"]]
+        boxes = boxes or term["headers"]
+        extents.append(
+            (min(b["x"] for b in boxes), max(b["x"] + b["w"] for b in boxes))
+        )
+    cuts = [
+        round((left[1] + right[0]) / 2, 1) for left, right in zip(extents, extents[1:])
+    ]
+    return list(zip([0.0, *cuts], [*cuts, float(width)]))
+
+
 def render_courses_section(
     chart_name: str, attrs: dict[str, str], doc_dir: Path | None
 ) -> str:
@@ -364,7 +394,9 @@ def render_courses_section(
     courses = data["courses"]
     edges = data["edges"]
     junctions = data.get("junctions", [])
-    timeline_edges = data.get("timeline_edges", [])
+    # The page pins one row of term labels, so crop the repeated row at the bottom.
+    repeated = [h["y"] for t in terms for h in t["headers"] if not h.get("show_credits")]
+    height = min([height, *repeated])
 
     group_colors = {
         g["name"]: (g["color"], g.get("dark_color", "#0e0e0e")) for g in groups
@@ -410,14 +442,6 @@ def render_courses_section(
     # 2. SVG edges layer
     course_group = {str(c["id"]): str(c["group"]) for c in courses}
     svg_parts: list[str] = []
-    for te in timeline_edges:
-        svg_parts.append(
-            f'<path class="fc-timeline-edge" d="{html.escape(te["d"], quote=True)}"/>'
-        )
-        if te.get("arrow"):
-            svg_parts.append(
-                f'<polygon class="fc-timeline-arrow" points="{html.escape(te["arrow"], quote=True)}"/>'
-            )
     for edge in edges:
         cls = "fc-edge fc-edge--coreq" if edge.get("is_coreq") else "fc-edge"
         from_g = course_group.get(str(edge.get("from", "")), "")
@@ -451,23 +475,35 @@ def render_courses_section(
         + "</svg>"
     )
 
-    # 3. Term headers
-    term_nodes: list[str] = []
+    # 3. Term columns and their labels, plus academic years for the zoomed-out view
+    columns = _term_columns(terms, courses, width)
+    years: dict[str, tuple[float, float]] = {}
+    for term, (x0, x1) in zip(terms, columns):
+        year = _academic_year(term["name"])
+        years[year] = (years.get(year, (x0, x1))[0], x1)
+
+    def band_nodes(kind: str, spans: list[tuple[float, float]]) -> str:
+        return "".join(
+            f'<div class="fc-band fc-band--{kind}" '
+            f'style="--x:{x0}px;--w:{round(x1 - x0, 1)}px;"></div>'
+            for x0, x1 in spans[1::2]
+        )
+
+    bands_html = band_nodes("term", columns) + band_nodes("year", list(years.values()))
+
+    axis_nodes: list[str] = []
     for term in terms:
-        t_name = html.escape(term["name"])
-        t_cr = int(term["credits"])
-        for hdr in term["headers"]:
-            cls = "fc-term" if hdr.get("show_credits") else "fc-term fc-term--bottom"
-            cr_html = (
-                f'<div class="fc-term-cr">{t_cr} credits</div>'
-                if hdr.get("show_credits")
-                else ""
-            )
-            term_nodes.append(
-                f'<div class="{cls}" style="--x:{hdr["x"]}px;--y:{hdr["y"]}px;'
-                f'--w:{hdr["w"]}px;--h:{hdr["h"]}px;">'
-                f'<div class="fc-term-name">{t_name}</div>{cr_html}</div>'
-            )
+        hdr = next(h for h in term["headers"] if h.get("show_credits"))
+        axis_nodes.append(
+            f'<div class="fc-term" style="--x:{hdr["x"]}px;--w:{hdr["w"]}px;">'
+            f'<div class="fc-term-name">{html.escape(term["name"])}</div>'
+            f'<div class="fc-term-cr">{int(term["credits"])} credits</div></div>'
+        )
+    for year, (x0, x1) in years.items():
+        axis_nodes.append(
+            f'<div class="fc-year" style="--x:{x0}px;--w:{round(x1 - x0, 1)}px;">{year}</div>'
+        )
+    axis_html = f'<div class="fc-axis">{"".join(axis_nodes)}</div>'
 
     # 4. Course cards
     card_nodes: list[str] = []
@@ -568,9 +604,10 @@ def render_courses_section(
         f'  <div class="{stage_cls}" style="aspect-ratio:{width}/{height};" tabindex="0" role="region" '
         f'aria-label="{html.escape(title_attr, quote=True)}. Drag to pan, double-click or use Ctrl+scroll to zoom.">\n'
         f'    <div class="flowchart-scene" style="--scene-w:{width}px;--scene-h:{height}px;--fc-scale:1;">\n'
+        f"      {bands_html}\n"
         f"      {edges_svg}\n"
-        f"      {''.join(term_nodes)}\n"
         f"      {''.join(card_nodes)}\n"
+        f"      {axis_html}\n"
         "    </div>\n"
         '    <div class="flowchart-status" aria-live="polite"></div>\n'
         "  </div>\n"
