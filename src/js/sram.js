@@ -315,6 +315,7 @@
 
   // A small map of the blocks, arranged as in the layout. light() fills in the ones named,
   // where "cell" is a single bit cell and "matrix" is all of them.
+  // "access" is all of them too, but leaves out the wires that the other blocks don't use.
   function blockMap() {
     const root = svg("svg", { class: "fig map", viewBox: "0 0 324 196", role: "group", "aria-label": "Map of the SRAM's blocks" });
     const parts = [];
@@ -367,7 +368,7 @@
       if (h > 90 && w < 50) t.setAttribute("transform", `rotate(-90 ${cx} ${cy})`);
       link.append(t);
       root.append(link);
-      parts.push([link, id === "cell" ? ["matrix"] : [id]]);
+      parts.push([link, id === "cell" ? ["matrix", "access"] : [id]]);
     }
     const light = (lit) => {
       const on = lit.split(" ");
@@ -377,19 +378,22 @@
   }
 
   // On wide screens one map stays beside the text and follows the section being read.
+  let sideStep = "";
+  let followSections = () => {};
   function buildSideMap(maps) {
     const { root, light } = blockMap();
     const side = el("aside", { className: "sram-side" }, root);
     side.setAttribute("aria-label", "Current block");
     const litBy = new Map(maps.map((host) => [host.previousElementSibling, host.dataset.lit]));
+    const timingHeading = document.getElementById("sram-timing").previousElementSibling.previousElementSibling;
     const headings = [...document.querySelectorAll("main > h2")];
     let last = null;
-    const followSections = () => {
+    followSections = () => {
       // The last section is too short to reach that high, so it counts at the bottom of the page.
       const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
       const line = innerHeight * (atEnd ? 1 : 0.4);
       const heading = headings.filter((h) => h.getBoundingClientRect().top < line).pop();
-      const lit = litBy.get(heading) || "";
+      const lit = heading === timingHeading ? sideStep : litBy.get(heading) || "";
       if (lit === last) return;
       last = lit;
       side.classList.toggle("shown", Boolean(lit));
@@ -1027,6 +1031,34 @@
     }).observe(root);
   }
 
+  // Shows one simulated case at a time. Pointing at a step, in the chart or the list below it,
+  // marks it in both and on the side map. Each band names the blocks at work in that step.
+  function buildTiming(host) {
+    const cases = [...host.querySelectorAll(".case")];
+    const parts = cases.map((c) => [[...c.querySelectorAll(".stage-band")], [...c.querySelectorAll("li")]]);
+    const mark = (c, step) => {
+      for (const list of parts[c]) list.forEach((node, i) => node.classList.toggle("on", i === step));
+      sideStep = parts[c][0][step].dataset.blocks;
+      followSections();
+    };
+    const buttons = cases.map((c, i) => {
+      const b = el("button", { type: "button", textContent: c.dataset.label });
+      b.addEventListener("click", () => show(i));
+      return b;
+    });
+    const show = (shown) => {
+      cases.forEach((c, i) => { c.hidden = i !== shown; });
+      buttons.forEach((b, i) => b.setAttribute("aria-pressed", i === shown));
+      mark(shown, 0);
+    };
+    parts.forEach((lists, c) => lists.forEach((list) => list.forEach((node, i) => {
+      node.addEventListener("pointerenter", () => mark(c, i));
+      node.addEventListener("click", () => mark(c, i));
+    })));
+    host.prepend(el("div", { className: "controls" }, ...buttons));
+    show(0);
+  }
+
   const maps = [...document.querySelectorAll(".sram-map")];
   for (const host of maps) {
     const { root, light } = blockMap();
@@ -1035,6 +1067,9 @@
     host.hidden = false;
   }
   if (maps.length) buildSideMap(maps.filter((host) => host.dataset.lit));
+
+  const timing = document.getElementById("sram-timing");
+  if (timing) buildTiming(timing);
 
   const viewer = document.getElementById("sram-viewer");
   fetch("/js/sram-layout.json")

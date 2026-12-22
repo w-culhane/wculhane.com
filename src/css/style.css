@@ -485,8 +485,11 @@ svg.fig {
 }
 
 .fig text { fill: var(--fg); }
+.fig .muted { fill: var(--muted); }
+.fig .strong { fill: var(--fg-strong); }
 .fig .wire { fill: none; stroke: var(--fc-edge); }
 .fig .arrow { fill: var(--fc-edge); }
+.fig .grid { stroke: var(--border); }
 .fig .sch { fill: none; stroke: var(--fg); stroke-width: 1.3; }
 .fig .dot { fill: var(--fg); }
 .fig .sch.nmos { stroke: var(--nmos); stroke-width: 2; }
@@ -497,6 +500,24 @@ svg.map { --lit: #c48a00; min-width: 0; font-size: 11.5px; }
 @media (prefers-color-scheme: dark) {
     svg.map { --lit: #ffc53d; }
 }
+svg.timing { --w: #b3501a; --r: #00806b; min-width: 0; font-size: 12px; }
+@media (prefers-color-scheme: dark) {
+    svg.timing { --w: #e0702f; --r: #00a888; }
+}
+.timing [class^="trace-"] { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.timing .trace-clk { stroke: var(--muted); }
+.timing .trace-w { stroke: var(--w); }
+.timing .trace-r { stroke: var(--r); }
+.timing .trace-q { stroke: var(--fg-strong); }
+.timing .grid { stroke: var(--border); }
+.stage-band rect { fill: #ffc53d; fill-opacity: 0; stroke: var(--border); }
+.stage-band.on rect { fill-opacity: 0.25; }
+.stage-band text { fill: var(--muted); }
+.stage-band.on text { fill: var(--fg-strong); font-weight: bold; }
+.case:not([hidden]) + .case { margin-top: 2em; }
+.case ol { margin: 0.8em 0; }
+.case li { padding: 0.15em 0.5em; border-left: 3px solid transparent; }
+.case li.on { border-left-color: #ffc53d; }
 .sram-side { display: none; }
 @media (min-width: 80em) {
     /* In the space to the right of the text, which is 42em wide and centered */
