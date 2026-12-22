@@ -521,7 +521,7 @@
     [/^WBL(\d)$/, "write bit line, column $1"],
     [/^WBLn(\d)$/, "inverted write bit line, column $1"],
     [/^RBLn(\d)$/, "read bit line, column $1"],
-    [/^RBL(\d)$/, "read bit line after the inverter, column $1"],
+    [/^RBL(\d)$/, "inverted read bit line, column $1"],
     [/^AW(\d)$/, "write address bit $1"],
     [/^AWn(\d)$/, "inverted write address bit $1"],
     [/^AR(\d)$/, "read address bit $1"],
@@ -798,6 +798,7 @@
       percent.textContent = `${Math.round(zoom * 100)}%`;
       zoomOut.disabled = zoom < 1.01;
       fit.disabled = zoom < 1.01;
+      fitHere.hidden = zoom < 1.01;
       zoomIn.disabled = view[2] <= MIN_WIDTH * 1.01;
       // The blocks fade out to show the wiring, and the wires get names once there is room.
       root.classList.toggle("whole", overlay && !chosen && zoom < 1.6);
@@ -861,42 +862,51 @@
     const fit = tool("fit", showAll);
     const close = tool("close", () => dialog.close());
     const zoomTools = el("span", { className: "flowchart-controls" }, zoomOut, percent, zoomIn, fit);
-    const expand = tool("expand", () => {
+
+    // The bar in the page is part of the document, so that nothing moves when this loads.
+    const bar = host.querySelector(".flowchart-bar");
+    const readout = bar.querySelector("output");
+    const [expand, fitHere, labels] = ["expand", "fit", "labels"].map((name) => bar.querySelector(`[data-action="${name}"]`));
+    fitHere.addEventListener("click", () => {
+      showAll();
+      expand.focus({ preventScroll: true });
+    });
+    expand.addEventListener("click", () => {
       cancelAnimationFrame(frame);
       host.style.minHeight = `${host.getBoundingClientRect().height}px`;
       body.prepend(root);
       body.append(readout);
-      actions.prepend(zoomTools);
       dialog.showModal();
       root.focus({ preventScroll: true });
       setView(limited(fitted(view)));
     });
-    const readout = el("output", {});
     const shown = new Set(data.layers.map((l) => l.id));
-    const toggles = el("span", { className: "controls layers" });
+    const toggles = el("span", { className: "layers" });
     data.layers.forEach((layer, i) => {
-      const box = el("input", { type: "checkbox", checked: true });
-      box.addEventListener("change", () => {
-        layers[i].style.display = box.checked ? "" : "none";
-        shown[box.checked ? "add" : "delete"](layer.id);
+      const b = tool(layer.name, () => {
+        const on = !shown.has(layer.id);
+        b.setAttribute("aria-pressed", on);
+        layers[i].style.display = on ? "" : "none";
+        shown[on ? "add" : "delete"](layer.id);
       });
-      toggles.append(el("label", {}, box, el("span", { className: `key ly-${layer.id}` }), layer.name));
+      b.setAttribute("aria-pressed", true);
+      b.prepend(el("span", { className: `key ly-${layer.id}` }));
+      toggles.append(b);
     });
 
-    const overlayBoxes = [0, 1].map(() => {
-      const box = el("input", { type: "checkbox", checked: true });
-      box.addEventListener("change", () => {
-        overlay = box.checked;
-        overlayBoxes.forEach((b) => { b.checked = overlay; });
-        setView(view);
-      });
-      return box;
-    });
-    const overlayToggle = (i) => el("label", {}, overlayBoxes[i], "Block labels");
-    toggles.prepend(overlayToggle(1));
+    // The page and the expanded view each have a button for the block labels.
+    const toggleLabels = () => {
+      overlay = !overlay;
+      for (const b of [labels, labelsToo]) b.setAttribute("aria-pressed", overlay);
+      setView(view);
+    };
+    labels.addEventListener("click", toggleLabels);
+    const labelsToo = tool("labels", toggleLabels);
+    labelsToo.setAttribute("aria-pressed", true);
+    toggles.append(labelsToo);
 
     const body = el("div", { className: "body" }, el("div", { className: "flowchart-bar" }, toggles));
-    const actions = el("span", { className: "flowchart-dialog-actions" }, close);
+    const actions = el("span", { className: "flowchart-dialog-actions" }, zoomTools, close);
     const dialog = el("dialog", { className: "flowchart-dialog sram-dialog" },
       el("div", { className: "flowchart-dialog-bar" },
         el("span", { className: "flowchart-dialog-title" }, "SRAM layout"),
@@ -905,8 +915,7 @@
     dialog.addEventListener("close", () => {
       cancelAnimationFrame(frame);
       host.prepend(root);
-      host.append(readout);
-      bar.prepend(zoomTools);
+      labels.before(readout);
       host.style.minHeight = "";
       setView(limited(fitted(view)));
       expand.focus({ preventScroll: true });
@@ -1017,10 +1026,7 @@
       e.preventDefault();
     });
 
-    const bar = el("div", { className: "flowchart-bar" },
-      zoomTools, el("span", { className: "controls layers" }, overlayToggle(0)), expand);
-    host.classList.add("is-enhanced");
-    host.replaceChildren(root, bar, readout);
+    host.querySelector("img").replaceWith(root);
     document.body.append(dialog);
     setView(fitted(full));
     new ResizeObserver(() => {
@@ -1078,5 +1084,5 @@
       buildViewer(viewer, data);
       document.querySelectorAll(".circuit").forEach((host) => buildCircuit(host, data));
     })
-    .catch(() => {}); // The static images stay in place.
+    .catch(() => viewer.querySelector("img + .flowchart-bar")?.remove()); // The static images stay in place.
 })();

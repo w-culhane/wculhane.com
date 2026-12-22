@@ -433,11 +433,46 @@ main > table th {
     border-top: 0;
 }
 
-.flowchart-bar .layers {
-    gap: 0.25em 1em;
-    margin: 0;
-    font-size: 1em;
+@media (scripting: none) {
+    .viz .flowchart-bar { display: none; }
 }
+
+.viz .flowchart-bar output {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--fg);
+    font-size: 1em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 40em) {
+    .viz .flowchart-bar output:not(:empty) { order: 1; flex-basis: 100%; }
+}
+
+.layers {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 0.35em;
+}
+
+/* The labels button, in the same corner as on the page */
+.layers > :last-child { margin-left: auto; }
+
+.layers .key {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin-right: 0.45em;
+    box-shadow: 0 0 0 1px var(--border);
+}
+
+.flowchart-btn[aria-pressed="false"] { border-style: dashed; background: none; color: var(--muted); }
+.flowchart-btn[aria-pressed="false"] .key { opacity: 0.25; }
 
 .circuit .linked {
     display: grid;

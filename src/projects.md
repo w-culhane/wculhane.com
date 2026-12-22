@@ -18,7 +18,15 @@ I designed the bit cell, matrix, and flip-flops, and did most of the integration
 transistor sizing.
 
 <figure>
-  <div class="viz" id="sram-viewer" data-page="/projects/sram/"><img src="/img/sram-layout.svg" width="1344" height="570" alt="Layout of the full SRAM, rotated a quarter turn, with the bit cell matrix in the center and column decoders at either end."></div>
+  <div class="viz" id="sram-viewer" data-page="/projects/sram/">
+    <img src="/img/sram-layout.svg" width="1344" height="570" alt="Layout of the full SRAM, rotated a quarter turn, with the bit cell matrix in the center and column decoders at either end.">
+    <div class="flowchart-bar">
+      <button type="button" class="flowchart-btn" data-action="expand">expand</button>
+      <button type="button" class="flowchart-btn" data-action="fit" hidden>fit</button>
+      <output></output>
+      <button type="button" class="flowchart-btn" data-action="labels" aria-pressed="true">labels</button>
+    </div>
+  </div>
 </figure>
 
 <script src="/js/sram.js" defer></script>
