@@ -266,12 +266,108 @@ footer {
     font-size: 0.9em;
 }
 
+/* Projects */
+
+.project-meta {
+    color: var(--muted);
+    font-size: 0.9em;
+    margin-bottom: 0.6em;
+}
+
+figure {
+    margin: 0 0 1.5em;
+}
+
+figure:not(.flowchart) a,
+figure:not(.flowchart) a:hover {
+    display: block;
+    background: none;
+}
+
+figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+}
+
+main > table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    margin: 0 0 1em;
+    font-size: 0.9em;
+    line-height: 1.45;
+}
+
+main > table th,
+main > table td {
+    padding: 0.35em 1.25em 0.35em 0;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+}
+
+main > table th {
+    color: var(--fg-strong);
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em;
+    margin: 0.5em 0;
+    font-size: 0.8em;
+}
+
+.controls label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+}
+
+.controls button,
+.controls select {
+    padding: 0.2em 0.6em;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    cursor: pointer;
+}
+
+.controls button:hover,
+.controls button[aria-pressed="true"] {
+    border-color: var(--accent);
+    color: var(--fg-strong);
+}
+
+.controls .key {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+}
+
+figure:not(.flowchart) figcaption {
+    margin-top: 0.4em;
+    color: var(--muted);
+    font-size: 0.9em;
+}
+
 @media (min-width: 48em) {
     main > p,
     main > ul,
     main > ol,
-    main > pre {
+    main > pre,
+    main > figure {
         margin-left: 4ch;
+    }
+
+    /* 4ch at the body font size */
+    main > .project-meta,
+    main > table {
+        margin-left: calc(4ch / 0.9);
     }
 }
 
