@@ -6,20 +6,19 @@ description = "Hardware projects by William Culhane, including a full-custom SRA
 
 ## Hardware
 
-### Full-custom 32-bit SRAM
+### [Full-custom 32-bit SRAM](/projects/sram/)
 
-<p class="project-meta">Spring 2026 &middot; team of three &middot; Synopsys Custom Compiler, FreePDK3 &middot; <a href="/projects/sram/">details</a></p>
-
-An SRAM with one read port and one write port, taken from transistor-level
-schematics through layout, DRC/LVS, and parasitic extraction. It uses 8T bit cells for read stability and
-reaches a minimum clock period of 72 ps in simulation without sense amplifiers.
+An SRAM with one read port and one write port, designed by a team of three for a VLSI
+course in spring 2026. We took it from transistor-level schematics through layout,
+DRC/LVS, and parasitic extraction in FreePDK3, a predictive 3 nm process. It uses 8T
+bit cells for read stability and reaches a minimum clock period of 72 ps in simulation
+without sense amplifiers.
 
 I designed the bit cell, matrix, and flip-flops, and did most of the integration and
 transistor sizing.
 
 <figure>
   <div class="viz" id="sram-viewer" data-page="/projects/sram/"><img src="/img/sram-layout.svg" width="1344" height="570" alt="Layout of the full SRAM, rotated a quarter turn, with the bit cell matrix in the center and column decoders at either end."></div>
-  <figcaption>Full layout, rotated 90°: 560 transistors in about 4.8 × 2.0 µm.</figcaption>
 </figure>
 
 <script src="/js/sram.js" defer></script>
