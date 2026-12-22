@@ -9,6 +9,7 @@ import http.server
 import json
 import posixpath
 import re
+import runpy
 import shlex
 import shutil
 import sys
@@ -979,9 +980,10 @@ def _snapshot_inputs(
     src_dir: Path, template_path: Path, doc_dir: Path | None = None
 ) -> dict[str, tuple[int, int]]:
     snap: dict[str, tuple[int, int]] = {}
-    if template_path.is_file():
-        st = template_path.stat()
-        snap[str(template_path)] = (st.st_mtime_ns, st.st_size)
+    for path in (template_path, Path(__file__)):
+        if path.is_file():
+            st = path.stat()
+            snap[str(path)] = (st.st_mtime_ns, st.st_size)
     for root_dir in (src_dir, doc_dir):
         if root_dir is None or not root_dir.is_dir():
             continue
@@ -1017,7 +1019,8 @@ def serve_site(
             next_gen = state["gen"] + 1
             next_root = tmp_root / f"build-{next_gen}"
             try:
-                pages = build_site(
+                # Load this script again so that edits to it apply without a restart.
+                pages = runpy.run_path(__file__)["build_site"](
                     src_dir=src_dir,
                     template_path=template_path,
                     dst_dir=next_root,

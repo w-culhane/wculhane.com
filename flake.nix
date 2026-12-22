@@ -152,7 +152,7 @@
             name = "serve-site";
             runtimeInputs = [ pythonEnv ];
             text = ''
-              exec python3 ${./scripts/build.py} serve \
+              exec python3 scripts/build.py serve \
                 --doc-dir ${docs} \
                 --font-dir ${fonts} \
                 --base-url "${siteBaseUrl}" \
