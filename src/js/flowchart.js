@@ -760,32 +760,5 @@
     });
   }
 
-  function initCourseGroups() {
-    document.querySelectorAll("[data-course-groups]").forEach((container) => {
-      const toggleBtn = container.querySelector('[data-action="toggle-all"]');
-      const details = Array.from(container.querySelectorAll("details.course-group"));
-      if (!toggleBtn || !details.length) return;
-
-      container.classList.add("is-enhanced");
-
-      function syncLabel() {
-        const allOpen = details.every((d) => d.open);
-        toggleBtn.textContent = allOpen ? "collapse all" : "expand all";
-      }
-
-      toggleBtn.addEventListener("click", () => {
-        const shouldOpen = !details.every((d) => d.open);
-        details.forEach((d) => {
-          d.open = shouldOpen;
-        });
-        syncLabel();
-      });
-
-      details.forEach((d) => d.addEventListener("toggle", syncLabel));
-      syncLabel();
-    });
-  }
-
   initFlowcharts();
-  initCourseGroups();
 })();

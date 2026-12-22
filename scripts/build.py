@@ -382,7 +382,6 @@ def render_courses_section(
     school_url = attrs.get("school_url", "")
     year = attrs.get("year", "")
     catalog_tpl = attrs.get("catalog", "")
-    group_label = attrs.get("group_label", "Coursework")
     focus = attrs.get("focus", "0,0")
     title_attr = attrs.get("title", f"{chart_name.capitalize()} coursework flowchart")
 
@@ -600,9 +599,6 @@ def render_courses_section(
         if not g_courses:
             continue
         light_c, dark_c = g["color"], g.get("dark_color", "#0e0e0e")
-        g_count = len(g_courses)
-        g_cr = sum(int(c["credits"]) for c in g_courses)
-        noun = "course" if g_count == 1 else "courses"
         rows_html: list[str] = []
         for c in g_courses:
             code = str(c["code"])
@@ -623,7 +619,6 @@ def render_courses_section(
             f'<span class="fc-swatch" style="--fc-bg-light:{html.escape(light_c, quote=True)};'
             f'--fc-bg-dark:{html.escape(dark_c, quote=True)};" aria-hidden="true"></span>'
             f'<span class="course-group-title">{html.escape(g_name)}</span>'
-            f'<span class="course-group-meta">{g_count} {noun} &middot; {g_cr} cr</span>'
             "</summary>\n"
             "<table><thead><tr><th>Code</th><th>Course</th><th>Cr</th></tr></thead>\n"
             f"<tbody>{''.join(rows_html)}</tbody></table>\n"
@@ -632,10 +627,6 @@ def render_courses_section(
 
     tables_html = (
         f'<div class="course-groups" data-course-groups data-chart="{html.escape(chart_name, quote=True)}">\n'
-        '<div class="course-groups-bar">\n'
-        f'  <span class="course-groups-label">{html.escape(group_label)}</span>\n'
-        '  <button type="button" class="flowchart-btn course-groups-toggle" data-action="toggle-all">expand all</button>\n'
-        "</div>\n"
         + "\n".join(group_blocks)
         + "\n</div>"
     )
