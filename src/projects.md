@@ -6,10 +6,10 @@ description = "Hardware projects by William Culhane, including a full-custom SRA
 
 ## Hardware
 
-### [Full-custom 32-bit SRAM](/projects/sram/)
+<h3 id="full-custom-32-bit-sram"><a href="/projects/sram/">Full-custom 32-bit SRAM</a> <span class="date">Spring 2026</span></h3>
 
 An SRAM with one read port and one write port, designed by a team of three for a VLSI
-course in spring 2026. We took it from transistor-level schematics through layout,
+course. We took it from transistor-level schematics through layout,
 DRC/LVS, and parasitic extraction in FreePDK3, a predictive 3 nm process. It uses 8T
 bit cells for read stability and reaches a minimum clock period of 72 ps in simulation
 without sense amplifiers.
