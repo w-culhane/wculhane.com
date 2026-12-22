@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797892894,
-        "narHash": "sha256-hJpgrm2oK8SvaHxhRZYCnhODXmxBF+TGVfKFCohDJsY=",
+        "lastModified": 1797907099,
+        "narHash": "sha256-ESLXm7qxgbUxuVR6+sbGTxPVhQaM80voiCdC8v9d0N0=",
         "owner": "w-culhane",
         "repo": "courses-flowchart",
-        "rev": "4077610f145ac3b232c8ee54eefc178b067be4c3",
+        "rev": "b016c123f3cbd5c99cec8e6542aa96a22cf2d25b",
         "type": "github"
       },
       "original": {
