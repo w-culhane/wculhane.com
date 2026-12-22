@@ -57,6 +57,26 @@
     );
   }
 
+  // Highlight a course while its card is hovered or focused; restore() runs on leave.
+  function enableCardHighlight(scene, restore) {
+    const enter = (e) => {
+      if (e.pointerType === "touch") return;
+      const card = e.target.closest(".fc-card");
+      if (card && !card.contains(e.relatedTarget)) {
+        applyCourseHighlight(scene, card.dataset.course);
+      }
+    };
+    const leave = (e) => {
+      if (e.pointerType === "touch") return;
+      const card = e.target.closest(".fc-card");
+      if (card && !card.contains(e.relatedTarget)) restore();
+    };
+    scene.addEventListener("pointerover", enter);
+    scene.addEventListener("pointerout", leave);
+    scene.addEventListener("focusin", enter);
+    scene.addEventListener("focusout", leave);
+  }
+
   class HtmlPanZoomViewer {
     constructor({
       stage,
@@ -675,6 +695,7 @@
         clonedScene.style.top = "";
         clonedScene.style.transform = "";
         activeScene = clonedScene;
+        enableCardHighlight(clonedScene, () => syncLegendHighlight());
         pinnedGroup = null;
         const dialogStatus = document.createElement("div");
         dialogStatus.className = "flowchart-status";
@@ -757,6 +778,8 @@
         wheelRequiresModifier: true,
         onExpand: openLightbox,
       });
+
+      enableCardHighlight(scene, () => clearHighlight(scene));
 
       figure.classList.add("is-enhanced");
 
