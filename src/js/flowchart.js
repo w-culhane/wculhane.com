@@ -20,28 +20,41 @@
     return [0, 0];
   }
 
-  function applyGroupHighlight(scene, groupName) {
-    const cards = scene.querySelectorAll(".fc-card");
-    const edges = scene.querySelectorAll(".fc-edge-group");
-    if (!groupName) {
-      cards.forEach((c) => {
-        c.classList.remove("is-dim", "is-match");
-      });
-      edges.forEach((e) => {
-        e.classList.remove("is-dim");
-      });
-      return;
-    }
-    cards.forEach((c) => {
-      const match = c.dataset.group === groupName;
+  function applyHighlight(scene, matchesCard, matchesEdge) {
+    scene.querySelectorAll(".fc-card").forEach((c) => {
+      const match = matchesCard(c.dataset);
       c.classList.toggle("is-match", match);
       c.classList.toggle("is-dim", !match);
     });
-    edges.forEach((e) => {
-      const related =
-        e.dataset.fromGroup === groupName || e.dataset.toGroup === groupName;
-      e.classList.toggle("is-dim", !related);
+    scene.querySelectorAll(".fc-edge-group").forEach((e) => {
+      e.classList.toggle("is-dim", !matchesEdge(e.dataset));
     });
+  }
+
+  function clearHighlight(scene) {
+    scene.querySelectorAll(".fc-card, .fc-edge-group").forEach((el) => {
+      el.classList.remove("is-dim", "is-match");
+    });
+  }
+
+  function applyGroupHighlight(scene, group) {
+    if (!group) {
+      clearHighlight(scene);
+      return;
+    }
+    applyHighlight(
+      scene,
+      (card) => card.group === group,
+      (edge) => edge.fromGroup === group || edge.toGroup === group
+    );
+  }
+
+  function applyCourseHighlight(scene, course) {
+    applyHighlight(
+      scene,
+      (card) => card.course === course,
+      (edge) => edge.from === course || edge.to === course
+    );
   }
 
   class HtmlPanZoomViewer {
@@ -763,6 +776,13 @@
         summary.addEventListener("pointerleave", () => applyGroupHighlight(scene, null));
         summary.addEventListener("focus", () => applyGroupHighlight(scene, group));
         summary.addEventListener("blur", () => applyGroupHighlight(scene, null));
+        el.querySelectorAll("tr[data-course]").forEach((row) => {
+          const course = row.dataset.course;
+          row.addEventListener("pointerenter", () => applyCourseHighlight(scene, course));
+          row.addEventListener("pointerleave", () => clearHighlight(scene));
+          row.addEventListener("focusin", () => applyCourseHighlight(scene, course));
+          row.addEventListener("focusout", () => clearHighlight(scene));
+        });
       });
     });
   }

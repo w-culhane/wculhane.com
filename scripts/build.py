@@ -450,7 +450,9 @@ def render_courses_section(
         svg_parts.append(
             f'<g class="fc-edge-group" {line_styles.get(from_g, "")}'
             f'data-from-group="{html.escape(from_g, quote=True)}" '
-            f'data-to-group="{html.escape(to_g, quote=True)}">'
+            f'data-to-group="{html.escape(to_g, quote=True)}" '
+            f'data-from="{html.escape(str(edge.get("from", "")), quote=True)}" '
+            f'data-to="{html.escape(str(edge.get("to", "")), quote=True)}">'
             f'<path class="{cls}" d="{html.escape(edge["d"], quote=True)}"/>'
             f"{arrow_svg}</g>"
         )
@@ -461,6 +463,7 @@ def render_courses_section(
             f'<circle class="fc-edge-group fc-junction" {line_styles.get(from_g, "")}'
             f'data-from-group="{html.escape(from_g, quote=True)}" '
             f'data-to-group="{html.escape(to_g, quote=True)}" '
+            f'data-from="{html.escape(str(junction.get("from", "")), quote=True)}" '
             f'cx="{junction["x"]}" cy="{junction["y"]}" r="3"/>'
         )
 
@@ -525,6 +528,7 @@ def render_courses_section(
             f'--w:{course["w"]}px;--h:{course["h"]}px;'
             f'--fc-bg-light:{html.escape(light_c, quote=True)};'
             f'--fc-bg-dark:{html.escape(dark_c, quote=True)};" '
+            f'data-course="{html.escape(str(course["id"]), quote=True)}" '
             f'data-group="{html.escape(str(course["group"]), quote=True)}" '
             f'data-summary="{html.escape(summary, quote=True)}" '
             f'title="{html.escape(summary, quote=True)}">'
@@ -642,7 +646,8 @@ def render_courses_section(
                 else html.escape(code)
             )
             rows_html.append(
-                f"<tr><td>{code_link}</td>"
+                f'<tr data-course="{html.escape(str(c["id"]), quote=True)}">'
+                f"<td>{code_link}</td>"
                 f"<td>{html.escape(str(c['title']))}</td>"
                 f"<td>{int(c['credits'])}</td></tr>"
             )
