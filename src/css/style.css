@@ -708,10 +708,6 @@ footer {
     flex: 1 1 20em;
 }
 
-.flowchart > .flowchart-legend .fc-legend-groups {
-    display: none;
-}
-
 .fc-legend-group {
     display: inline-flex;
     align-items: center;
@@ -789,28 +785,6 @@ footer {
     outline-offset: -2px;
 }
 
-.flowchart-hint {
-    display: none;
-}
-
-.flowchart.is-enhanced .flowchart-hint {
-    display: block;
-    position: absolute;
-    right: 0.6em;
-    bottom: 0.5em;
-    padding: 0.15em 0.5em;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--muted);
-    font-size: 0.78em;
-    pointer-events: none;
-    transition: opacity 0.25s ease;
-}
-
-.flowchart-hint.is-hidden {
-    opacity: 0;
-}
-
 .flowchart-bar {
     display: flex;
     flex-wrap: wrap;
@@ -871,6 +845,20 @@ footer {
 .flowchart-btn:focus-visible {
     outline: 2px solid var(--fg-strong);
     outline-offset: 2px;
+}
+
+.flowchart-key {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.15em 1.1em;
+}
+
+/* Too narrow for one row: put the key below the button and links. */
+@media (max-width: 36em) {
+    .flowchart-key {
+        order: 1;
+        flex-basis: 100%;
+    }
 }
 
 .flowchart-links {
@@ -1115,10 +1103,6 @@ footer {
 }
 
 @media (max-width: 32em) {
-    .flowchart.is-enhanced .flowchart-hint {
-        display: none;
-    }
-
     .course-group > summary {
         flex-wrap: wrap;
     }

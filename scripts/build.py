@@ -508,7 +508,7 @@ def render_courses_section(
             "</div>"
         )
 
-    # 5. Native HTML legend (card anatomy + edge key + interactive category chips)
+    # 5. Legend for the expanded view (card anatomy + edge key + category chips)
     sample_card_html = (
         '<span class="fc-legend-card" aria-hidden="true">'
         '<span class="fc-legend-card-head">'
@@ -542,10 +542,15 @@ def render_courses_section(
             f"<span>{html.escape(g['name'])}</span></button>"
         )
     legend_html = (
-        '<div class="flowchart-legend">'
+        '<template class="flowchart-legend-template"><div class="flowchart-legend">'
         f'<div class="fc-legend-key">{sample_card_html}{arrows_html}</div>'
         f'<div class="fc-legend-groups">{"".join(group_chips)}</div>'
-        "</div>"
+        "</div></template>"
+    )
+    # Inline, a key is only needed to tell the two line types apart.
+    has_coreqs = any(edge.get("is_coreq") for edge in edges)
+    inline_key_html = (
+        f'    <span class="flowchart-key">{arrow_items}</span>\n' if has_coreqs else ""
     )
 
     svg_url = f"/doc/courses_{chart_name}.svg"
@@ -558,6 +563,7 @@ def render_courses_section(
         f'data-title="{html.escape(title_attr, quote=True)}" '
         f'data-svg="{html.escape(svg_url, quote=True)}" '
         f'data-pdf="{html.escape(pdf_url, quote=True)}" '
+        f'data-source="{html.escape(FLOWCHART_SRC_URL, quote=True)}" '
         f'data-width="{width}" data-height="{height}" '
         f'data-focus="{html.escape(focus, quote=True)}">\n'
         f'  <div class="{stage_cls}" style="aspect-ratio:{width}/{height};" tabindex="0" role="region" '
@@ -568,23 +574,16 @@ def render_courses_section(
         f"      {''.join(card_nodes)}\n"
         "    </div>\n"
         '    <div class="flowchart-status" aria-live="polite"></div>\n'
-        '    <div class="flowchart-hint" aria-hidden="true">drag &middot; dblclick &middot; ctrl+scroll</div>\n'
         "  </div>\n"
         f"  {legend_html}\n"
         '  <figcaption class="flowchart-bar">\n'
         '    <span class="flowchart-controls">\n'
-        '      <button type="button" class="flowchart-btn" data-action="zoom-out" aria-label="Zoom out">&minus;</button>\n'
-        '      <span class="flowchart-zoom" aria-live="polite">100%</span>\n'
-        '      <button type="button" class="flowchart-btn" data-action="zoom-in" aria-label="Zoom in">+</button>\n'
-        '      <button type="button" class="flowchart-btn" data-action="actual">1:1</button>\n'
-        '      <button type="button" class="flowchart-btn" data-action="fit">fit</button>\n'
         '      <button type="button" class="flowchart-btn" data-action="expand">expand</button>\n'
         "    </span>\n"
-        '    <span class="flowchart-links">\n'
-        f'      <a href="{html.escape(svg_url, quote=True)}">SVG</a> &middot; '
+        f"{inline_key_html}"
+        '    <span class="flowchart-links">'
         f'<a href="{html.escape(pdf_url, quote=True)}">PDF</a> &middot; '
-        f'<a href="{FLOWCHART_SRC_URL}">SRC</a>\n'
-        "    </span>\n"
+        f'<a href="{html.escape(FLOWCHART_SRC_URL, quote=True)}">SRC</a></span>\n'
         "  </figcaption>\n"
         "</figure>"
     )

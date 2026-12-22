@@ -51,8 +51,7 @@
       width,
       height,
       focus = [0, 0],
-      zoomLabel,
-      hint,
+      zoomLabel = null,
       statusEl = null,
       buttons = {},
       wheelRequiresModifier = true,
@@ -65,7 +64,6 @@
       this.naturalHeight = height;
       this.focus = focus;
       this.zoomLabel = zoomLabel;
-      this.hint = hint;
       this.statusEl = statusEl;
       this.buttons = buttons;
       this.wheelRequiresModifier = wheelRequiresModifier;
@@ -86,20 +84,10 @@
       this.dragging = false;
       this.suppressNextClick = false;
       this.pinchStart = null;
-      this.interacted = false;
       this._rafId = null;
 
       this._bindEvents();
       this.fit();
-    }
-
-    _markInteracted() {
-      if (!this.interacted) {
-        this.interacted = true;
-        if (this.hint) {
-          this.hint.classList.add("is-hidden");
-        }
-      }
     }
 
     _stageSize() {
@@ -264,7 +252,6 @@
     }
 
     zoomAt(nextScale, cx, cy, { immediate = true } = {}) {
-      this._markInteracted();
       let clamped = clamp(nextScale, this.minScale, this.maxScale);
       if (Math.abs(clamped - 1) < 0.03) clamped = 1;
       const ratio = clamped / this.scale;
@@ -284,7 +271,6 @@
     }
 
     panBy(dx, dy) {
-      this._markInteracted();
       this.tx += dx;
       this.ty += dy;
       this._render(true);
@@ -405,7 +391,6 @@
             this.maxScale
           );
           const ratio = nextScale / this.pinchStart.scale;
-          this._markInteracted();
           this.scale = nextScale;
           this.tx = curMidX - (this.pinchStart.midX - this.pinchStart.tx) * ratio;
           this.ty = curMidY - (this.pinchStart.midY - this.pinchStart.ty) * ratio;
@@ -421,7 +406,6 @@
             this.dragging = true;
             this.stage.setPointerCapture(e.pointerId);
             this.stage.classList.add("is-dragging");
-            this._markInteracted();
           }
           this.tx = this.dragCandidate.tx + dx;
           this.ty = this.dragCandidate.ty + dy;
@@ -549,7 +533,7 @@
             <button type="button" class="flowchart-btn" data-action="fit">fit</button>
           </span>
           <span class="flowchart-links">
-            <a data-link="svg">SVG</a> &middot; <a data-link="pdf">PDF</a>
+            <a data-link="svg">SVG</a> &middot; <a data-link="pdf">PDF</a> &middot; <a data-link="source">SRC</a>
           </span>
           <button type="button" class="flowchart-btn" data-action="close">close</button>
         </span>
@@ -563,6 +547,7 @@
     const zoomLabel = dialog.querySelector(".flowchart-zoom");
     const svgLink = dialog.querySelector('[data-link="svg"]');
     const pdfLink = dialog.querySelector('[data-link="pdf"]');
+    const sourceLink = dialog.querySelector('[data-link="source"]');
     const stage = dialog.querySelector(".flowchart-dialog-stage");
     const legendSlot = dialog.querySelector(".flowchart-dialog-legend");
 
@@ -653,7 +638,7 @@
     });
 
     return {
-      open({ title, svgUrl, pdfUrl, width, height, focus, sceneNode, legendNode }) {
+      open({ title, svgUrl, pdfUrl, sourceUrl, width, height, focus, sceneNode, legendNode }) {
         if (activeViewer) {
           activeViewer.destroy();
           activeViewer = null;
@@ -661,6 +646,7 @@
         titleEl.textContent = title;
         svgLink.href = svgUrl;
         pdfLink.href = pdfUrl;
+        sourceLink.href = sourceUrl;
 
         const clonedScene = sceneNode.cloneNode(true);
         applyGroupHighlight(clonedScene, null);
@@ -713,7 +699,7 @@
     figures.forEach((figure) => {
       const stage = figure.querySelector(".flowchart-stage");
       const scene = figure.querySelector(".flowchart-scene");
-      const legend = figure.querySelector(".flowchart-legend");
+      const legendTemplate = figure.querySelector(".flowchart-legend-template");
       if (!stage || !scene) return;
       if (figure.dataset.chart) {
         scenesByChart.set(figure.dataset.chart, scene);
@@ -722,11 +708,10 @@
       const title = figure.dataset.title || "Coursework flowchart";
       const svgUrl = figure.dataset.svg || "";
       const pdfUrl = figure.dataset.pdf || "";
+      const sourceUrl = figure.dataset.source || "";
       const width = Number(figure.dataset.width) || scene.offsetWidth;
       const height = Number(figure.dataset.height) || scene.offsetHeight;
       const focus = parseFocus(figure.dataset.focus);
-      const zoomLabel = figure.querySelector(".flowchart-zoom");
-      const hint = figure.querySelector(".flowchart-hint");
       const statusEl = figure.querySelector(".flowchart-status");
 
       const openLightbox = () =>
@@ -734,28 +719,21 @@
           title,
           svgUrl,
           pdfUrl,
+          sourceUrl,
           width,
           height,
           focus,
           sceneNode: scene,
-          legendNode: legend,
+          legendNode: legendTemplate && legendTemplate.content.firstElementChild,
         });
 
-      const viewer = new HtmlPanZoomViewer({
+      new HtmlPanZoomViewer({
         stage,
         scene,
         width,
         height,
         focus,
-        zoomLabel,
-        hint,
         statusEl,
-        buttons: {
-          zoomIn: figure.querySelector('[data-action="zoom-in"]'),
-          zoomOut: figure.querySelector('[data-action="zoom-out"]'),
-          actual: figure.querySelector('[data-action="actual"]'),
-          fit: figure.querySelector('[data-action="fit"]'),
-        },
         wheelRequiresModifier: true,
         onExpand: openLightbox,
       });
@@ -763,14 +741,7 @@
       figure.classList.add("is-enhanced");
 
       figure.addEventListener("click", (e) => {
-        const btn = e.target.closest("button[data-action]");
-        if (!btn) return;
-        const action = btn.dataset.action;
-        if (action === "zoom-in") viewer.zoomBy(ZOOM_STEP);
-        else if (action === "zoom-out") viewer.zoomBy(1 / ZOOM_STEP);
-        else if (action === "actual") viewer.resetActual();
-        else if (action === "fit") viewer.fit();
-        else if (action === "expand") openLightbox();
+        if (e.target.closest('button[data-action="expand"]')) openLightbox();
       });
     });
 
