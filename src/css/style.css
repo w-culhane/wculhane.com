@@ -282,18 +282,14 @@ footer {
     line-height: 1.45;
 }
 
-.degree-meta {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 0.15em 1em;
+.degree-school,
+.degree-stats {
     color: var(--muted);
 }
 
 .degree-stats {
+    margin-top: 0.15em;
     font-size: 0.85em;
-    white-space: nowrap;
 }
 
 @media (min-width: 48em) {

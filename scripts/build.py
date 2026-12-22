@@ -380,7 +380,6 @@ def render_courses_section(
     degree = attrs.get("degree", "")
     school = attrs.get("school", "")
     school_url = attrs.get("school_url", "")
-    year = attrs.get("year", "")
     catalog_tpl = attrs.get("catalog", "")
     focus = attrs.get("focus", "0,0")
     title_attr = attrs.get("title", f"{chart_name.capitalize()} coursework flowchart")
@@ -399,14 +398,11 @@ def render_courses_section(
         if school_url
         else html.escape(school)
     )
-    year_html = f"&nbsp;({html.escape(year)})" if year else ""
     degree_html = (
         '<div class="degree-info">\n'
         f'  <div class="degree-name">{_format_degree_name(degree)}</div>\n'
-        '  <div class="degree-meta">\n'
-        f"    <span>{school_html}{year_html}</span>\n"
-        f'    <span class="degree-stats">{total_courses} courses &middot; {total_credits} cr</span>\n'
-        "  </div>\n"
+        f'  <div class="degree-school">{school_html}</div>\n'
+        f'  <div class="degree-stats">{total_courses} courses &middot; {total_credits} cr</div>\n'
         "</div>"
     )
 
