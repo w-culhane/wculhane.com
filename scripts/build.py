@@ -417,9 +417,6 @@ def render_courses_section(
     focus = attrs.get("focus", "0,0")
     title_attr = attrs.get("title", f"{chart_name.capitalize()} coursework flowchart")
 
-    total_courses = len(courses)
-    total_credits = sum(int(c["credits"]) for c in courses)
-
     def catalog_href(code: str) -> str:
         if not catalog_tpl:
             return ""
@@ -435,7 +432,6 @@ def render_courses_section(
         '<div class="degree-info">\n'
         f'  <div class="degree-name">{_format_degree_name(degree)}</div>\n'
         f'  <div class="degree-school">{school_html}</div>\n'
-        f'  <div class="degree-stats">{total_courses} courses &middot; {total_credits} cr</div>\n'
         "</div>"
     )
 

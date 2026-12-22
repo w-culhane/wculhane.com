@@ -282,16 +282,6 @@ footer {
     line-height: 1.45;
 }
 
-.degree-school,
-.degree-stats {
-    color: var(--muted);
-}
-
-.degree-stats {
-    margin-top: 0.15em;
-    font-size: 0.85em;
-}
-
 @media (min-width: 48em) {
     .degree-info {
         margin-left: 4ch;
