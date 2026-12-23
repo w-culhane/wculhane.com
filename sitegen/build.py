@@ -160,6 +160,9 @@ def build_site(
             styles = frontmatter.get("styles", [])
             if not isinstance(styles, list) or not all(isinstance(name, str) for name in styles):
                 raise ValueError(f"Invalid 'styles' in {rel_path}: expected list of strings")
+            scripts = frontmatter.get("scripts", [])
+            if not isinstance(scripts, list) or not all(isinstance(name, str) for name in scripts):
+                raise ValueError(f"Invalid 'scripts' in {rel_path}: expected list of strings")
             toc = render_toc(rendered_body) if frontmatter.get("toc", False) else ""
             if toc:
                 styles = ["toc", *styles]
@@ -175,6 +178,7 @@ def build_site(
                 canonical_url=canonical_url,
                 fonts=fonts,
                 styles=[name if name.startswith("/") else f"/css/{name}.css" for name in styles],
+                scripts=[name if name.startswith("/") else f"/js/{name}.js" for name in scripts],
                 has_courses=has_courses,
                 toc=Markup(toc),
                 content=Markup(rendered_body),

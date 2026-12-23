@@ -30,11 +30,14 @@
   {% endfor %}
   {% if has_courses %}
   <script>document.documentElement.classList.add("js");</script>
-  <script src="/js/flowchart.js" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script type="module" src="/js/flowchart.js" onerror="document.documentElement.classList.remove('js')"></script>
   {% endif %}
   {% if toc %}
-  <script src="/js/toc.js" defer></script>
+  <script type="module" src="/js/toc.js"></script>
   {% endif %}
+  {% for src in scripts %}
+  <script type="module" src="{{ src }}"></script>
+  {% endfor %}
 </head>
 
 <body id="top">

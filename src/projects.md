@@ -8,6 +8,10 @@ styles = [
   "/projects/cnn-accelerator/cnn-palette.css",
   "/projects/cnn-accelerator/cnn.css",
 ]
+scripts = [
+  "/projects/sram/sram-layout.js",
+  "/projects/cnn-accelerator/cnn.js",
+]
 +++
 
 # Projects
@@ -78,6 +82,3 @@ which drives the three axes over Modbus, and most of the
   caption="Picking two colonies (stabilized, no sound)."
   label="A needle descends into a petri dish and touches two bacterial colonies, one after the other."
 -->
-
-<script type="module" src="/projects/sram/sram-layout.js"></script>
-<script type="module" src="/projects/cnn-accelerator/cnn.js"></script>

@@ -276,12 +276,31 @@ function buildViewer(host, data) {
   viewer.showAll();
 }
 
-export const layout = fetch("/projects/sram/sram-layout.json")
-  .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))));
+let layoutPromise = null;
+
+export function loadLayout() {
+  if (!layoutPromise) {
+    layoutPromise = fetch("/projects/sram/sram-layout.json")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))));
+  }
+  return layoutPromise;
+}
 
 const viewer = document.getElementById("sram-viewer");
-layout.then((data) => buildViewer(viewer, data)).catch((error) => {
-  console.error(error);
-  // The image stays in place.
-  viewer.querySelector("img + .viewer-bar")?.remove();
-});
+if (viewer) {
+  const init = () => loadLayout().then((data) => buildViewer(viewer, data)).catch((error) => {
+    console.error(error);
+    // The image stays in place.
+    viewer.querySelector("img + .viewer-bar")?.remove();
+  });
+  // On the projects index preview, defer fetching layout JSON until the viewer is near.
+  if (viewer.dataset.page && typeof IntersectionObserver === "function") {
+    new IntersectionObserver((entries, observer) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      init();
+    }, { rootMargin: "600px" }).observe(viewer);
+  } else {
+    init();
+  }
+}

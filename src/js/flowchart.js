@@ -1,15 +1,10 @@
-(() => {
-  "use strict";
+import { clamp } from "./dom.js";
 
-  const STAGE_PAD = 6;
-  const ZOOM_STEP = 1.25;
-  const DRAG_THRESHOLD = 5;
-  const LOD_CODE_MIN = 0.35;
-  const LOD_FULL_MIN = 0.80;
-
-  function clamp(val, min, max) {
-    return Math.min(max, Math.max(min, val));
-  }
+const STAGE_PAD = 6;
+const ZOOM_STEP = 1.25;
+const DRAG_THRESHOLD = 5;
+const LOD_CODE_MIN = 0.35;
+const LOD_FULL_MIN = 0.80;
 
   function parseFocus(raw) {
     if (!raw) return [0, 0];
@@ -811,4 +806,3 @@
   }
 
   initFlowcharts();
-})();

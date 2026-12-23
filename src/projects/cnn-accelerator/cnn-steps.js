@@ -1,7 +1,4 @@
-(() => {
-  "use strict";
-
-  const all = (root, query) => [...root.querySelectorAll(query)];
+const all = (root, query) => [...root.querySelectorAll(query)];
 
   // Buttons and a slider that step through the cycles of a figure.
   function player(host, delay, draw, noteAt) {
@@ -364,16 +361,16 @@
   }
 
   const hosts = ["cnn-buffers", "cnn-convolver", "cnn-writer"].map((id) => document.getElementById(id));
-  if (hosts.includes(null)) return;
-  fetch("/projects/cnn-accelerator/cnn-steps.json")
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
-    .then((data) => {
-      buffers(hosts[0], data.rtl);
-      convolver(hosts[1], data.conv, [0, 1, 2, 3, 5, 6]);
-      writer(hosts[2], data.writer);
-    })
-    .catch((error) => {
-      console.error(error);
-      hosts.forEach((host) => host.querySelector(".player")?.remove());
-    });
-})();
+  if (!hosts.includes(null)) {
+    fetch("/projects/cnn-accelerator/cnn-steps.json")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
+      .then((data) => {
+        buffers(hosts[0], data.rtl);
+        convolver(hosts[1], data.conv, [0, 1, 2, 3, 5, 6]);
+        writer(hosts[2], data.writer);
+      })
+      .catch((error) => {
+        console.error(error);
+        hosts.forEach((host) => host.querySelector(".player")?.remove());
+      });
+  }

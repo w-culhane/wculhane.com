@@ -3,6 +3,7 @@ title = "32-bit SRAM"
 description = "A full-custom 1R/1W SRAM in FreePDK3, with an interactive layout and schematics."
 toc = true
 styles = ["viewer", "figures", "/projects/sram/sram-palette.css", "/projects/sram/sram.css"]
+scripts = ["/projects/sram/sram.js"]
 +++
 
 # 32-bit SRAM
@@ -228,5 +229,3 @@ sizing ratio of the internal pull-up PMOS versus the bit line drivers should all
 single decoder to work.
 
 Sense amplifiers could also be added to improve read speed.
-
-<script type="module" src="/projects/sram/sram.js"></script>

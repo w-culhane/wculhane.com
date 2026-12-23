@@ -3,6 +3,12 @@ title = "CNN accelerator"
 description = "RTL and HLS implementations of a CNN layer accelerator, with cycle-by-cycle figures of how they work."
 toc = true
 styles = ["viewer", "figures", "/projects/cnn-accelerator/cnn-palette.css", "/projects/cnn-accelerator/cnn.css"]
+scripts = [
+  "/projects/cnn-accelerator/cnn.js",
+  "/projects/cnn-accelerator/cnn-steps.js",
+  "/projects/cnn-accelerator/cnn-layouts.js",
+  "/projects/cnn-accelerator/cnn-map.js",
+]
 +++
 
 # CNN accelerator
@@ -395,7 +401,3 @@ kernels and a full kernel's worth of results in registers.
 <aside class="map-side" id="cnn-hls-map" aria-label="Current block">
 <!-- figure:_figures/hls/map -->
 </aside>
-<script type="module" src="/projects/cnn-accelerator/cnn.js"></script>
-<script src="/projects/cnn-accelerator/cnn-steps.js" defer></script>
-<script type="module" src="/projects/cnn-accelerator/cnn-layouts.js"></script>
-<script src="/projects/cnn-accelerator/cnn-map.js" defer></script>

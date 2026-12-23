@@ -1,7 +1,7 @@
 // The SRAM page: the circuits, the maps of the blocks, and the timing
 import { el, svg } from "/js/dom.js";
 import {
-  BLOCKS, GATE, KIND, describe, dim, drawLayout, grow, layout, locate, netAt, netRects, outline, wireNames,
+  BLOCKS, GATE, KIND, describe, dim, drawLayout, grow, loadLayout, locate, netAt, netRects, outline, wireNames,
 } from "./sram-layout.js";
 import { CIRCUITS } from "./sram-schematics.js";
 
@@ -238,7 +238,7 @@ if (maps.length) buildSideMap(maps.filter((host) => host.dataset.lit));
 const timing = document.getElementById("sram-timing");
 if (timing) buildTiming(timing);
 
-layout.then((data) => circuits.forEach((host) => buildCircuit(host, data))).catch((error) => {
+loadLayout().then((data) => circuits.forEach((host) => buildCircuit(host, data))).catch((error) => {
   console.error(error);
   // The schematics stay in place.
   document.querySelectorAll(".circuit .chip:empty").forEach((chip) => chip.remove());
