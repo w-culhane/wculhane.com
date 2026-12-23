@@ -125,6 +125,14 @@
         ];
       };
 
+      jsSources = nixpkgs.lib.fileset.toSource {
+        root = ./.;
+        fileset = nixpkgs.lib.fileset.unions [
+          ./biome.json
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src)
+        ];
+      };
+
       pythonEnvFor =
         pkgs:
         pkgs.python3.withPackages (ps: [
@@ -204,6 +212,17 @@
                 PYTHONPATH=${generator} python3 -m unittest discover -s ${tests}/tests -v
                 touch "$out"
               '';
+
+          js =
+            pkgs.runCommand "wculhane-js-lint"
+              {
+                nativeBuildInputs = [ pkgs.biome ];
+              }
+              ''
+                cd ${jsSources}
+                HOME="$TMPDIR" biome lint --error-on-warnings .
+                touch "$out"
+              '';
         }
       );
 
@@ -248,6 +267,7 @@
           default = pkgs.mkShell {
             packages = [
               pythonEnv
+              pkgs.biome
               pkgs.nixfmt
             ];
           };

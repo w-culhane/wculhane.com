@@ -129,8 +129,8 @@ function buildCircuit(host, data) {
   // Nets go by name, transistors by "device" and a key, and cells by word line and column.
   function light(name) {
     const on = name || pinned;
-    const key = on && on.startsWith("device ") ? on.slice(7) : null;
-    const cell = on && on.startsWith("cell ") ? on.split(" ").slice(1) : null;
+    const key = on?.startsWith("device ") ? on.slice(7) : null;
+    const cell = on?.startsWith("cell ") ? on.split(" ").slice(1) : null;
     const rects = !on ? []
       : key ? flat(data.devs[id][key])
       : cell ? [data.cells[cell[0]][cell[1]]]

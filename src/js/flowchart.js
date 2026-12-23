@@ -385,7 +385,7 @@ const LOD_FULL_MIN = 0.80;
       this._onPointerOver = (e) => {
         if (!this.statusEl || this.lod === "full") return;
         const card = e.target.closest(".fc-card");
-        if (card && card.dataset.summary) {
+        if (card?.dataset.summary) {
           this.statusEl.textContent = card.dataset.summary;
           this.statusEl.classList.add("is-visible");
         }
@@ -395,7 +395,7 @@ const LOD_FULL_MIN = 0.80;
         if (!this.statusEl) return;
         const card = e.target.closest(".fc-card");
         if (!card) return;
-        const next = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest(".fc-card") : null;
+        const next = e.relatedTarget?.closest?.(".fc-card") ?? null;
         if (next !== card) {
           this.statusEl.classList.remove("is-visible");
         }
@@ -492,7 +492,7 @@ const LOD_FULL_MIN = 0.80;
     legendSlot.addEventListener("pointerout", (e) => {
       const btn = e.target.closest(".fc-legend-group");
       if (!btn) return;
-      const next = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest(".fc-legend-group") : null;
+      const next = e.relatedTarget?.closest?.(".fc-legend-group") ?? null;
       if (next !== btn) {
         syncLegendHighlight();
       }
@@ -588,7 +588,7 @@ const LOD_FULL_MIN = 0.80;
           height,
           focus,
           sceneNode: scene,
-          legendNode: legendTemplate && legendTemplate.content.firstElementChild,
+          legendNode: legendTemplate?.content.firstElementChild,
         });
 
       new HtmlPanZoomViewer({
