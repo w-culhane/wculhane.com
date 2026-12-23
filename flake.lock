@@ -61,11 +61,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797962135,
-        "narHash": "sha256-o3YkN+KpvawGlrMW5YF7X+1lDILlQ516DkvTPmkklNY=",
+        "lastModified": 1798014170,
+        "narHash": "sha256-67xMiqm8YkxEREVlvJM6fckrAXw79ipzyHVhyimp65Q=",
         "ref": "refs/heads/master",
-        "rev": "a4909e3f010a06461a1b6a06db319cf34e4e18c8",
-        "revCount": 108,
+        "rev": "4aaf0b75faedda46053c4d6795424a361f254385",
+        "revCount": 109,
         "submodules": true,
         "type": "git",
         "url": "ssh://git@github.com/w-culhane/resume.git"
