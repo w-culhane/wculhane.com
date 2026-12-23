@@ -487,7 +487,7 @@
       };
 
       this._onKeyDown = (e) => {
-        if (e.target.closest("a")) return;
+        if (e.target.closest("a") || e.ctrlKey || e.metaKey || e.altKey) return;
         const panStep = 64;
         if (e.key === "+" || e.key === "=") {
           e.preventDefault();

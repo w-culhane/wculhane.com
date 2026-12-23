@@ -1082,7 +1082,8 @@
       buildViewer(viewer, data);
       circuits.forEach((host) => buildCircuit(host, data));
     })
-    .catch(() => {
+    .catch((error) => {
+      console.error(error);
       // The image and the schematics stay in place.
       viewer.querySelector("img + .flowchart-bar")?.remove();
       document.querySelectorAll(".circuit .chip:empty").forEach((chip) => chip.remove());

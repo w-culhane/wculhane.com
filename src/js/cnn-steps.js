@@ -372,5 +372,8 @@
       convolver(hosts[1], data.conv, [0, 1, 2, 3, 5, 6]);
       writer(hosts[2], data.writer);
     })
-    .catch(() => hosts.forEach((host) => host.querySelector(".player")?.remove()));
+    .catch((error) => {
+      console.error(error);
+      hosts.forEach((host) => host.querySelector(".player")?.remove());
+    });
 })();
