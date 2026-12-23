@@ -41,15 +41,7 @@ flip-flops.
 The layout is rotated a quarter turn to fit the page, so the word lines are vertical
 and the bit lines are horizontal.
 
-<figure class="viz" id="sram-viewer">
-<img src="/media/sram-layout.svg" width="1344" height="570" alt="Layout of the full SRAM, with the bit cell matrix in the center.">
-<div class="flowchart-bar">
-  <button type="button" class="flowchart-btn" data-action="expand">expand</button>
-  <button type="button" class="flowchart-btn" data-action="fit" disabled>fit</button>
-  <output></output>
-  <button type="button" class="flowchart-btn" data-action="labels" aria-pressed="true">labels</button>
-</div>
-</figure>
+<!-- figure:sram/viewer -->
 
 ## Bit cell
 
