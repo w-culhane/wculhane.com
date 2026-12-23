@@ -16,10 +16,29 @@ OCTAVE = 118  # height of a factor of two
 LIMIT = 62744  # cycles that the transfers for 11 images take
 SELECTED = 6
 BARS, TALLEST = 464, 46  # bottom of the bars for the area, and height of the tallest
-# Where the registers after each step of the final pipeline are. The registers column has the
-# steps that registers follow, from the source of each version.
-CUTS = [62, 70, 81, 89, 97, 110, 130, 150, 166, 176, 186, 201, 221]
-JOIN = 8  # steps before the convolvers join
+
+# The diagram of each design. The convolvers and the blocks after them go left to right, then the
+# wire turns back along the bottom to the output buffer and the DMA controller.
+# Left and right edges of the blocks:
+MULTIPLIERS, ADDER, RELU, POOL, FORMAT, DMA = (1, 58), (74, 106), (114, 146), (160, 196), (204, 238), (1, 37)
+JOINED = 153  # where the wires from the convolvers meet
+TURN = 252  # where the wire turns back
+BUFFER_END, KERNEL = 216, 14  # right edge of the output buffer, and the space for each kernel in it
+MIDDLE, RETURN = 62, 132  # heights of the wires through the blocks and back
+CELL, GAP = 7, 0.7  # height of an 8-bit multiplier, which is as wide, and the gap after it
+# Where the registers after each step of the final pipeline are. The registers column has the steps
+# that registers follow, from the source of each version.
+REGISTERS = [
+    MULTIPLIERS[1] + 4, ADDER[0] - 4,
+    ADDER[0] + 7, ADDER[0] + 15, ADDER[0] + 23,
+    RELU[0] - 4,
+    RELU[0] + 16,
+    RELU[1] + 4,
+    POOL[0] + 6, POOL[0] + 16, POOL[0] + 26,
+    FORMAT[0] - 3,
+    FORMAT[0] + 17,
+]
+
 # Where each label goes: offset from its point, and alignment
 LABELS = [(5, -12, "end"), (9, 21, "end"), (0, -12, "start"), (4, -12, "start"), (12, 4, "start"), (12, 2, "start"), (12, 7, "start")]
 LABEL = (
@@ -32,64 +51,124 @@ def text(x: float, y: float, label: str, style: str, anchor: str = "middle") -> 
     return f'<text x="{x:.1f}" y="{y:.1f}" class="{style}" text-anchor="{anchor}">{label}</text>'
 
 
-def x(cycles: float) -> float:
+def plot_x(cycles: float) -> float:
     return LEFT + (cycles / 1000 - FEWEST) * (RIGHT - LEFT) / (MOST - FEWEST)
 
 
-def y(path: float) -> float:
+def plot_y(path: float) -> float:
     return BOTTOM - math.log2(path / SHORTEST) * OCTAVE
+
+
+def new(shapes: str, changed: bool) -> str:
+    """Make shapes gold if they changed from the design before."""
+    return f'<g class="new">{shapes}</g>' if changed else shapes
+
+
+def block(edges: tuple[int, int], middle: int, height: int, style: str = "box") -> str:
+    left, right = edges
+    return f'<rect x="{left}" y="{middle - height // 2}" width="{right - left}" height="{height}" rx="3" class="{style}"/>'
+
+
+def block_name(edges: tuple[int, int], y: int, name: str, style: str = "strong small") -> str:
+    return text(sum(edges) / 2, y, name, style)
+
+
+def multipliers(middle: int, bits: int, changed: bool) -> str:
+    """The multipliers of a convolver, in two rows. Ones with fewer bits are narrower."""
+    left, right = MULTIPLIERS
+    pitch = CELL * bits / 8
+    width, height = pitch - GAP, CELL - GAP
+    columns = round((right - left) / pitch)
+    cells = [(left + column * pitch, middle + top) for top in (-CELL, 0) for column in range(columns)]
+    grid = "".join(f"M{x:g} {y}h{width:g}v{height:g}h-{width:g}z" for x, y in cells)
+
+    # An × in the middle of each
+    across, down = width - 1.7, 3.8
+    times = "".join(
+        f"M{x + (width - across) / 2:.2f} {y + (height - down) / 2:.2f}"
+        f"l{across:.2f} {down:.2f}m0 -{down:.2f}l-{across:.2f} {down:.2f}"
+        for x, y in cells
+    )
+    stroke = 0.8 if bits == 8 else 0.6
+    return (
+        new(f'<path d="{grid}" class="comp"/>', changed)
+        + f'<path d="{times}" class="times" style="stroke-width:{stroke}"/>'
+    )
+
+
+def adder_and_relu(middle: int) -> tuple[str, str]:
+    """The rest of a convolver, as its shapes and labels."""
+    left, right = ADDER
+    adder = f'<path d="M{left} {middle - 9}L{right} {middle - 4}V{middle + 4}L{left} {middle + 9}z" class="box"/>'
+    # The adder is taller on the left, so its label is left of the middle.
+    labels = text(left + 11, middle + 4, "+", "strong small") + block_name(RELU, middle + 4, "ReLU", "strong small halo")
+    return adder + block(RELU, middle, 16), labels
+
+
+def wires(lanes: list[int], kernels: int) -> str:
+    """The wires between the blocks, with arrows into the output buffer and DMA controller."""
+    path = "".join(
+        f"M{MULTIPLIERS[1]} {y}H{ADDER[0]}M{ADDER[1]} {y}H{RELU[0]}M{RELU[1]} {y}H{JOINED}" for y in lanes
+    )
+    path += f"M{JOINED} {lanes[0]}V{lanes[-1]}M{JOINED} {MIDDLE}H{POOL[0]}M{POOL[1]} {MIDDLE}H{FORMAT[0]}"
+    path += f"M{FORMAT[1]} {MIDDLE}H{TURN}V{RETURN}"
+    tips = [DMA[1] + 1]
+    if kernels:
+        tips.append(BUFFER_END + 3)
+        path += f"H{BUFFER_END + 4}M{BUFFER_END - KERNEL * kernels} {RETURN}"
+    path += f"H{DMA[1] + 3}"
+    heads = "".join(f"M{x} {RETURN}l6 -3v6z" for x in tips)
+    return f'<path d="{path}" class="wire"/><path d="{heads}" class="arrow"/>'
+
+
+def output_buffer(kernels: int) -> str:
+    left = BUFFER_END + 1 - KERNEL * kernels
+    return "".join(
+        f'<rect x="{left + KERNEL * k}" y="{RETURN - 11}" width="{KERNEL - 1}" height="22" class="reg"/>'
+        for k in range(kernels)
+    )
+
+
+def register(step: int, lanes: list[int]) -> str:
+    """The line for the registers after a step, across all of the convolvers or the blocks after them."""
+    x = REGISTERS[step - 1]
+    top, bottom = (lanes[0] - 13, lanes[-1] + 13) if x < JOINED else (MIDDLE - 19, MIDDLE + 19)
+    return f'<path d="M{x} {top}V{bottom}" class="seam"/>'
 
 
 def diagram(design: dict, before: dict) -> str:
     """The datapath of a design with its pipeline registers. Everything new is gold."""
 
-    def part(shapes: str, *columns: str) -> str:
-        changed = any(design[c] != before[c] for c in columns)
-        return f'<g class="new">{shapes}</g>' if changed else shapes
+    def changed(*columns: str) -> bool:
+        return any(design[c] != before[c] for c in columns)
 
-    multipliers, bits, kernels = (int(design[c]) for c in ("multipliers", "bits", "buffer"))
-    cuts, old = ([int(cut) for cut in d["registers"].split()] for d in (design, before))
-    lanes = [62] if multipliers == 16 else [29, 51, 73, 95]  # the middle of each convolver
+    count, bits, kernels = (int(design[c]) for c in ("multipliers", "bits", "buffer"))
+    steps, steps_before = ([int(step) for step in d["registers"].split()] for d in (design, before))
+    lanes = [MIDDLE] if count == 16 else [29, 51, 73, 95]  # the middle of each convolver
     lanes_new = len(lanes) > 1 and before["multipliers"] == "16"
-    stages = len(cuts) + 1
+    stages = len(steps) + 1
 
-    wires = "".join(f"M58 {y}H74M106 {y}H114M146 {y}H153" for y in lanes) + f"M153 {lanes[0]}V{lanes[-1]}M153 62H160M196 62H204M238 62H252V132"
-    end = 220 if kernels else 40
-    wires += f"H{end}" + (f"M{216 - 14 * kernels} 132H40" if kernels else "")
-    heads = "".join(f"M{x} 132l6 -3v6z" for x in ([38, end - 1] if kernels else [38]))
     shapes, labels = [], []
-    width = 7 * bits / 8
-    for y in lanes:
-        cells = [(1 + column * width, y - 7 + 7 * row) for row in range(2) for column in range(round(56 / width))]
-        grid = "".join(f"M{x:g} {top}h{width - 0.7:g}v6.3h-{width - 0.7:g}z" for x, top in cells)
-        dx, dy = width / 2 - 1.2, 1.9
-        times = "".join(
-            f"M{x + width / 2 - 0.35 - dx:.2f} {top + 3.15 - dy:.2f}l{2 * dx:.2f} {2 * dy:.2f}m0 -{2 * dy:.2f}l-{2 * dx:.2f} {2 * dy:.2f}" for x, top in cells
-        )
-        shapes.append(part(f'<path d="{grid}" class="comp"/>', "multipliers", "bits") + f'<path d="{times}" class="times" style="stroke-width:{0.8 if bits == 8 else 0.6}"/>')
-        logic = f'<path d="M74 {y - 9}L106 {y - 4}V{y + 4}L74 {y + 9}z" class="box"/><rect x="114" y="{y - 8}" width="32" height="16" rx="3" class="box"/>'
-        names = text(85, y + 4, "+", "strong small") + text(130, y + 4, "ReLU", "strong small halo")
-        shapes.append(f'<g class="new">{logic}</g>' if lanes_new else logic)
-        labels.append(f'<g class="new">{names}</g>' if lanes_new else names)
-    shapes.append('<rect x="160" y="48" width="36" height="28" rx="3" class="box"/><rect x="204" y="48" width="34" height="28" rx="3" class="box"/>')
-    labels.append(text(178, 93, "pool", "strong small") + text(221, 93, "format", "strong small"))
-    shapes.append('<rect x="1" y="121" width="36" height="22" rx="3" class="ext"/>')
-    labels.append(text(19, 136, "DMA", "strong small"))
+    for middle in lanes:
+        logic, names = adder_and_relu(middle)
+        shapes += [multipliers(middle, bits, changed("multipliers", "bits")), new(logic, lanes_new)]
+        labels.append(new(names, lanes_new))
+    shapes.append(block(POOL, MIDDLE, 28) + block(FORMAT, MIDDLE, 28))
+    labels.append(block_name(POOL, MIDDLE + 31, "pool") + block_name(FORMAT, MIDDLE + 31, "format"))
+    shapes.append(block(DMA, RETURN, 22, "ext"))
+    labels.append(block_name(DMA, RETURN + 4, "DMA"))
     if kernels:
-        words = "".join(f'<rect x="{217 - 14 * (kernels - k)}" y="121" width="13" height="22" class="reg"/>' for k in range(kernels))
-        shapes.append(part(words, "buffer", "storage"))
-        labels.append(text(217, 157, f"{kernels} kernel{'s' if kernels > 1 else ''} in {design['storage']}", "muted", "end"))
-    seams = []
-    for cut in cuts:
-        a, b = (lanes[0] - 13, lanes[-1] + 13) if cut <= JOIN else (43, 81)
-        seam = f'<path d="M{CUTS[cut - 1]} {a}V{b}" class="seam"/>'
-        seams.append(seam if cut in old else f'<g class="new">{seam}</g>')
+        shapes.append(new(output_buffer(kernels), changed("buffer", "storage")))
+        held = f"{kernels} kernel{'s' if kernels > 1 else ''} in {design['storage']}"
+        labels.append(text(BUFFER_END + 1, RETURN + 25, held, "muted", "end"))
+    registers = [new(register(step, lanes), step not in steps_before) for step in steps]
+
     return "\n".join([
         '<svg class="fig" viewBox="0 -3 264 164" aria-hidden="true">',
-        text(1, 8, f"{multipliers} multipliers, 8×{bits} bits", "muted", "start"),
+        text(1, 8, f"{count} multipliers, 8×{bits} bits", "muted", "start"),
         text(263, 8, f"{stages} stage{'s' if stages > 1 else ''}", "muted", "end"),
-        f'<path d="{wires}" class="wire"/><path d="{heads}" class="arrow"/>',
-        *shapes, *seams, *labels, "</svg>",
+        wires(lanes, kernels),
+        *shapes, *registers, *labels, "</svg>",
     ])
 
 
@@ -121,17 +200,17 @@ def details(designs: list[dict], i: int) -> str:
 def render() -> str:
     with Path(__file__).with_suffix(".csv").open(encoding="utf-8") as file:
         designs = list(csv.DictReader(file))
-    at = [(x(int(d["cycles"])), y(float(d["path_ns"]))) for d in designs]
+    at = [(plot_x(int(d["cycles"])), plot_y(float(d["path_ns"]))) for d in designs]
 
     most = max(int(d["area"]) for d in designs)
     out = [text(4, 14, "Critical path (ns, log scale)", "muted", "start")]
     for path in (1, 2, 4):
-        out.append(f'<path d="M{LEFT} {y(path):.1f}H{RIGHT}" class="grid"/>')
-        out.append(text(LEFT - 8, y(path) + 4, str(path), "muted", "end"))
-    out += [text(x(k * 1000), BOTTOM + 18, str(k), "muted") for k in range(60, 141, 20)]
+        out.append(f'<path d="M{LEFT} {plot_y(path):.1f}H{RIGHT}" class="grid"/>')
+        out.append(text(LEFT - 8, plot_y(path) + 4, str(path), "muted", "end"))
+    out += [text(plot_x(k * 1000), BOTTOM + 18, str(k), "muted") for k in range(60, 141, 20)]
     out.append(text((LEFT + RIGHT) / 2, BOTTOM + 38, "Cycles for 11 images (thousands)", "muted"))
-    out.append(f'<path d="M{x(LIMIT):.1f} {TOP}V{BOTTOM}" class="wire dash"/>')
-    out.append(text(x(LIMIT) + 6, TOP + 10, "DMA limit", "muted", "start"))
+    out.append(f'<path d="M{plot_x(LIMIT):.1f} {TOP}V{BOTTOM}" class="wire dash"/>')
+    out.append(text(plot_x(LIMIT) + 6, TOP + 10, "DMA limit", "muted", "start"))
     out.append(f'<path d="M{"L".join(f"{px:.1f} {py:.1f}" for px, py in at)}" class="path"/>')
     for i, ((px, py), (dx, dy, anchor)) in enumerate(zip(at, LABELS, strict=True)):
         out.append(
