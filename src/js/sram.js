@@ -500,12 +500,6 @@
   // Wires with no name in the schematic are described without one.
   const UNNAMED = {
     stack: "between the two read transistors",
-    WWL0in: "word line 0 before the pass transistor",
-    DW0inv: "inverted write data bit 0",
-    WBLn0drv: "inverted write data bit 0, buffered",
-    WBL0drv: "write data bit 0, buffered",
-    WBLn0mid: "between the pass gates",
-    WBL0mid: "between the pass gates",
     FFmid: "between the latches",
     FFen1: "first latch enable",
     FFen2: "second latch enable",
@@ -514,6 +508,15 @@
     FFqn: "Qn: inverse of Q",
     ...Object.fromEntries(["S", "R", "Q", "N"].map((g) => [`FFmid${g}`, "between the two pull-down transistors"])),
   };
+
+  const UNNAMED_PATTERNS = [
+    [/^WWL(\d)in$/, "word line $1 before the pass transistor"],
+    [/^DW(\d)inv$/, "inverted write data bit $1"],
+    [/^WBLn(\d)drv$/, "inverted write data bit $1, buffered"],
+    [/^WBL(\d)drv$/, "write data bit $1, buffered"],
+    [/^WBLn?\dmid$/, "between the pass gates"],
+    [/^NC\d+$/, "unconnected contact"],
+  ];
 
   const NET_NAMES = [
     [/^WWL(\d)$/, "write word line $1"],
@@ -539,10 +542,27 @@
     [/^Qn$/, "inverse of the stored bit"],
   ];
 
+  // Nets that repeat are named for the copy in the schematics. The others have their place after
+  // an @: word line and column in a cell, or output bit and latch in a flip-flop.
   function describe(name) {
-    if (UNNAMED[name]) return UNNAMED[name];
-    const [pattern, text] = NET_NAMES.find(([re]) => re.test(name));
-    return `${name}: ${name.replace(pattern, text)}`;
+    const [base, at] = name.split("@");
+    let text = UNNAMED[base];
+    if (!text) {
+      const unnamed = UNNAMED_PATTERNS.find(([re]) => re.test(base));
+      const [pattern, words] = unnamed || NET_NAMES.find(([re]) => re.test(base));
+      text = `${unnamed ? "" : `${base}: `}${base.replace(pattern, words)}`;
+    }
+    if (!at) return text;
+    const [first, second] = at.split(" ");
+    if (!base.startsWith("FF")) return `${text}, word line ${first}, column ${second}`;
+    return `${text}, bit ${first}${second ? `, latch ${second}` : ""}`;
+  }
+
+  // The same, but with the place of the copy in the schematics too.
+  function describeInFull(name) {
+    if (/^(Q|Qn|stack)$/.test(name)) return describe(`${name}@0 0`);
+    if (/^FF(mid|en1|en2)$/.test(name)) return describe(`${name}@0`);
+    return describe(name.startsWith("FF") && !name.includes("@") ? `${name}@0 1` : name);
   }
 
   // Nets are stored flat, as layer, x, y, width, height.
@@ -906,7 +926,7 @@
       const on = name || pinned;
       root.classList.toggle("tracing", Boolean(pinned) && !name);
       trace.setAttribute("d", on ? netPath(data, on) : "");
-      readout.textContent = on ? describe(on) : "";
+      readout.textContent = on ? describeInFull(on) : "";
     }
 
     function pin(name) {
