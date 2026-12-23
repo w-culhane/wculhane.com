@@ -775,6 +775,7 @@ def build_site(
     base_url = base_url.rstrip("/")
     template_str = template_path.read_text(encoding="utf-8")
     md = create_markdown()
+    figure_inputs = {"SRC": src_dir}
 
     if dst_dir.exists():
         shutil.rmtree(dst_dir)
@@ -896,6 +897,11 @@ def build_site(
         else:
             out_abs = claim_output(rel_path, str(rel_path))
             shutil.copyfile(src_file, out_abs)
+
+    assets = figure_dir / "assets.py"
+    if assets.is_file():
+        for name, data in runpy.run_path(str(assets), figure_inputs)["files"]().items():
+            claim_output(Path(name), "figures/assets.py").write_bytes(data)
 
     if doc_dir is not None:
         if not doc_dir.is_dir():

@@ -629,25 +629,6 @@
   const outline = (rects) => rects.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join("");
   const grow = ([x, y, w, h], m) => [x - m, y - m, w + 2 * m, h + 2 * m];
 
-  // Blocks overlap where one's routing crosses another, so the floorplan trims them to the cell array.
-  function floorplan(data) {
-    const [x, y, w, h] = bounds(data.cells.flat());
-    const right = x + w;
-    const bottom = y + h;
-    const [, writeTop, , writeHeight] = bounds(data.parts.full_write_col_decoder_power);
-    const [readX, readTop, readWidth, readHeight] = bounds(data.parts.full_read_col_decoder);
-    const [, flopTop, , flopHeight] = bounds(data.parts.dflipflop);
-    const edge = readX + readWidth;
-    return {
-      cell: [x, y, w, h],
-      row_decoder_write: [x, 0, w, y],
-      row_decoder_read: [x, bottom, w, data.h - bottom],
-      full_write_col_decoder_power: [0, writeTop, x, writeHeight],
-      full_read_col_decoder: [right, readTop, edge - right, readHeight],
-      dflipflop: [edge, flopTop, data.w - edge, flopHeight],
-    };
-  }
-
   // A circuit's layout beside its schematic. Pointing at a part of either highlights it in both.
   function buildCircuit(host, data) {
     const id = host.dataset.part;
@@ -743,7 +724,7 @@
     root.classList.add("pannable");
     root.setAttribute("tabindex", "0");
 
-    const blocks = floorplan(data);
+    const { blocks } = data;
     for (const [id, [x, y, width, height]] of Object.entries(blocks)) {
       const [label, section] = BLOCKS[id];
       const link = svg("a", { href: `${host.dataset.page || ""}#${section}`, class: `pick ${KIND[id]}`, "data-part": id });
@@ -1075,7 +1056,7 @@
   if (timing) buildTiming(timing);
 
   const viewer = document.getElementById("sram-viewer");
-  fetch("/js/sram-layout.json")
+  fetch("/data/sram-layout.json")
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
     .then((data) => {
       buildViewer(viewer, data);
