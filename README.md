@@ -13,14 +13,16 @@ Pushing to `tonic` deploys the site to GitHub Pages.
   - `projects/` has a folder for each project, with its page, scripts, stylesheet, and images, and:
     - `_figures/`: what the build makes figures from. `<!-- figure:_figures/rtl/timing -->` in a
       page is replaced with the `.svg` or `.html` at that path from the page, or the output of
-      `render()` in the `.py`. Values after the path, as in `lit="cell"`, are passed to `render()`.
-      `files()` in `assets.py` makes image and data files that pages load, which go in the
-      project's folder on the site.
+      `render()` in the `.py`. Values after the path, as in `lit="cell"`, are passed to `render()`,
+      along with `inputs` (named input directories such as `sim`) when declared as a parameter.
+      `files()` in `assets.py` makes image, palette, metadata, and data files that pages load,
+      which go in the project's folder on the site.
     - `_simulation/`: scripts that make the data for the CNN accelerator
   - `css/style.css` is on every page. `styles = ["viewer", "figures"]` in a page's frontmatter
     adds `css/viewer.css` and then `css/figures.css`, which has what the projects' figures share.
     A project's own stylesheet goes after them by its path, as in `"/projects/sram/sram.css"`.
-    The build adds the ones for tables of contents and course flowcharts.
+    `scripts = [...]` in frontmatter adds ES module scripts the same way.
+    The build adds the styles and scripts for tables of contents and course flowcharts.
   - `js/` has the scripts that aren't for one project. The projects' scripts share `dom.js` and
     `viewer.js`, the pan and zoom viewer for the layouts.
   - `media/` has the videos for `video:` placeholders, with an image to show before each plays.
@@ -31,6 +33,7 @@ Pushing to `tonic` deploys the site to GitHub Pages.
 - `templates/`: Jinja templates for the HTML around each page (`base.html`), the course flowcharts
   and tables (`courses.html`), redirects from old paths (`redirect.html`), and the script that
   reloads the preview (`live-reload.html`)
+- `tests/`: unit tests for `sitegen/`, run by `nix flake check`.
 
 The resume, the course flowcharts, and the RTL of the CNN accelerator come from other repositories,
 through `flake.nix`. The build simulates the RTL with `simulate.py` to get the data

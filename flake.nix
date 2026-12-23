@@ -115,6 +115,14 @@
         fileset = nixpkgs.lib.fileset.fileFilter (f: f.hasExt "py") ./sitegen;
       };
 
+      tests = nixpkgs.lib.fileset.toSource {
+        root = ./.;
+        fileset = nixpkgs.lib.fileset.unions [
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "py") ./tests)
+          ./templates
+        ];
+      };
+
       pythonEnvFor =
         pkgs:
         pkgs.python3.withPackages (ps: [
@@ -182,6 +190,16 @@
                   --dst ${self.packages.${pkgs.stdenv.hostPlatform.system}.site} \
                   --base-url "${siteBaseUrl}" \
                   ${requireFlags}
+                touch "$out"
+              '';
+
+          unit =
+            pkgs.runCommand "wculhane-sitegen-unit-tests"
+              {
+                nativeBuildInputs = [ pythonEnv ];
+              }
+              ''
+                PYTHONPATH=${generator} python3 -m unittest discover -s ${tests}/tests -v
                 touch "$out"
               '';
         }
