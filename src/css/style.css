@@ -50,10 +50,7 @@
     --visited: #bbb;
     --sel-bg: #ff0;
     --sel-fg: #000;
-    --fc-border: #666;
-    --fc-edge: #7a7a7a;
-    --fc-muted: #b0b0b0;
-    --fc-band: #0f0f0f;
+    --edge: #7a7a7a;
 }
 
 @media (prefers-color-scheme: light) {
@@ -70,10 +67,7 @@
         --visited: #555;
         --sel-bg: #000;
         --sel-fg: #fff;
-        --fc-border: #555;
-        --fc-edge: #555;
-        --fc-muted: #444;
-        --fc-band: #f5f5f5;
+        --edge: #555;
     }
 }
 

@@ -1,5 +1,19 @@
 /* Course flowcharts and tables, only on pages with a courses placeholder */
 
+:root {
+    --fc-border: #666;
+    --fc-muted: #b0b0b0;
+    --fc-band: #0f0f0f;
+}
+
+@media (prefers-color-scheme: light) {
+    :root {
+        --fc-border: #555;
+        --fc-muted: #444;
+        --fc-band: #f5f5f5;
+    }
+}
+
 /* Flowcharts */
 
 .flowchart {
@@ -77,12 +91,12 @@
 
 /* Lines take their starting course's group color, if it has one. */
 .fc-edge-group {
-    --fc-line: var(--fc-line-dark, var(--fc-edge));
+    --fc-line: var(--fc-line-dark, var(--edge));
 }
 
 @media (prefers-color-scheme: light) {
     .fc-edge-group {
-        --fc-line: var(--fc-line-light, var(--fc-edge));
+        --fc-line: var(--fc-line-light, var(--edge));
     }
 }
 
@@ -485,7 +499,7 @@
 .fc-legend-line {
     flex: none;
     fill: none;
-    stroke: var(--fc-edge);
+    stroke: var(--edge);
     stroke-width: 1.4;
 }
 
@@ -494,7 +508,7 @@
 }
 
 .fc-legend-line polygon {
-    fill: var(--fc-edge);
+    fill: var(--edge);
     stroke: none;
 }
 

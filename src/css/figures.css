@@ -120,8 +120,8 @@ svg.fig {
 .fig .muted { fill: var(--muted); }
 .fig .strong { fill: var(--fg-strong); }
 .fig .box { fill: var(--bg); stroke: var(--accent); }
-.fig .wire { fill: none; stroke: var(--fc-edge); }
-.fig .arrow { fill: var(--fc-edge); }
+.fig .wire { fill: none; stroke: var(--edge); }
+.fig .arrow { fill: var(--edge); }
 .fig .grid { stroke: var(--border); }
 .fig .area { fill: transparent; }
 
