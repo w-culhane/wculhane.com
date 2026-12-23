@@ -86,19 +86,29 @@ export function netRects(data, name) {
   return Array.from({ length: n.length / 5 }, (_, i) => n.slice(5 * i + 1, 5 * i + 5));
 }
 
-// The topmost named net at a point, so the match is what the pointer appears to touch.
+// Half of the black edge that sram.css draws around the shapes on every layer but the power rails.
+const EDGE = 4.5;
+const RAIL = LAYER_OF.indexOf("bpr");
+
+// The net that the pointer appears to touch, and its layer. Dummy gates and the black edges of
+// shapes have no net, but they cover what is below them, so there the net is null.
 export function netAt(data, x, y, slack, visible) {
   let best = null;
   let top = -1;
+  const look = (name, layer, a, b, w, h) => {
+    if (layer < top || (layer === top && best) || !visible(layer)) return;
+    const away = Math.max(a - x, x - a - w, b - y, y - b - h);
+    if (away <= slack) best = name;
+    else if (layer !== RAIL && away <= EDGE) best = null;
+    else return;
+    top = layer;
+  };
   for (const [name, n] of Object.entries(data.nets)) {
-    for (let i = 0; i < n.length; i += 5) {
-      if (n[i] > top && visible(n[i])
-        && x >= n[i + 1] - slack && x <= n[i + 1] + n[i + 3] + slack
-        && y >= n[i + 2] - slack && y <= n[i + 2] + n[i + 4] + slack) {
-        best = name;
-        top = n[i];
-      }
-    }
+    for (let i = 0; i < n.length; i += 5) look(name, n[i], n[i + 1], n[i + 2], n[i + 3], n[i + 4]);
+  }
+  // These have no edge, and any gate they touch goes first.
+  for (const [a, b, w, h] of data.dummies) {
+    if (x >= a && x <= a + w && y >= b && y <= b + h) look(null, GATE, a, b, w, h);
   }
   return [best, top];
 }
@@ -107,6 +117,8 @@ export function netAt(data, x, y, slack, visible) {
 export function dim(data) {
   return svg("rect", { x: -data.w, y: -data.w, width: 3 * data.w, height: 3 * data.w, class: "dim" });
 }
+
+const pathRects = (d) => Array.from(d.matchAll(/M(-?\d+) (-?\d+)h(\d+)v(\d+)/g), (m) => m.slice(1).map(Number));
 
 // Shapes are paths of rectangles. Keep the ones that touch a box.
 function clip(d, [x, y, w, h]) {
@@ -296,6 +308,7 @@ export function loadLayout() {
   if (!layoutPromise) {
     layoutPromise = fetch("/projects/sram/sram-layout.json")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
+      .then((data) => ({ ...data, dummies: data.layers.flatMap((l) => pathRects(l.dummy || "")) }))
       .catch((error) => {
         layoutPromise = null;
         throw error;
