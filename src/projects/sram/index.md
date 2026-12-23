@@ -120,14 +120,14 @@ Each latch is made of four NAND gates. While E is 1, the two on the left pull ei
 or Rn low depending on D, which sets or resets the pair on the right. While E is 0, Sn
 and Rn are both 1, so the pair holds its value.
 
-<!-- figure:_figures/circuit part="latch" caption="The first latch of output bit 0." -->
+<!-- figure:_figures/circuit part="latch" caption="The first latch of output bit 0. Metal 2 is hidden." -->
 
 ### Inverter
 
 The latch enables come from the clock through two inverters, so one latch closes as the
 other opens. The inverters in the column decoders use the same transistor sizes.
 
-<!-- figure:_figures/circuit part="inverter" caption="The first clock inverter of output bit 0." -->
+<!-- figure:_figures/circuit part="inverter" caption="The first clock inverter of output bit 0. Metal 2 is hidden." -->
 
 ## Read and write timing
 

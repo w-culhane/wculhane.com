@@ -38,7 +38,7 @@
     "full_write_col_decoder_power": { "height": 276, "types": true, "focus": ["WPn", "APn", "PUn", "WPt", "APt", "PUt"] },
     "full_read_col_decoder": { "height": 226, "types": true, "focus": ["PRE", "INV", "MUX0"] },
     "dflipflop": { "height": 190, "types": false },
-    "latch": { "height": 382, "types": true },
-    "inverter": { "height": 150, "types": true }
+    "latch": { "height": 382, "types": true, "hide": ["m2"] },
+    "inverter": { "height": 150, "types": true, "hide": ["m2"] }
   }
 }

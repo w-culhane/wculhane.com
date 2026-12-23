@@ -73,17 +73,12 @@ function describeInFull(name) {
   return describe(name.startsWith("FF") && !name.includes("@") ? `${name}@0 1` : name);
 }
 
-// Nets are stored flat, as layer, x, y, width, height.
-function netPath(data, name, visible) {
+// Nets are stored flat, as layer, x, y, width, height. These are the shapes on visible layers.
+export function netRects(data, name, visible) {
   const n = data.nets[name];
-  let d = "";
-  for (let i = 0; i < n.length; i += 5) if (visible(n[i])) d += `M${n[i + 1]} ${n[i + 2]}h${n[i + 3]}v${n[i + 4]}h${-n[i + 3]}z`;
-  return d;
-}
-
-export function netRects(data, name) {
-  const n = data.nets[name];
-  return Array.from({ length: n.length / 5 }, (_, i) => n.slice(5 * i + 1, 5 * i + 5));
+  const rects = [];
+  for (let i = 0; i < n.length; i += 5) if (visible(n[i])) rects.push(n.slice(i + 1, i + 5));
+  return rects;
 }
 
 // Half of the black edge that sram.css draws around the shapes on every layer but the power rails.
@@ -263,7 +258,7 @@ function buildViewer(host, data) {
   // A pinned net stays lit wherever the pointer goes, until a click pins another or none.
   function light(name) {
     const on = pinned || name;
-    const d = on ? netPath(data, on, visible) : "";
+    const d = on ? outline(netRects(data, on, visible)) : "";
     root.classList.toggle("tracing", Boolean(pinned && d));
     trace.setAttribute("d", d);
     readout.textContent = on ? `${describeInFull(on)}${d ? "" : " (on hidden layers)"}` : "";

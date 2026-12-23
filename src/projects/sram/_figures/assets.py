@@ -155,6 +155,7 @@ def sram_meta_js(meta: dict) -> str:
     kind = {name: spec["kind"] for name, spec in meta["blocks"].items()}
     blocks = {name: [spec["label"], spec["section"]] for name, spec in meta["blocks"].items()}
     heights = {name: spec["height"] for name, spec in meta["circuits"].items()}
+    hidden = {name: spec["hide"] for name, spec in meta["circuits"].items() if "hide" in spec}
     return (
         "// Generated from _figures/meta.json\n"
         f"export const LAYER_OF = {json.dumps(layer_order)};\n"
@@ -162,6 +163,7 @@ def sram_meta_js(meta: dict) -> str:
         f"export const KIND = {json.dumps(kind)};\n"
         f"export const BLOCKS = {json.dumps(blocks)};\n"
         f"export const CIRCUIT_HEIGHT = {json.dumps(heights)};\n"
+        f"export const HIDDEN_LAYERS = {json.dumps(hidden)};\n"
     )
 
 

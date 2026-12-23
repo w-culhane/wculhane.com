@@ -3,6 +3,7 @@ import { el, svg } from "/js/dom.js";
 import {
   BLOCKS, GATE, KIND, describe, dim, drawLayout, grow, loadLayout, locate, netAt, netRects, outline, wireNames,
 } from "./sram-layout.js";
+import { HIDDEN_LAYERS, LAYER_OF } from "./sram-meta.js";
 import { CIRCUITS } from "./sram-schematics.js";
 
 const flat = (list) => Array.from({ length: list.length / 4 }, (_, i) => list.slice(4 * i, 4 * i + 4));
@@ -111,9 +112,12 @@ function buildCircuit(host, data) {
   const part = CIRCUITS[id];
   const devices = Object.entries(data.devs[id] || {}).map(([key, list]) => [key, flat(list)]);
   const { circuit, box } = data.circuits[id];
-  const visible = ([a, b, c, d]) => a < box[0] + box[2] && a + c > box[0] && b < box[1] + box[3] && b + d > box[1];
+  const hidden = HIDDEN_LAYERS[id] || [];
+  const visible = (code) => !hidden.includes(LAYER_OF[code]);
+  const inBox = ([a, b, c, d]) => a < box[0] + box[2] && a + c > box[0] && b < box[1] + box[3] && b + d > box[1];
 
-  const { root } = drawLayout(data, part.label, box);
+  const { root, layers } = drawLayout(data, part.label, box);
+  data.layers.forEach((layer, i) => { if (hidden.includes(layer.id)) layers[i].remove(); });
   root.setAttribute("viewBox", box.join(" "));
   const trace = svg("path", { class: "trace" });
   const labels = (data.labels[id] || []).map(([name, ...at]) => [
@@ -134,8 +138,8 @@ function buildCircuit(host, data) {
     const rects = !on ? []
       : key ? flat(data.devs[id][key])
       : cell ? [data.cells[cell[0]][cell[1]]]
-      : netRects(data, on);
-    const seen = rects.filter(visible);
+      : netRects(data, on, visible);
+    const seen = rects.filter(inBox);
     root.classList.toggle("tracing", seen.length > 0);
     trace.setAttribute("d", outline(seen));
     trace.classList.toggle("device", Boolean(key || cell));
@@ -152,7 +156,7 @@ function buildCircuit(host, data) {
 
   function probe(e) {
     const p = locate(root, e);
-    const [name, layer] = netAt(data, p.x, p.y, 2 / p.scale, () => true);
+    const [name, layer] = netAt(data, p.x, p.y, 2 / p.scale, visible);
     if (layer > GATE) return name;
     // A transistor is where a gate crosses the fins, in the middle of its box.
     const hit = devices.find(([, rects]) => rects.some(([a, b, c, d]) =>

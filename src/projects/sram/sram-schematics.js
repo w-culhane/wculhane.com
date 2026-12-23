@@ -335,7 +335,7 @@ Object.assign(CIRCUITS, {
   latch: {
     label: "Layout of one latch",
     draw: latch,
-    note: "The first latch of output bit 0.",
+    note: "The first latch of output bit 0. Metal 2 is hidden.",
     names: { RD0: "D", FFen1: "E", FFmid: "Q", FFqn: "Qn", FFsn: "Sn", FFrn: "Rn" },
     devices: Object.fromEntries(NANDS.flatMap(([gate, , , [, a], [, b], , top]) => {
       const [upper, lower] = top === "A" ? [a, b] : [b, a];
@@ -350,7 +350,7 @@ Object.assign(CIRCUITS, {
   inverter: {
     label: "Layout of one inverter",
     draw: inverter,
-    note: "The first clock inverter of output bit 0.",
+    note: "The first clock inverter of output bit 0. Metal 2 is hidden.",
     names: { CLK: "in", FFen1: "out" },
     devices: { P: "pull-up PMOS, 4 fins", N: "pull-down NMOS, 2 fins" },
   },
