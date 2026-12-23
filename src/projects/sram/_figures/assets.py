@@ -1,5 +1,6 @@
 """Files that the build makes from the SRAM layout and metadata."""
 
+import functools
 import json
 import math
 from pathlib import Path
@@ -7,15 +8,33 @@ from pathlib import Path
 HERE = Path(__file__).parent
 
 
+@functools.lru_cache(maxsize=1)
 def load_meta() -> dict:
     return json.loads((HERE / "meta.json").read_text(encoding="utf-8"))
 
 
+@functools.lru_cache(maxsize=1)
+def load_raw_layout() -> dict:
+    # This file is the only copy, since the scripts that made it from the GDS are gone. Its shapes
+    # are [x, y, width, height] in units of 0.5 nm.
+    return json.loads((HERE / "layout.json").read_text(encoding="utf-8"))
+
+
+@functools.lru_cache(maxsize=1)
+def get_circuit_boxes() -> dict[str, dict[str, list[int]]]:
+    return circuit_boxes(load_raw_layout(), load_meta())
+
+
 def bounds(boxes: list[list[int]]) -> tuple[int, int, int, int]:
     """The [x, y, width, height] around a list of them."""
-    x, y, w, h = zip(*boxes)
+    x, y, w, h = zip(*boxes, strict=True)
     left, top = min(x), min(y)
-    return left, top, max(map(sum, zip(x, w))) - left, max(map(sum, zip(y, h))) - top
+    return (
+        left,
+        top,
+        max(map(sum, zip(x, w, strict=True))) - left,
+        max(map(sum, zip(y, h, strict=True))) - top,
+    )
 
 
 def grow(box: tuple[int, int, int, int] | list[int], margin: int) -> tuple[int, int, int, int]:
@@ -25,7 +44,7 @@ def grow(box: tuple[int, int, int, int] | list[int], margin: int) -> tuple[int, 
 
 
 def _round_half_up(value: float) -> int:
-    return int(math.floor(value + 0.5))
+    return math.floor(value + 0.5)
 
 
 def circuit_boxes(layout: dict, meta: dict) -> dict[str, dict[str, list[int]]]:
@@ -81,22 +100,36 @@ def sram_blocks(layout: dict) -> dict:
 
 def sram_data(meta: dict) -> dict:
     """The SRAM layout as sram-layout.js reads it: shapes are SVG paths, and nets are flat lists of layer, x, y, width, height."""
-    # This file is the only copy, since the scripts that made it from the GDS are gone. Its shapes
-    # are [x, y, width, height] in units of 0.5 nm.
-    layout = json.loads((HERE / "layout.json").read_text(encoding="utf-8"))
+    raw = load_raw_layout()
     order = meta["layerOrder"]
-    for layer in layout["layers"]:
-        for key in layer.keys() - {"id", "name"}:
-            layer[key] = "".join(f"M{x} {y}h{w}v{h}h-{w}z" for x, y, w, h in layer[key])
-    layout["layers"] = [{"d" if key == "shapes" else key: value for key, value in layer.items()} for layer in layout["layers"]]
-    layout["circuits"] = circuit_boxes(layout, meta)
-    layout["devs"] = {part: {name: sum(boxes, []) for name, boxes in devices.items()} for part, devices in layout["devs"].items()}
-    layout["nets"] = {
-        net: [n for layer, boxes in shapes.items() for box in boxes for n in (order.index(layer), *box)]
-        for net, shapes in layout["nets"].items()
+    layers = [
+        {
+            ("d" if key == "shapes" else key): (
+                value
+                if key in ("id", "name")
+                else "".join(f"M{x} {y}h{w}v{h}h-{w}z" for x, y, w, h in value)
+            )
+            for key, value in layer.items()
+        }
+        for layer in raw["layers"]
+    ]
+    circuits = get_circuit_boxes() if meta is load_meta() else circuit_boxes(raw, meta)
+    devs = {
+        part: {name: [v for box in boxes for v in box] for name, boxes in devices.items()}
+        for part, devices in raw["devs"].items()
     }
-    layout["blocks"] = sram_blocks(layout)
-    return layout
+    nets = {
+        net: [n for layer, boxes in shapes.items() for box in boxes for n in (order.index(layer), *box)]
+        for net, shapes in raw["nets"].items()
+    }
+    return {
+        **raw,
+        "layers": layers,
+        "circuits": circuits,
+        "devs": devs,
+        "nets": nets,
+        "blocks": sram_blocks(raw),
+    }
 
 
 def sram_palette_css(meta: dict) -> str:

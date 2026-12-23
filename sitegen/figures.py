@@ -19,6 +19,19 @@ FIGURE_PLACEHOLDER_RE = re.compile(r"<!--\s*figure:([a-z0-9/_-]+)(?:\s+(.*?))?\s
 PLAYER_PLACEHOLDER_RE = re.compile(r"<!--\s*player:\s*(.*?)\s*-->")
 
 
+def load_plugin(
+    script: Path, plugin_cache: dict[Path, dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    """Execute a figure or assets script once per build when plugin_cache is provided."""
+    key = script.resolve()
+    if plugin_cache is not None and key in plugin_cache:
+        return plugin_cache[key]
+    namespace = runpy.run_path(str(script))
+    if plugin_cache is not None:
+        plugin_cache[key] = namespace
+    return namespace
+
+
 def call_plugin(
     script: Path,
     func_name: str,
@@ -26,18 +39,14 @@ def call_plugin(
     plugin_cache: dict[Path, dict[str, Any]] | None = None,
     **kwargs: Any,
 ) -> Any:
-    """Run a figure or assets script and invoke `func_name`, passing `inputs` if declared."""
-    key = script.resolve()
-    if plugin_cache is not None and key in plugin_cache:
-        namespace = plugin_cache[key]
-    else:
-        namespace = runpy.run_path(str(script))
-        if plugin_cache is not None:
-            plugin_cache[key] = namespace
+    """Run a figure or assets script and invoke `func_name`, passing helpers if declared."""
+    namespace = load_plugin(script, plugin_cache)
     func = namespace[func_name]
     params = inspect.signature(func).parameters
     if "inputs" in params and "inputs" not in kwargs:
         kwargs["inputs"] = inputs
+    if "load_plugin" in params and "load_plugin" not in kwargs:
+        kwargs["load_plugin"] = lambda path: load_plugin(Path(path), plugin_cache)
     return func(**kwargs)
 
 

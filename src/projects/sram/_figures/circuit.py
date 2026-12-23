@@ -1,15 +1,10 @@
 """A part of the SRAM layout next to its schematic. This only holds the space, and sram.js draws them."""
 
-import json
-import runpy
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).parent
-_ASSETS = runpy.run_path(str(HERE / "assets.py"))
-_META = _ASSETS["load_meta"]()
-_LAYOUT = json.loads((HERE / "layout.json").read_text(encoding="utf-8"))
-_CIRCUITS = _META["circuits"]
-_BOXES = _ASSETS["circuit_boxes"](_LAYOUT, _META)
 
 TYPES_KEY = (
     '<div class="controls types">'
@@ -18,12 +13,15 @@ TYPES_KEY = (
 )
 
 
-def render(part: str, caption: str) -> str:
+def render(part: str, caption: str, load_plugin: Callable[[Path], dict[str, Any]]) -> str:
     """The caption can contain HTML."""
-    if part not in _CIRCUITS:
+    assets = load_plugin(HERE / "assets.py")
+    circuits = assets["load_meta"]()["circuits"]
+    if part not in circuits:
         raise ValueError(f"Unknown SRAM circuit: {part!r}")
-    spec = _CIRCUITS[part]
-    chip = " ".join(str(v) for v in _BOXES[part]["box"])
+    spec = circuits[part]
+    boxes = assets["get_circuit_boxes"]()
+    chip = " ".join(str(v) for v in boxes[part]["box"])
     return f"""<figure class="viz circuit" data-part="{part}">
 <div class="linked">
 <svg class="chip" viewBox="{chip}"></svg>

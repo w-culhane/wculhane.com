@@ -411,6 +411,49 @@ class TestBuildAndCheck(unittest.TestCase):
             build_site(src, TEMPLATE_DIR, dst)
             self.assertEqual(loads.read_text(), "2")
 
+    def test_load_plugin_helper_shares_build_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            dst = root / "dst"
+            helper_loads = root / "helper_loads.txt"
+            self._make_minimal_site(src)
+
+            figs = src / "demo" / "_figures"
+            figs.mkdir(parents=True)
+            (figs / "shared.py").write_text(
+                "from pathlib import Path\n"
+                f"LOADS = Path({str(helper_loads)!r})\n"
+                "count = int(LOADS.read_text()) if LOADS.exists() else 0\n"
+                "LOADS.write_text(str(count + 1))\n"
+                "def tag(name):\n"
+                "    return f'<b>{name}</b>'\n",
+                encoding="utf-8",
+            )
+            for mod_name in ("one", "two"):
+                (figs / f"{mod_name}.py").write_text(
+                    "from pathlib import Path\n"
+                    "HERE = Path(__file__).parent\n"
+                    "def render(load_plugin):\n"
+                    "    shared = load_plugin(HERE / 'shared.py')\n"
+                    f"    return shared['tag']('{mod_name}')\n",
+                    encoding="utf-8",
+                )
+            (src / "demo" / "index.md").write_text(
+                "# Demo\n\n<!-- figure:_figures/one -->\n\n<!-- figure:_figures/two -->\n",
+                encoding="utf-8",
+            )
+
+            build_site(src, TEMPLATE_DIR, dst)
+            self.assertEqual(helper_loads.read_text(), "1")
+            html_out = (dst / "demo" / "index.html").read_text(encoding="utf-8")
+            self.assertIn("<b>one</b>", html_out)
+            self.assertIn("<b>two</b>", html_out)
+
+            # Next build gets a fresh cache and re-executes the helper
+            build_site(src, TEMPLATE_DIR, dst)
+            self.assertEqual(helper_loads.read_text(), "2")
+
     def test_check_poster_and_minimal_without_courses(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
