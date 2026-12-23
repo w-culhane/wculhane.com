@@ -1,0 +1,185 @@
+"""Preview the site, rebuilding and reloading it on changes."""
+
+from __future__ import annotations
+
+import http.server
+import importlib
+import shutil
+import sys
+import tempfile
+import threading
+from pathlib import Path
+from typing import Any
+
+from .page import should_skip
+
+CODE_DIR = Path(__file__).parent
+
+
+def _load_build_site() -> Any:
+    """Import the generator again so that edits to it apply without a restart."""
+    for name in list(sys.modules):
+        if name == __package__ or name.startswith(f"{__package__}."):
+            del sys.modules[name]
+    return importlib.import_module(f"{__package__}.build").build_site
+
+
+def _snapshot_inputs(
+    src_dir: Path, template_path: Path, figure_dir: Path, doc_dir: Path | None = None
+) -> dict[str, tuple[int, int]]:
+    snap: dict[str, tuple[int, int]] = {}
+    for path in (template_path, *CODE_DIR.glob("*.py")):
+        if path.is_file():
+            st = path.stat()
+            snap[str(path)] = (st.st_mtime_ns, st.st_size)
+    for root_dir in (src_dir, figure_dir, doc_dir):
+        if root_dir is None or not root_dir.is_dir():
+            continue
+        for p in sorted(root_dir.rglob("*")):
+            if p.is_file():
+                rel = p.relative_to(root_dir)
+                if root_dir == src_dir and should_skip(rel):
+                    continue
+                try:
+                    st = p.stat()
+                except FileNotFoundError:
+                    continue
+                snap[str(p)] = (st.st_mtime_ns, st.st_size)
+    return snap
+
+
+def serve_site(
+    src_dir: Path,
+    template_path: Path,
+    figure_dir: Path,
+    host: str,
+    port: int,
+    base_url: str,
+    site_title: str,
+    doc_dir: Path | None = None,
+    font_dir: Path | None = None,
+    sim_dir: Path | None = None,
+) -> int:
+    with tempfile.TemporaryDirectory(prefix="wculhane-site-") as tmp_root_str:
+        tmp_root = Path(tmp_root_str)
+        lock = threading.Lock()
+        state: dict[str, Any] = {"gen": 0, "root": tmp_root / "build-0"}
+
+        def rebuild(reason: str) -> None:
+            next_gen = state["gen"] + 1
+            next_root = tmp_root / f"build-{next_gen}"
+            try:
+                pages = _load_build_site()(
+                    src_dir=src_dir,
+                    template_path=template_path,
+                    figure_dir=figure_dir,
+                    dst_dir=next_root,
+                    doc_dir=doc_dir,
+                    font_dir=font_dir,
+                    sim_dir=sim_dir,
+                    base_url=base_url,
+                    site_title=site_title,
+                    live_reload=True,
+                )
+            except Exception as exc:
+                print(f"[build error] ({reason}): {exc}", file=sys.stderr, flush=True)
+                shutil.rmtree(next_root, ignore_errors=True)
+                return
+
+            with lock:
+                old_root: Path = state["root"]
+                state["gen"] = next_gen
+                state["root"] = next_root
+
+            if old_root.exists():
+                shutil.rmtree(old_root, ignore_errors=True)
+            print(
+                f"[built #{next_gen}] {len(pages)} page(s) ({reason})",
+                flush=True,
+            )
+
+        rebuild("initial")
+
+        stop_event = threading.Event()
+
+        def watch_loop() -> None:
+            last_snap = _snapshot_inputs(src_dir, template_path, figure_dir, doc_dir)
+            while not stop_event.wait(0.3):
+                current_snap = _snapshot_inputs(src_dir, template_path, figure_dir, doc_dir)
+                if current_snap != last_snap:
+                    changed = sorted(
+                        (set(current_snap) ^ set(last_snap))
+                        | {
+                            k
+                            for k in set(current_snap) & set(last_snap)
+                            if current_snap[k] != last_snap[k]
+                        }
+                    )
+                    last_snap = current_snap
+                    summary = ", ".join(Path(c).name for c in changed[:3])
+                    if len(changed) > 3:
+                        summary += f" (+{len(changed) - 3} more)"
+                    rebuild(f"changed: {summary}")
+
+        watcher = threading.Thread(target=watch_loop, daemon=True)
+        watcher.start()
+
+        class DevHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                with lock:
+                    current_root = str(state["root"])
+                super().__init__(*args, directory=current_root, **kwargs)
+
+            def end_headers(self) -> None:
+                self.send_header("Cache-Control", "no-store")
+                super().end_headers()
+
+            def send_error(
+                self, code: int, message: str | None = None, explain: str | None = None
+            ) -> None:
+                if code == 404:
+                    not_found = Path(self.directory) / "404.html"
+                    if not_found.is_file():
+                        body = not_found.read_bytes()
+                        self.send_response(404)
+                        self.send_header("Content-Type", "text/html; charset=utf-8")
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        if self.command != "HEAD":
+                            self.wfile.write(body)
+                        return
+                super().send_error(code, message, explain)
+
+            def do_GET(self) -> None:
+                if self.path == "/__reload":
+                    with lock:
+                        payload = str(state["gen"]).encode("ascii")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                    return
+                super().do_GET()
+
+            def log_message(self, format: str, *args: Any) -> None:
+                if args and isinstance(args[0], str) and "/__reload" in args[0]:
+                    return
+                super().log_message(format, *args)
+
+        class ReusableThreadingHTTPServer(http.server.ThreadingHTTPServer):
+            allow_reuse_address = True
+
+        server = ReusableThreadingHTTPServer((host, port), DevHandler)
+        print(
+            f"Serving http://{host}:{port} (watching {src_dir}, {figure_dir} and {template_path}, Ctrl-C to stop)",
+            flush=True,
+        )
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("\nStopping dev server.", flush=True)
+        finally:
+            stop_event.set()
+            server.server_close()
+    return 0

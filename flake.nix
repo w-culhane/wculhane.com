@@ -109,6 +109,14 @@
             }/simulate.py ${coursework}/asic_fpga/project/srcs ${./src/img/cnn-input-full.webp} "$out"
           '';
 
+      buildScripts = nixpkgs.lib.fileset.toSource {
+        root = ./scripts;
+        fileset = nixpkgs.lib.fileset.unions [
+          ./scripts/build.py
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "py") ./scripts/sitegen)
+        ];
+      };
+
       pythonEnvFor =
         pkgs:
         pkgs.python3.withPackages (ps: [
@@ -133,7 +141,7 @@
                 nativeBuildInputs = [ pythonEnv ];
               }
               ''
-                python3 ${./scripts/build.py} build \
+                python3 ${buildScripts}/build.py build \
                   --src ${pkgs.lib.cleanSource ./src} \
                   --figures ${pkgs.lib.cleanSource ./figures} \
                   --doc-dir ${docs} \
@@ -172,7 +180,7 @@
                 nativeBuildInputs = [ pythonEnv ];
               }
               ''
-                python3 ${./scripts/build.py} check \
+                python3 ${buildScripts}/build.py check \
                   --dst ${self.packages.${pkgs.stdenv.hostPlatform.system}.site} \
                   --base-url "${siteBaseUrl}" \
                   ${requireFlags}

@@ -17,7 +17,8 @@ Pushing to `tonic` deploys the site to GitHub Pages.
 - `figures/`: what the build makes figures from. `<!-- figure:cnn/rtl/timing -->` in a page
   is replaced with the `.svg` or `.html` of that name, or the output of `render()` in the `.py`.
   `assets.py` makes image and data files that pages load.
-- `scripts/`: `build.py` builds the site, and `cnn/` has scripts that make its data
+- `scripts/`: `build.py` builds the site with the code in `sitegen/`, and `cnn/` has scripts that
+  make its data
 - `templates/`: the HTML around each page
 
 The resume, the course flowcharts, and the RTL of the CNN accelerator come from other repositories,
