@@ -1,5 +1,5 @@
 // The schematics on the SRAM page, and the devices in each
-import { svg } from "./dom.js";
+import { svg } from "/js/dom.js";
 
 // Schematic symbols. Coordinates are the center of each device.
 

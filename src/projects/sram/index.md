@@ -31,7 +31,7 @@ three address bits go to the row decoder, which selects one of eight word lines,
 the lowest bit goes to the column decoder, which selects one of the two words on that
 line. Output data is held in a pair of flip-flops.
 
-<!-- sram-map -->
+<!-- figure:_figures/map -->
 
 This map is arranged like the layout and is repeated in the sections below to show
 where each component fits. Write data comes in from the left through the write column
@@ -41,38 +41,38 @@ flip-flops.
 The layout is rotated a quarter turn to fit the page, so the word lines are vertical
 and the bit lines are horizontal.
 
-<!-- figure:sram/viewer -->
+<!-- figure:_figures/viewer -->
 
 ## Bit cell
 
-<!-- sram-map: cell -->
+<!-- figure:_figures/map lit="cell" -->
 
 We used a standard 8T bit cell since it has separate bit lines for reading and writing.
 Reads go through a two-transistor stack that doesn't disturb the stored value, which
 makes it more stable than a 6T cell. The write access transistors (M4 and M5) were
 doubled to four fins to improve write speed.
 
-<!-- sram-circuit: cell "The cell at word line 0, column 0." -->
+<!-- figure:_figures/circuit part="cell" caption="The cell at word line 0, column 0." -->
 
 <noscript>
 <figure>
-<!-- figure:sram/bit-cell -->
+<!-- figure:_figures/bit-cell -->
 </figure>
 </noscript>
 
 ## Bit cell matrix
 
-<!-- sram-map: matrix -->
+<!-- figure:_figures/map lit="matrix" -->
 
 The matrix is eight rows of four cells. Each row shares a read and a write word line,
 and each column shares a read bit line and a pair of write bit lines. Since a word is
 only two bits, each row holds two words.
 
-<!-- sram-circuit: matrix "All 32 cells." -->
+<!-- figure:_figures/circuit part="matrix" caption="All 32 cells." -->
 
 ## Row decoders
 
-<!-- sram-map: row_decoder_write row_decoder_read -->
+<!-- figure:_figures/map lit="row_decoder_write row_decoder_read" -->
 
 Both row decoders use a NOR decoder style, where a series of NMOS transistors pull each
 word line to ground unless it is selected. A clocked PMOS pulls up the line that is
@@ -81,37 +81,37 @@ write enable, along with an NMOS that holds the line low when writes are disable
 Write word lines rise when the clock goes low, and read word lines rise when it goes
 high.
 
-<!-- sram-circuit: row_decoder_write "Write word line 0, one of eight. The others use the inverse of some address bits." -->
+<!-- figure:_figures/circuit part="row_decoder_write" caption="Write word line 0, one of eight. The others use the inverse of some address bits." -->
 
 ## Write column decoder
 
-<!-- sram-map: full_write_col_decoder_power -->
+<!-- figure:_figures/map lit="full_write_col_decoder_power" -->
 
 The write column decoder connects the write data to the correct bit lines based on the
 lowest write address bit. The bit lines that aren't selected are pulled to
 V<sub>DD</sub>.
 
-<!-- sram-circuit: full_write_col_decoder_power "Column 0, one of four, in the copy next to the bit cells." -->
+<!-- figure:_figures/circuit part="full_write_col_decoder_power" caption="Column 0, one of four, in the copy next to the bit cells." -->
 
 ## Read column decoder
 
-<!-- sram-map: full_read_col_decoder -->
+<!-- figure:_figures/map lit="full_read_col_decoder" -->
 
 The read bit lines are precharged while the clock is high. The bit cell reads out the
 inverse of the stored value, so each bit line goes through an inverter before a pass
 transistor mux connects the selected pair to the output flip-flops. There are no sense
 amplifiers.
 
-<!-- sram-circuit: full_read_col_decoder "The path to output bit 0. Bit 1 uses columns 1 and 3." -->
+<!-- figure:_figures/circuit part="full_read_col_decoder" caption="The path to output bit 0. Bit 1 uses columns 1 and 3." -->
 
 ## Output flip-flops
 
-<!-- sram-map: dflipflop -->
+<!-- figure:_figures/map lit="dflipflop" -->
 
 Each output bit has a flip-flop, which is made of two latches that are open on opposite
 clock levels. This means the output only changes on the rising edge.
 
-<!-- sram-circuit: dflipflop "Output bit 0, one of two." -->
+<!-- figure:_figures/circuit part="dflipflop" caption="Output bit 0, one of two." -->
 
 ### Latch
 
@@ -119,14 +119,14 @@ Each latch is made of four NAND gates. While E is 1, the two on the left pull ei
 or Rn low depending on D, which sets or resets the pair on the right. While E is 0, Sn
 and Rn are both 1, so the pair holds its value.
 
-<!-- sram-circuit: latch "The first latch of output bit 0." -->
+<!-- figure:_figures/circuit part="latch" caption="The first latch of output bit 0." -->
 
 ### Inverter
 
 The latch enables come from the clock through two inverters, so one latch closes as the
 other opens. The inverters in the column decoders use the same transistor sizes.
 
-<!-- sram-circuit: inverter "The first clock inverter of output bit 0." -->
+<!-- figure:_figures/circuit part="inverter" caption="The first clock inverter of output bit 0." -->
 
 ## Read and write timing
 
@@ -145,7 +145,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 <button type="button" aria-pressed="false">same address</button>
 </div>
 <div class="case">
-<!-- figure:sram/write-read -->
+<!-- figure:_figures/write-read -->
 
 1. **Clock high.** The write column decoder starts pulling WBLn low to write a 1.
 2. **Clock low.** The write word line rises and connects the cell to its bit lines. The
@@ -157,7 +157,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 
 </div>
 <div class="case" hidden>
-<!-- figure:sram/overwrite -->
+<!-- figure:_figures/overwrite -->
 
 1. **Clock high.** The write column decoder pulls WBL low instead of WBLn, since it is
    writing a 0.
@@ -168,7 +168,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 
 </div>
 <div class="case" hidden>
-<!-- figure:sram/other-word -->
+<!-- figure:_figures/other-word -->
 
 1. **Clock high.** The first write is to the other word on this row, so this cell’s bit
    lines stay high.
@@ -181,7 +181,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 
 </div>
 <div class="case" hidden>
-<!-- figure:sram/same-column -->
+<!-- figure:_figures/same-column -->
 
 1. **Clock high.** The write column decoder starts pulling WBLn low while the read word
    line for row 0 rises.
@@ -191,7 +191,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 
 </div>
 <div class="case" hidden>
-<!-- figure:sram/same-address -->
+<!-- figure:_figures/same-address -->
 
 1. **Clock high.** A write and a read of the same cell start together. The cell holds a
    1.
@@ -229,4 +229,4 @@ single decoder to work.
 
 Sense amplifiers could also be added to improve read speed.
 
-<script type="module" src="/js/sram.js"></script>
+<script type="module" src="/projects/sram/sram.js"></script>

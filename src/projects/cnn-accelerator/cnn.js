@@ -1,4 +1,4 @@
-import { clamp, el } from "./dom.js";
+import { clamp, el } from "/js/dom.js";
 
 const SIZE = 1024;
 const OUT_W = 512;

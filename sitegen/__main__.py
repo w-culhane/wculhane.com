@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Build, check, or serve wculhane.com. The code is in sitegen/."""
+"""Build, check, or serve wculhane.com."""
 
 from __future__ import annotations
 
@@ -7,18 +6,17 @@ import argparse
 import sys
 from pathlib import Path
 
-from sitegen.build import DEFAULT_BASE_URL, DEFAULT_SITE_TITLE, build_site
-from sitegen.check import check_site
-from sitegen.serve import serve_site
+from .build import DEFAULT_BASE_URL, DEFAULT_SITE_TITLE, build_site
+from .check import check_site
+from .serve import serve_site
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build, check, or serve wculhane.com")
+    parser = argparse.ArgumentParser(prog="sitegen", description="Build, check, or serve wculhane.com")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_build = sub.add_parser("build", help="Build the static site")
     p_build.add_argument("--src", type=Path, default=Path("src"))
-    p_build.add_argument("--figures", type=Path, default=Path("figures"))
     p_build.add_argument("--doc-dir", type=Path, default=None)
     p_build.add_argument("--font-dir", type=Path, default=None)
     p_build.add_argument("--sim-dir", type=Path, required=True)
@@ -39,7 +37,6 @@ def main(argv: list[str] | None = None) -> int:
 
     p_serve = sub.add_parser("serve", help="Run local live-reload preview server")
     p_serve.add_argument("--src", type=Path, default=Path("src"))
-    p_serve.add_argument("--figures", type=Path, default=Path("figures"))
     p_serve.add_argument("--doc-dir", type=Path, default=None)
     p_serve.add_argument("--font-dir", type=Path, default=None)
     p_serve.add_argument("--sim-dir", type=Path, required=True)
@@ -54,7 +51,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "build":
         pages = build_site(
             src_dir=args.src,
-            figure_dir=args.figures,
             template_path=args.template,
             dst_dir=args.dst,
             doc_dir=args.doc_dir,
@@ -82,7 +78,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "serve":
         return serve_site(
             src_dir=args.src,
-            figure_dir=args.figures,
             template_path=args.template,
             host=args.host,
             port=args.port,

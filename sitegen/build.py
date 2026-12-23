@@ -26,7 +26,6 @@ from .page import (
     should_skip,
 )
 from .resume import expand_resume_placeholders
-from .sram import expand_sram_placeholders
 from .video import expand_video_placeholders
 
 DEFAULT_BASE_URL = "https://wculhane.com"
@@ -71,7 +70,6 @@ def build_site(
     src_dir: Path,
     template_path: Path,
     dst_dir: Path,
-    figure_dir: Path = Path("figures"),
     doc_dir: Path | None = None,
     font_dir: Path | None = None,
     sim_dir: Path | None = None,
@@ -123,9 +121,8 @@ def build_site(
                 rendered_body, frontmatter.get("courses", {}), doc_dir
             )
             rendered_body = expand_resume_placeholders(rendered_body, doc_dir)
-            rendered_body = expand_sram_placeholders(rendered_body)
             rendered_body = expand_video_placeholders(rendered_body, src_dir / "media")
-            rendered_body = expand_figure_placeholders(rendered_body, figure_dir, figure_inputs)
+            rendered_body = expand_figure_placeholders(rendered_body, src_file.parent, figure_inputs)
             rendered_body = expand_player_placeholders(rendered_body)
 
             page_title = str(frontmatter.get("title") or "").strip()
@@ -231,10 +228,9 @@ def build_site(
             out_abs = claim_output(rel_path, str(rel_path))
             shutil.copyfile(src_file, out_abs)
 
-    assets = figure_dir / "assets.py"
-    if assets.is_file():
+    for assets in sorted(src_dir.rglob("_figures/assets.py")):
         for name, data in runpy.run_path(str(assets), figure_inputs)["files"]().items():
-            claim_output(Path(name), "figures/assets.py").write_bytes(data)
+            claim_output(Path(name), str(assets.relative_to(src_dir))).write_bytes(data)
 
     if doc_dir is not None:
         if not doc_dir.is_dir():

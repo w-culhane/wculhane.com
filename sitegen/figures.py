@@ -1,4 +1,4 @@
-"""Figures and their controls, from <!-- figure:path --> and <!-- player: ... --> in a page."""
+"""Figures and their controls, from <!-- figure:path name="value" --> and <!-- player: ... --> in a page."""
 
 from __future__ import annotations
 
@@ -8,22 +8,26 @@ from pathlib import Path
 
 from .page import parse_kv_attrs
 
-# Drawings are kept out of the Markdown. They can't be linked as images since they use the
-# page's colors and scripts. A .py file draws a chart from data. It can use SRC, the source
-# directory, and SIM, which has the results of scripts/cnn/simulate.py.
-FIGURE_PLACEHOLDER_RE = re.compile(r"<!--\s*figure:([a-z0-9/-]+)\s*-->")
+# Drawings are kept out of the Markdown, in a _figures folder next to the page. The path in the
+# placeholder is relative to the page, without the extension. Drawings can't be linked as images
+# since they use the page's colors and scripts. The values go to render() in a .py file, which can
+# use SRC, the source directory, and SIM, the results of the simulation.
+FIGURE_PLACEHOLDER_RE = re.compile(r"<!--\s*figure:([a-z0-9/_-]+)(?:\s+(.*?))?\s*-->")
 PLAYER_PLACEHOLDER_RE = re.compile(r"<!--\s*player:\s*(.*?)\s*-->")
 
 
-def expand_figure_placeholders(rendered_html: str, figure_dir: Path, inputs: dict[str, Path | None]) -> str:
+def expand_figure_placeholders(rendered_html: str, page_dir: Path, inputs: dict[str, Path | None]) -> str:
     def replace(match: re.Match[str]) -> str:
-        base = figure_dir / match.group(1)
+        base = page_dir / match.group(1)
+        values = parse_kv_attrs(match.group(2) or "")
         for path in (base.with_suffix(".svg"), base.with_suffix(".html")):
             if path.is_file():
+                if values:
+                    raise ValueError(f"{path} doesn't take values: {match.group(0)}")
                 return path.read_text(encoding="utf-8").rstrip("\n")
         script = base.with_suffix(".py")
         if script.is_file():
-            return runpy.run_path(str(script), inputs)["render"]()
+            return runpy.run_path(str(script), inputs)["render"](**values)
         raise FileNotFoundError(f"Figure not found: {base}.svg, .html or .py")
 
     return FIGURE_PLACEHOLDER_RE.sub(replace, rendered_html)

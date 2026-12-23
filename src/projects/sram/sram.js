@@ -1,5 +1,5 @@
 // The SRAM page: the circuits, the maps of the blocks, and the timing
-import { el, svg } from "./dom.js";
+import { el, svg } from "/js/dom.js";
 import {
   BLOCKS, GATE, KIND, describe, dim, drawLayout, grow, layout, locate, netAt, netRects, outline, wireNames,
 } from "./sram-layout.js";

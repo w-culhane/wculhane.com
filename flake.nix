@@ -100,21 +100,19 @@
           ''
             python3 ${
               pkgs.lib.fileset.toSource {
-                root = ./scripts/cnn;
+                root = ./src/projects/cnn-accelerator/_simulation;
                 fileset = pkgs.lib.fileset.unions [
-                  ./scripts/cnn/simulate.py
-                  ./scripts/cnn/tb.sv
+                  ./src/projects/cnn-accelerator/_simulation/simulate.py
+                  ./src/projects/cnn-accelerator/_simulation/tb.sv
                 ];
               }
             }/simulate.py ${coursework}/asic_fpga/project/srcs ${./src/media/cnn-input-full.webp} "$out"
           '';
 
-      buildScripts = nixpkgs.lib.fileset.toSource {
-        root = ./scripts;
-        fileset = nixpkgs.lib.fileset.unions [
-          ./scripts/build.py
-          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "py") ./scripts/sitegen)
-        ];
+      # The directory that has the sitegen package
+      generator = nixpkgs.lib.fileset.toSource {
+        root = ./.;
+        fileset = nixpkgs.lib.fileset.fileFilter (f: f.hasExt "py") ./sitegen;
       };
 
       pythonEnvFor =
@@ -141,9 +139,8 @@
                 nativeBuildInputs = [ pythonEnv ];
               }
               ''
-                python3 ${buildScripts}/build.py build \
+                PYTHONPATH=${generator} python3 -m sitegen build \
                   --src ${pkgs.lib.cleanSource ./src} \
-                  --figures ${pkgs.lib.cleanSource ./figures} \
                   --doc-dir ${docs} \
                   --font-dir ${fonts} \
                   --sim-dir ${simulation} \
@@ -180,7 +177,7 @@
                 nativeBuildInputs = [ pythonEnv ];
               }
               ''
-                python3 ${buildScripts}/build.py check \
+                PYTHONPATH=${generator} python3 -m sitegen check \
                   --dst ${self.packages.${pkgs.stdenv.hostPlatform.system}.site} \
                   --base-url "${siteBaseUrl}" \
                   ${requireFlags}
@@ -201,7 +198,7 @@
             name = "serve-site";
             runtimeInputs = [ pythonEnv ];
             text = ''
-              exec python3 scripts/build.py serve \
+              exec python3 -m sitegen serve \
                 --doc-dir ${docs} \
                 --font-dir ${fonts} \
                 --sim-dir ${simulation} \

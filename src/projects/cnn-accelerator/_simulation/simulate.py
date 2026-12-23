@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Simulate the RTL accelerator to get the data behind the CNN page's figures. The build runs this.
 
-usage: python3 scripts/cnn/simulate.py <srcs of the RTL project> <photo> <output directory>
+usage: python3 simulate.py <srcs of the RTL project> <photo> <output directory>
 
 It runs the RTL on the photo with the horizontal edge kernel and writes:
   timing.csv       which blocks are busy in each cycle

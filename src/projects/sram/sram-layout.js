@@ -1,6 +1,6 @@
 // The SRAM's layout, and the viewer for all of it
-import { clamp, el, svg } from "./dom.js";
-import { button, createViewer } from "./viewer.js";
+import { clamp, el, svg } from "/js/dom.js";
+import { button, createViewer } from "/js/viewer.js";
 
 // Blocks are colored by whether they serve writes or reads.
 export const KIND = {

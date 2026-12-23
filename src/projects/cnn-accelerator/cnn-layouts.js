@@ -1,4 +1,4 @@
-import { createViewer } from "./viewer.js";
+import { createViewer } from "/js/viewer.js";
 
 const PIXELS = 0.5; // in the picture for each unit of the figure, as in assets.py
 

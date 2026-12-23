@@ -17,7 +17,7 @@ Both versions perform the same calculation. A 4×4 kernel slides across a graysc
 image, and each result goes through a leaky ReLU, which divides negative values by four.
 Each output pixel is the average of a 2×2 block of these results.
 
-<!-- figure:cnn/conv-demo -->
+<!-- figure:_figures/conv-demo -->
 
 ## RTL version
 
@@ -27,7 +27,7 @@ never has to stall, and processing the whole image only takes 140 cycles longer 
 this minimum.
 
 <figure class="viz">
-<!-- figure:cnn/rtl/overview -->
+<!-- figure:_figures/rtl/overview -->
 <figcaption>DRAM and SRAM (grey) are external.</figcaption>
 </figure>
 
@@ -49,7 +49,7 @@ in it also need columns from the next group. Each write contains the results fro
 groups, so writes only occur in every other repetition.
 
 <figure class="viz" id="cnn-timing">
-<!-- figure:cnn/rtl/timing -->
+<!-- figure:_figures/rtl/timing -->
 <figcaption>Eight columns of the image going through the simulation. Numbers are rows.</figcaption>
 </figure>
 
@@ -68,7 +68,7 @@ and uses a cycle counter to select one of them. After the first five rows, it on
 the first two addresses.
 
 <figure class="viz" id="cnn-reader">
-<!-- figure:cnn/rtl/dram-reader -->
+<!-- figure:_figures/rtl/dram-reader -->
 <!-- player: steps="27" step="8" -->
 <div class="notes">
 <p>The reader starts with the first eight pixels of each of the five rows, which takes eight cycles per row.</p>
@@ -90,7 +90,7 @@ from. The working registers only fill up once at the start of the image, and shi
 that.
 
 <figure class="viz" id="cnn-buffers">
-<!-- figure:cnn/rtl/row-buffers -->
+<!-- figure:_figures/rtl/row-buffers -->
 <!-- player: steps="65" step="36" unit="cycle" -->
 <div class="notes">
 <p>Row 4 comes from DRAM at one byte per cycle. The previous pass already used rows 1 to 3, so the same columns of those come from SRAM.</p>
@@ -112,7 +112,7 @@ takes four cycles to produce a result. The eight convolvers are able to produce 
 output pixels in eight cycles, and are idle for the other half of the schedule.
 
 <figure class="viz" id="cnn-convolver">
-<!-- figure:cnn/rtl/convolver -->
+<!-- figure:_figures/rtl/convolver -->
 <!-- player: steps="7" step="3" -->
 <div class="notes">
 <p>The first row of pixels arrives along with the first row of the kernel. Faded values are left over from previous results.</p>
@@ -134,7 +134,7 @@ they add three to negative numbers before the shift. Small negative numbers woul
 to zero anyway, so a multiplexer selects zero for them directly.
 
 <figure class="viz">
-<!-- figure:cnn/rtl/relu-pool -->
+<!-- figure:_figures/rtl/relu-pool -->
 <figcaption>Grey boxes are registers.</figcaption>
 </figure>
 
@@ -146,7 +146,7 @@ holds at least eight of them. Each row of results has an odd number of pixels, s
 writer adds a zero to the end of the row to make it even.
 
 <figure class="viz" id="cnn-writer">
-<!-- figure:cnn/rtl/dram-writer -->
+<!-- figure:_figures/rtl/dram-writer -->
 <!-- player: steps="13" step="9" -->
 <div class="notes">
 <p>The pooling units add two pixels at a time, and the writer waits until there are eight.</p>
@@ -173,7 +173,7 @@ row left to read at the end.
 <button type="button" aria-pressed="false">convolver</button>
 <button type="button" aria-pressed="false">writers</button>
 </div>
-<!-- figure:cnn/rtl/state-machines -->
+<!-- figure:_figures/rtl/state-machines -->
 <figcaption>Select a state to see what it does.</figcaption>
 </figure>
 
@@ -203,7 +203,7 @@ the project and could not be changed, so the transfers limit even an instant acc
 to a speedup of about 273×.
 
 <figure class="viz">
-<!-- figure:cnn/hls/overview -->
+<!-- figure:_figures/hls/overview -->
 </figure>
 
 The accelerator is a single loop in SystemC, which Catapult pipelines so that a new
@@ -227,7 +227,7 @@ The results from the last kernel wait until the next image has loaded, since the
 accelerator is computing again by then.
 
 <figure class="viz" id="cnn-transfers">
-<!-- figure:cnn/hls/transfers -->
+<!-- figure:_figures/hls/transfers -->
 <figcaption>Numbers are kernels, and transfers to or from memory are blue.</figcaption>
 </figure>
 
@@ -246,7 +246,7 @@ its rows with the previous one, but the accelerator reads all five again since t
 takes five cycles.
 
 <figure class="viz" id="cnn-band">
-<!-- figure:cnn/hls/image-buffer -->
+<!-- figure:_figures/hls/image-buffer -->
 <!-- player: steps="302" step="5" unit="cycle" -->
 <div class="notes">
 <p class="on">The accelerator reads one row each cycle. The two registers keep the clock period short, but each row takes two more cycles to reach the band.</p>
@@ -266,7 +266,7 @@ Adding the 16 products together takes another four stages, since each stage has 
 one adder between its registers.
 
 <figure class="viz">
-<!-- figure:cnn/hls/convolver -->
+<!-- figure:_figures/hls/convolver -->
 <figcaption>One of the four convolvers. Horizontal lines are pipeline registers.</figcaption>
 </figure>
 
@@ -276,7 +276,7 @@ The kernel would extend past the image at the right and bottom edges, so the acc
 sets those results to zero after the leaky ReLU.
 
 <figure class="viz">
-<!-- figure:cnn/hls/relu -->
+<!-- figure:_figures/hls/relu -->
 </figure>
 
 The sum for the average has a 22-bit carry, which takes more work to shorten. Two
@@ -284,7 +284,7 @@ carry-save adders (CSA) first reduce the four results to two numbers without car
 between bits, and separate adders then handle the two halves of those numbers.
 
 <figure class="viz">
-<!-- figure:cnn/hls/average -->
+<!-- figure:_figures/hls/average -->
 </figure>
 
 ### Output buffer
@@ -299,7 +299,7 @@ The buffer is a shift register. The output port always reads the same word as a 
 which avoids a large multiplexer.
 
 <figure class="viz" id="cnn-output">
-<!-- figure:cnn/hls/output-buffer -->
+<!-- figure:_figures/hls/output-buffer -->
 <!-- player: steps="346" step="170" unit="cycle" -->
 <div class="notes">
 <p>The pipeline is empty while the first band loads.</p>
@@ -317,7 +317,7 @@ flip-flop, and so does the end of each counter, which keeps the logic for the ne
 short.
 
 <figure class="viz tabs" id="cnn-hls-states">
-<!-- figure:cnn/hls/state-machine -->
+<!-- figure:_figures/hls/state-machine -->
 <figcaption>Select a state to see what it does. Dashed arrows are for moving between images.</figcaption>
 </figure>
 
@@ -333,7 +333,7 @@ The transfers for 11 images take at least 62,744 cycles. Once the cycle count wa
 this limit, reducing the clock period was the only way to improve the score further.
 
 <figure class="viz tabs" id="cnn-designs">
-<!-- figure:cnn/hls/designs -->
+<!-- figure:_figures/hls/designs -->
 <figcaption>Lower is better for all three.</figcaption>
 </figure>
 
@@ -384,18 +384,18 @@ The HLS version spends more of its area on kernels and results, since it keeps a
 kernels and a full kernel's worth of results in registers.
 
 <figure class="viz cells">
-<!-- figure:cnn/layouts -->
+<!-- figure:_figures/layouts -->
 <figcaption>Both are at the same scale, without SRAM.</figcaption>
 </figure>
 
 <aside class="sram-side" id="cnn-map" aria-label="Current block">
-<!-- figure:cnn/rtl/map -->
+<!-- figure:_figures/rtl/map -->
 </aside>
 
 <aside class="sram-side" id="cnn-hls-map" aria-label="Current block">
-<!-- figure:cnn/hls/map -->
+<!-- figure:_figures/hls/map -->
 </aside>
-<script type="module" src="/js/cnn.js"></script>
-<script src="/js/cnn-steps.js" defer></script>
-<script type="module" src="/js/cnn-layouts.js"></script>
-<script src="/js/cnn-map.js" defer></script>
+<script type="module" src="/projects/cnn-accelerator/cnn.js"></script>
+<script src="/projects/cnn-accelerator/cnn-steps.js" defer></script>
+<script type="module" src="/projects/cnn-accelerator/cnn-layouts.js"></script>
+<script src="/projects/cnn-accelerator/cnn-map.js" defer></script>

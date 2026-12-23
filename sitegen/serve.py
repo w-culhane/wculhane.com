@@ -11,8 +11,6 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from .page import should_skip
-
 CODE_DIR = Path(__file__).parent
 
 
@@ -25,20 +23,20 @@ def _load_build_site() -> Any:
 
 
 def _snapshot_inputs(
-    src_dir: Path, template_path: Path, figure_dir: Path, doc_dir: Path | None = None
+    src_dir: Path, template_path: Path, doc_dir: Path | None = None
 ) -> dict[str, tuple[int, int]]:
     snap: dict[str, tuple[int, int]] = {}
     for path in (template_path, *CODE_DIR.glob("*.py")):
         if path.is_file():
             st = path.stat()
             snap[str(path)] = (st.st_mtime_ns, st.st_size)
-    for root_dir in (src_dir, figure_dir, doc_dir):
+    for root_dir in (src_dir, doc_dir):
         if root_dir is None or not root_dir.is_dir():
             continue
         for p in sorted(root_dir.rglob("*")):
             if p.is_file():
                 rel = p.relative_to(root_dir)
-                if root_dir == src_dir and should_skip(rel):
+                if any(part.startswith(".") or part == "__pycache__" for part in rel.parts):
                     continue
                 try:
                     st = p.stat()
@@ -51,7 +49,6 @@ def _snapshot_inputs(
 def serve_site(
     src_dir: Path,
     template_path: Path,
-    figure_dir: Path,
     host: str,
     port: int,
     base_url: str,
@@ -72,7 +69,6 @@ def serve_site(
                 pages = _load_build_site()(
                     src_dir=src_dir,
                     template_path=template_path,
-                    figure_dir=figure_dir,
                     dst_dir=next_root,
                     doc_dir=doc_dir,
                     font_dir=font_dir,
@@ -103,9 +99,9 @@ def serve_site(
         stop_event = threading.Event()
 
         def watch_loop() -> None:
-            last_snap = _snapshot_inputs(src_dir, template_path, figure_dir, doc_dir)
+            last_snap = _snapshot_inputs(src_dir, template_path, doc_dir)
             while not stop_event.wait(0.3):
-                current_snap = _snapshot_inputs(src_dir, template_path, figure_dir, doc_dir)
+                current_snap = _snapshot_inputs(src_dir, template_path, doc_dir)
                 if current_snap != last_snap:
                     changed = sorted(
                         (set(current_snap) ^ set(last_snap))
@@ -172,7 +168,7 @@ def serve_site(
 
         server = ReusableThreadingHTTPServer((host, port), DevHandler)
         print(
-            f"Serving http://{host}:{port} (watching {src_dir}, {figure_dir} and {template_path}, Ctrl-C to stop)",
+            f"Serving http://{host}:{port} (watching {src_dir} and {template_path}, Ctrl-C to stop)",
             flush=True,
         )
         try:

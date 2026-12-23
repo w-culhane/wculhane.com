@@ -18,7 +18,7 @@ without sense amplifiers.
 I designed the bit cell, matrix, and flip-flops, and did most of the integration and
 transistor sizing.
 
-<!-- figure:sram/viewer-preview -->
+<!-- figure:projects/sram/_figures/viewer-preview -->
 
 ### [CNN accelerator](/projects/cnn-accelerator/) {2025–2026}
 
@@ -28,7 +28,7 @@ SystemVerilog, and then a year later in SystemC for HLS. The RTL version process
 1024×1024 image at one pixel per cycle. The HLS version is part of a RISC-V SoC and is
 263.6× faster than software on the same system.
 
-<!-- figure:cnn/conv-demo-preview -->
+<!-- figure:projects/cnn-accelerator/_figures/conv-demo-preview -->
 
 ### LC-3 processor verification {Fall 2026}
 
@@ -72,5 +72,5 @@ which drives the three axes over Modbus, and most of the
   label="A needle descends into a petri dish and touches two bacterial colonies, one after the other."
 -->
 
-<script type="module" src="/js/sram-layout.js"></script>
-<script type="module" src="/js/cnn.js"></script>
+<script type="module" src="/projects/sram/sram-layout.js"></script>
+<script type="module" src="/projects/cnn-accelerator/cnn.js"></script>

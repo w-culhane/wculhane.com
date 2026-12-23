@@ -8,24 +8,25 @@ Pushing to `tonic` deploys the site to GitHub Pages.
 
 ## Layout
 
-- `src/`: pages in Markdown, and files that go on the site exactly as they are
+- `src/`: pages in Markdown, and files that go on the site exactly as they are. Folders that start
+  with `_` are left out, and have what the build uses to make the rest.
+  - `projects/` has a folder for each project, with its page, its scripts, and:
+    - `_figures/`: what the build makes figures from. `<!-- figure:_figures/rtl/timing -->` in a
+      page is replaced with the `.svg` or `.html` at that path from the page, or the output of
+      `render()` in the `.py`. Values after the path, as in `lit="cell"`, are passed to `render()`.
+      `files()` in `assets.py` makes image and data files that pages load.
+    - `_simulation/`: scripts that make the data for the CNN accelerator
   - `css/style.css` is on every page. `styles = ["viewer", "figures"]` in a page's frontmatter
     adds `css/viewer.css` and then `css/figures.css`. The build adds the ones for tables of
     contents and course flowcharts.
-  - `js/` has a script for each figure or page. The ones loaded with `type="module"` share
-    `dom.js` and `viewer.js`, the pan and zoom viewer for the layouts.
+  - `js/` has the scripts that aren't for one project. The projects' scripts share `dom.js` and
+    `viewer.js`, the pan and zoom viewer for the layouts.
   - A heading can end with a date in braces, as in `### Title {Spring 2026}`. The date isn't part
     of its anchor.
-- `figures/`: what the build makes figures from. `<!-- figure:cnn/rtl/timing -->` in a page
-  is replaced with the `.svg` or `.html` of that name, or the output of `render()` in the `.py`.
-  `assets.py` makes image and data files that pages load.
-- Other placeholders are filled in by the code in `scripts/sitegen/`: `courses:` (with settings in
-  the page's frontmatter), `resume:`, `player:`, `video:`, `sram-map:`,
-  and `sram-circuit:`.
-- `scripts/`: `build.py` builds the site with the code in `sitegen/`, and `cnn/` has scripts that
-  make its data
+- `sitegen/`: the code that builds the site. It also fills in the other placeholders: `courses:`
+  (with settings in the page's frontmatter), `resume:`, `player:`, and `video:`.
 - `templates/`: the HTML around each page
 
 The resume, the course flowcharts, and the RTL of the CNN accelerator come from other repositories,
-through `flake.nix`. The build simulates the RTL with `scripts/cnn/simulate.py` to get the data
+through `flake.nix`. The build simulates the RTL with `simulate.py` to get the data
 behind some of the figures. `nix build .#simulation` runs only that.

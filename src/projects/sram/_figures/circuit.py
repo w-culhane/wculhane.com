@@ -1,15 +1,6 @@
-"""The SRAM page's maps and circuits, from <!-- sram-map: ... --> and <!-- sram-circuit: ... -->.
+"""A part of the SRAM layout next to its schematic. This only holds the space, and sram.js draws them."""
 
-These only hold the space for each figure. js/sram.js draws them.
-"""
-
-from __future__ import annotations
-
-import re
 from typing import NamedTuple
-
-MAP_PLACEHOLDER_RE = re.compile(r"<!--\s*sram-map(?::\s*([\w ]*?))?\s*-->")
-CIRCUIT_PLACEHOLDER_RE = re.compile(r'<!--\s*sram-circuit:\s*(\w+)\s+"([^"]*)"\s*-->')
 
 
 class Circuit(NamedTuple):
@@ -36,16 +27,8 @@ TYPES_KEY = (
 )
 
 
-def render_map(lit: str) -> str:
-    """The map of the SRAM's blocks, with the ones named in lit highlighted."""
-    return (
-        f'<figure class="sram-map" data-lit="{lit}">'
-        '<svg class="fig map" viewBox="0 0 324 196"></svg></figure>'
-    )
-
-
-def render_circuit(part: str, caption: str) -> str:
-    """A part of the layout next to its schematic. The caption can contain HTML."""
+def render(part: str, caption: str) -> str:
+    """The caption can contain HTML."""
     if part not in CIRCUITS:
         raise ValueError(f"Unknown SRAM circuit: {part!r}")
     chip, height, types = CIRCUITS[part]
@@ -56,11 +39,3 @@ def render_circuit(part: str, caption: str) -> str:
 </div>
 {TYPES_KEY if types else ""}<output>{caption}</output>
 </figure>"""
-
-
-def expand_sram_placeholders(rendered_html: str) -> str:
-    rendered_html = MAP_PLACEHOLDER_RE.sub(lambda m: render_map(m[1] or ""), rendered_html)
-    rendered_html = CIRCUIT_PLACEHOLDER_RE.sub(lambda m: render_circuit(m[1], m[2]), rendered_html)
-    if "<!-- sram-" in rendered_html:
-        raise ValueError("Malformed <!-- sram-map --> or <!-- sram-circuit --> placeholder")
-    return rendered_html

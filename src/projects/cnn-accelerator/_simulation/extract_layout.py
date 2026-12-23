@@ -1,9 +1,9 @@
 """Turn the placed designs into the data for the site's layout figure.
 
-    python3 scripts/cnn/extract_layout.py <directory with rtl.def.gz, hls.def.gz, and sizes-*.txt>
+    python3 extract_layout.py <directory with rtl.def.gz, hls.def.gz, and sizes-*.txt>
 
 The site build doesn't run this, since its inputs are large and came from Innovus. It
-writes rtl/layout.json and hls/layout.json in figures/cnn. Each has the area in µm² of each part of
+writes rtl/layout.json and hls/layout.json in _figures. Each has the area in µm² of each part of
 the design, one SVG path of its cells, and one that also has the gaps between them.
 """
 
@@ -14,7 +14,7 @@ import re
 import sys
 from pathlib import Path
 
-OUTPUT = Path(__file__).resolve().parents[2] / "figures/cnn"
+OUTPUT = Path(__file__).resolve().parents[1] / "_figures"
 SCALE = 10  # units per µm in the paths
 WIDEST = 200  # units across the largest gap that is filled
 
