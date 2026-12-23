@@ -2,7 +2,7 @@
 
     nix run            # preview with live reload
     nix build          # build the site into result/
-    nix flake check    # build it and check links and required files
+    nix flake check    # build it, run tests and linters, and check links and required files
 
 Pushing to `tonic` deploys the site to GitHub Pages.
 
@@ -14,7 +14,8 @@ Pushing to `tonic` deploys the site to GitHub Pages.
     - `_figures/`: what the build makes figures from. `<!-- figure:_figures/rtl/timing -->` in a
       page is replaced with the `.svg` or `.html` at that path from the page, or the output of
       `render()` in the `.py`. Values after the path, as in `lit="cell"`, are passed to `render()`,
-      along with `inputs` (named input directories such as `sim`) when declared as a parameter.
+      along with `inputs` (named input directories such as `sim`) and `load_plugin` (to share
+      per-build plugin imports) when declared as parameters.
       `files()` in `assets.py` makes image, palette, metadata, and data files that pages load,
       which go in the project's folder on the site.
     - `_simulation/`: scripts that make the data for the CNN accelerator
@@ -33,7 +34,8 @@ Pushing to `tonic` deploys the site to GitHub Pages.
 - `templates/`: Jinja templates for the HTML around each page (`base.html`), the course flowcharts
   and tables (`courses.html`), redirects from old paths (`redirect.html`), and the script that
   reloads the preview (`live-reload.html`)
-- `tests/`: unit tests for `sitegen/`, run by `nix flake check`.
+- `tests/`: unit tests for `sitegen/`, run by `nix flake check` along with JS (`biome.json`) and
+  Python (`ruff.toml`) lint checks.
 
 The resume, the course flowcharts, and the RTL of the CNN accelerator come from other repositories,
 through `flake.nix`. The build simulates the RTL with `simulate.py` to get the data
