@@ -146,7 +146,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 <button type="button" aria-pressed="false">same address</button>
 </div>
 <div class="case">
-<!-- figure:_figures/write-read -->
+<!-- figure:_figures/timing/write-read -->
 
 1. **Clock high.** The write column decoder starts pulling WBLn low to write a 1.
 2. **Clock low.** The write word line rises and connects the cell to its bit lines. The
@@ -158,7 +158,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 
 </div>
 <div class="case" hidden>
-<!-- figure:_figures/overwrite -->
+<!-- figure:_figures/timing/overwrite -->
 
 1. **Clock high.** The write column decoder pulls WBL low instead of WBLn, since it is
    writing a 0.
@@ -169,7 +169,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 
 </div>
 <div class="case" hidden>
-<!-- figure:_figures/other-word -->
+<!-- figure:_figures/timing/other-word -->
 
 1. **Clock high.** The first write is to the other word on this row, so this cell’s bit
    lines stay high.
@@ -182,7 +182,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 
 </div>
 <div class="case" hidden>
-<!-- figure:_figures/same-column -->
+<!-- figure:_figures/timing/same-column -->
 
 1. **Clock high.** The write column decoder starts pulling WBLn low while the read word
    line for row 0 rises.
@@ -192,7 +192,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 
 </div>
 <div class="case" hidden>
-<!-- figure:_figures/same-address -->
+<!-- figure:_figures/timing/same-address -->
 
 1. **Clock high.** A write and a read of the same cell start together. The cell holds a
    1.
