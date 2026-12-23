@@ -214,7 +214,7 @@ function buildViewer(host, data) {
   labelsToo.setAttribute("aria-pressed", true);
   toggles.append(labelsToo);
 
-  const body = el("div", { className: "body" }, el("div", { className: "flowchart-bar" }, toggles));
+  const body = el("div", { className: "body" }, el("div", { className: "viewer-bar" }, toggles));
   const viewer = createViewer({
     host,
     root,
@@ -283,5 +283,5 @@ const viewer = document.getElementById("sram-viewer");
 layout.then((data) => buildViewer(viewer, data)).catch((error) => {
   console.error(error);
   // The image stays in place.
-  viewer.querySelector("img + .flowchart-bar")?.remove();
+  viewer.querySelector("img + .viewer-bar")?.remove();
 });

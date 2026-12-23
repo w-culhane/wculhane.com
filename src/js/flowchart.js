@@ -559,23 +559,23 @@
 
   function createLightbox() {
     const dialog = document.createElement("dialog");
-    dialog.className = "flowchart-dialog";
+    dialog.className = "viewer-dialog";
     dialog.setAttribute("aria-label", "Expanded coursework flowchart");
     dialog.innerHTML = `
-      <div class="flowchart-dialog-bar">
-        <span class="flowchart-dialog-title"></span>
-        <span class="flowchart-dialog-actions">
-          <span class="flowchart-controls">
-            <button type="button" class="flowchart-btn" data-action="zoom-out" aria-label="Zoom out">&minus;</button>
-            <span class="flowchart-zoom" aria-live="polite">100%</span>
-            <button type="button" class="flowchart-btn" data-action="zoom-in" aria-label="Zoom in">+</button>
-            <button type="button" class="flowchart-btn" data-action="actual">1:1</button>
-            <button type="button" class="flowchart-btn" data-action="fit">fit</button>
+      <div class="viewer-dialog-bar">
+        <span class="viewer-dialog-title"></span>
+        <span class="viewer-dialog-actions">
+          <span class="viewer-controls">
+            <button type="button" class="viewer-btn" data-action="zoom-out" aria-label="Zoom out">&minus;</button>
+            <span class="viewer-zoom" aria-live="polite">100%</span>
+            <button type="button" class="viewer-btn" data-action="zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" class="viewer-btn" data-action="actual">1:1</button>
+            <button type="button" class="viewer-btn" data-action="fit">fit</button>
           </span>
           <span class="flowchart-links">
             <a data-link="svg">SVG</a> &middot; <a data-link="pdf">PDF</a> &middot; <a data-link="source">SRC</a>
           </span>
-          <button type="button" class="flowchart-btn" data-action="close">close</button>
+          <button type="button" class="viewer-btn" data-action="close">close</button>
         </span>
       </div>
       <div class="flowchart-dialog-stage" tabindex="0"></div>
@@ -583,8 +583,8 @@
     `;
     document.body.appendChild(dialog);
 
-    const titleEl = dialog.querySelector(".flowchart-dialog-title");
-    const zoomLabel = dialog.querySelector(".flowchart-zoom");
+    const titleEl = dialog.querySelector(".viewer-dialog-title");
+    const zoomLabel = dialog.querySelector(".viewer-zoom");
     const svgLink = dialog.querySelector('[data-link="svg"]');
     const pdfLink = dialog.querySelector('[data-link="pdf"]');
     const sourceLink = dialog.querySelector('[data-link="source"]');

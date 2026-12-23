@@ -4,9 +4,9 @@ import { clamp, el } from "./dom.js";
 const ZOOM_STEP = 1.25;
 const DRAG_THRESHOLD = 5;
 
-// The same buttons as the coursework flowcharts
+// Buttons shared by the flowcharts and the layout viewers
 export function button(label, action, name) {
-  const b = el("button", { type: "button", className: "flowchart-btn", textContent: label });
+  const b = el("button", { type: "button", className: "viewer-btn", textContent: label });
   if (name) b.setAttribute("aria-label", name);
   b.addEventListener("click", action);
   return b;
@@ -113,17 +113,17 @@ export function createViewer({
     setView(limited([view[0] - dx * unit(), view[1] - dy * unit(), view[2], view[3]]));
   }
 
-  const percent = el("span", { className: "flowchart-zoom" });
+  const percent = el("span", { className: "viewer-zoom" });
   percent.setAttribute("aria-live", "polite");
   const zoomOut = button("\u2212", () => zoomBy(1 / ZOOM_STEP), "Zoom out");
   const zoomIn = button("+", () => zoomBy(ZOOM_STEP), "Zoom in");
   const fit = button("fit", showAll);
   const close = button("close", () => dialog.close());
-  const dialog = el("dialog", { className: "flowchart-dialog viewer-dialog" },
-    el("div", { className: "flowchart-dialog-bar" },
-      el("span", { className: "flowchart-dialog-title" }, title),
-      el("span", { className: "flowchart-dialog-actions" },
-        el("span", { className: "flowchart-controls" }, zoomOut, percent, zoomIn, fit), close)), body);
+  const dialog = el("dialog", { className: "viewer-dialog" },
+    el("div", { className: "viewer-dialog-bar" },
+      el("span", { className: "viewer-dialog-title" }, title),
+      el("span", { className: "viewer-dialog-actions" },
+        el("span", { className: "viewer-controls" }, zoomOut, percent, zoomIn, fit), close)), body);
   dialog.setAttribute("aria-label", label);
 
   // The bar in the page is part of the document, so that nothing moves when this loads.

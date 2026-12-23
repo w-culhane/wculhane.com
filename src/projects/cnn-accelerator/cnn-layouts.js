@@ -5,7 +5,7 @@ import { createViewer } from "/js/viewer.js";
 function build(host) {
   const root = host.querySelector(".chip");
   const table = host.querySelector(".modules");
-  const bar = host.querySelector(".flowchart-bar");
+  const bar = host.querySelector(".viewer-bar");
   const covers = [...root.querySelectorAll(".cover")];
   const rows = [...host.querySelectorAll(".modules [data-part]")];
 

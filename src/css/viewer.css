@@ -1,6 +1,6 @@
 /* The bar, buttons, and dialog that the flowcharts and the layout viewers share */
 
-.flowchart-bar {
+.viewer-bar {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -13,26 +13,26 @@
     color: var(--muted);
 }
 
-.flowchart-controls {
+.viewer-controls {
     display: none;
     align-items: center;
     gap: 0.35em;
 }
 
-.js .flowchart-controls,
-.is-enhanced .flowchart-controls,
-.flowchart-dialog .flowchart-controls {
+.js .viewer-controls,
+.is-enhanced .viewer-controls,
+.viewer-dialog .viewer-controls {
     display: inline-flex;
 }
 
-.flowchart-zoom {
+.viewer-zoom {
     min-width: 4.5ch;
     text-align: center;
     color: var(--fg);
     font-variant-numeric: tabular-nums;
 }
 
-.flowchart-btn {
+.viewer-btn {
     padding: 0.1em 0.55em;
     border: 1px solid var(--border);
     background: var(--bg);
@@ -42,29 +42,29 @@
     cursor: pointer;
 }
 
-.flowchart-btn[aria-pressed="false"] {
+.viewer-btn[aria-pressed="false"] {
     border-style: dashed;
     background: none;
     color: var(--muted);
 }
 
-.flowchart-btn:hover:not(:disabled),
-.flowchart-btn:focus-visible {
+.viewer-btn:hover:not(:disabled),
+.viewer-btn:focus-visible {
     border-color: var(--accent);
     color: var(--fg-strong);
 }
 
-.flowchart-btn:disabled {
+.viewer-btn:disabled {
     opacity: 0.4;
     cursor: default;
 }
 
-.flowchart-btn:focus-visible {
+.viewer-btn:focus-visible {
     outline: 2px solid var(--fg-strong);
     outline-offset: 2px;
 }
 
-.flowchart-dialog {
+.viewer-dialog {
     width: min(96vw, 96dvw);
     height: min(92vh, 92dvh);
     max-width: none;
@@ -76,22 +76,22 @@
     color: var(--fg);
 }
 
-.flowchart-dialog[open] {
+.viewer-dialog[open] {
     display: flex;
     flex-direction: column;
 }
 
-.flowchart-dialog::backdrop {
+.viewer-dialog::backdrop {
     background: rgba(0, 0, 0, 0.85);
 }
 
 @media (prefers-color-scheme: light) {
-    .flowchart-dialog::backdrop {
+    .viewer-dialog::backdrop {
         background: rgba(255, 255, 255, 0.88);
     }
 }
 
-.flowchart-dialog-bar {
+.viewer-dialog-bar {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -104,12 +104,12 @@
     color: var(--muted);
 }
 
-.flowchart-dialog-title {
+.viewer-dialog-title {
     color: var(--fg-strong);
     font-weight: bold;
 }
 
-.flowchart-dialog-actions {
+.viewer-dialog-actions {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;

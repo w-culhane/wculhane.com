@@ -530,7 +530,7 @@
     pointer-events: none;
 }
 
-.js .flowchart:not(.is-enhanced) .flowchart-controls {
+.js .flowchart:not(.is-enhanced) .viewer-controls {
     visibility: hidden;
 }
 
@@ -560,7 +560,7 @@
 
 /* Flowchart lightbox dialog */
 
-.flowchart-dialog-actions .flowchart-links {
+.viewer-dialog-actions .flowchart-links {
     margin-left: 0;
 }
 

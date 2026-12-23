@@ -68,7 +68,7 @@
     box-shadow: 0 0 0 1px var(--border);
 }
 
-.flowchart-btn[aria-pressed="false"] .key { opacity: 0.25; }
+.viewer-btn[aria-pressed="false"] .key { opacity: 0.25; }
 
 .circuit .linked {
     display: grid;

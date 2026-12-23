@@ -14,9 +14,9 @@ LABEL = (
     "wide as the HLS version. Convolvers take up more than half of each."
 )
 
-BAR = """<div class="flowchart-bar">
-  <button type="button" class="flowchart-btn" data-action="expand" disabled>expand</button>
-  <button type="button" class="flowchart-btn" data-action="fit" disabled>fit</button>
+BAR = """<div class="viewer-bar">
+  <button type="button" class="viewer-btn" data-action="expand" disabled>expand</button>
+  <button type="button" class="viewer-btn" data-action="fit" disabled>fit</button>
 </div>"""
 
 
