@@ -7,7 +7,7 @@ styles = ["viewer", "figures"]
 
 ## Hardware
 
-<h3 id="full-custom-32-bit-sram"><a href="/projects/sram/">Full-custom 32-bit SRAM</a> <span class="date">Spring 2026</span></h3>
+### [Full-custom 32-bit SRAM](/projects/sram/) {Spring 2026}
 
 An SRAM with one read port and one write port, designed by a team of three for a VLSI
 course. We took it from transistor-level schematics through layout,
@@ -30,7 +30,7 @@ transistor sizing.
   </div>
 </figure>
 
-<h3 id="cnn-accelerator"><a href="/projects/cnn-accelerator/">CNN accelerator</a> <span class="date">2025–2026</span></h3>
+### [CNN accelerator](/projects/cnn-accelerator/) {2025–2026}
 
 An accelerator for one layer of a convolutional neural network, which runs a 4×4 kernel
 over an image and then applies a leaky ReLU and 2×2 average pooling. I first wrote it in
@@ -51,7 +51,7 @@ SystemVerilog, and then a year later in SystemC for HLS. The RTL version process
   </div>
 </figure>
 
-<h3 id="lc-3-processor-verification">LC-3 processor verification <span class="date">Fall 2026</span></h3>
+### LC-3 processor verification {Fall 2026}
 
 A UVM environment for a pipelined LC-3 processor, built with the UVM Framework by a
 team of five for a verification course. Each of the six stages has a
@@ -67,7 +67,7 @@ the operand sweep into parallel jobs.
 
 ## Software
 
-<h3 id="nytra"><a href="https://github.com/w-culhane/nytra">Nytra</a> <span class="date">2026–present</span></h3>
+### [Nytra](https://github.com/w-culhane/nytra) {2026–present}
 
 A desktop client for the [Navidrome](https://www.navidrome.org/) music server,
 written in Rust with Dioxus and GStreamer.
@@ -76,7 +76,7 @@ Opus. It also has gapless playback, keyboard controls, and media key support.
 
 ## Robotics
 
-<h3 id="colony-picking-robot"><a href="https://github.com/msudesigncpr">Colony-picking robot</a> <span class="date">2023–2024</span></h3>
+### [Colony-picking robot](https://github.com/msudesigncpr) {2023–2024}
 
 A senior design project for the [Walk Lab](https://thewalklab.com/) at Montana
 State, done by a team of five. The robot finds bacterial colonies in petri dishes and samples them.

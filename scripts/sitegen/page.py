@@ -42,8 +42,12 @@ class _FirstH1Extractor(HTMLParser):
             self._chunks.append(data)
 
 
+# A date at the end of a heading, as in "### Title {Spring 2026}"
+HEADING_DATE_RE = re.compile(r"\s*\{([^{}]+)\}\s*(?=</h[1-6]>|$)")
+
+
 def slugify(text: str) -> str:
-    slug = text.strip().lower()
+    slug = HEADING_DATE_RE.sub("", text).strip().lower()
     slug = re.sub(r"[^\w\s-]", "", slug)
     slug = re.sub(r"[\s_]+", "-", slug)
     slug = re.sub(r"-{2,}", "-", slug)
@@ -55,6 +59,14 @@ def create_markdown() -> MarkdownIt:
     md.enable(["table", "strikethrough"])
     md.use(anchors_plugin, min_level=1, max_level=6, slug_func=slugify)
     return md
+
+
+def expand_heading_dates(rendered_html: str) -> str:
+    return re.sub(
+        r"<h[1-6]\b.*</h[1-6]>",
+        lambda m: HEADING_DATE_RE.sub(r' <span class="date">\1</span>', m[0]),
+        rendered_html,
+    )
 
 
 def parse_frontmatter(raw: str) -> tuple[dict[str, Any], str]:

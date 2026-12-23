@@ -14,6 +14,8 @@ Pushing to `tonic` deploys the site to GitHub Pages.
     contents and course flowcharts.
   - `js/` has a script for each figure or page. The ones loaded with `type="module"` share
     `dom.js` and `viewer.js`, the pan and zoom viewer for the layouts.
+  - A heading can end with a date in braces, as in `### Title {Spring 2026}`. The date isn't part
+    of its anchor.
 - `figures/`: what the build makes figures from. `<!-- figure:cnn/rtl/timing -->` in a page
   is replaced with the `.svg` or `.html` of that name, or the output of `render()` in the `.py`.
   `assets.py` makes image and data files that pages load.

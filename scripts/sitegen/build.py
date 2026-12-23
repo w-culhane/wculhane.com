@@ -13,6 +13,7 @@ from .figures import expand_figure_placeholders, expand_player_placeholders
 from .page import (
     alias_output_rel,
     create_markdown,
+    expand_heading_dates,
     extract_first_h1,
     format_title,
     mark_active_nav,
@@ -115,7 +116,7 @@ def build_site(
         if rel_path.suffix == ".md":
             raw = src_file.read_text(encoding="utf-8")
             frontmatter, body_md = parse_frontmatter(raw)
-            rendered_body = md.render(body_md).rstrip()
+            rendered_body = expand_heading_dates(md.render(body_md).rstrip())
             has_courses = bool(COURSES_PLACEHOLDER_RE.search(rendered_body))
             rendered_body = expand_courses_placeholders(
                 rendered_body, frontmatter.get("courses", {}), doc_dir
