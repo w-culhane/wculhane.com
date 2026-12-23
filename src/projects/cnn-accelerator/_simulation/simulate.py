@@ -9,6 +9,7 @@ It runs the RTL on the photo with the horizontal edge kernel and writes:
 """
 
 import csv
+import itertools
 import json
 import shutil
 import subprocess
@@ -88,7 +89,7 @@ def buffers(trace: list[dict], first: int, image: bytes) -> dict:
             for r in range(3):
                 loading[r][t["column"]] = column
         if t["shift"]:
-            working = [a[4:] + b[:4] for a, b in zip(working, waiting)]
+            working = [a[4:] + b[:4] for a, b in zip(working, waiting, strict=True)]
             waiting = [r[4:] + [None] * 4 for r in waiting]
         if t["copy"]:
             waiting = full
@@ -111,7 +112,7 @@ def convolver(trace: list[dict], first: int) -> list[dict]:
 def writer(trace: list[dict], output: list[int]) -> dict:
     """The DRAM writer's circular buffer, only for cycles where something changes."""
     states = []
-    for before, t in zip(trace, trace[1:]):
+    for before, t in itertools.pairwise(trace):
         read = t["write_address"] - ROW * 512
         sending = before["write_state"] and before["write_align"] > 5
         left = 14 - before["write_align"] if sending else 8 if t["write_state"] and t["write_align"] else 0

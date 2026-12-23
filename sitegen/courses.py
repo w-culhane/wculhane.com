@@ -6,6 +6,7 @@ templates/courses.html.
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import urllib.parse
@@ -52,9 +53,9 @@ def _term_columns(
             (min(b["x"] for b in boxes), max(b["x"] + b["w"] for b in boxes))
         )
     cuts = [
-        round((left[1] + right[0]) / 2, 1) for left, right in zip(extents, extents[1:])
+        round((left[1] + right[0]) / 2, 1) for left, right in itertools.pairwise(extents)
     ]
-    return list(zip([0.0, *cuts], [*cuts, float(width)]))
+    return list(zip([0.0, *cuts], [*cuts, float(width)], strict=True))
 
 
 def _chart_values(chart_name: str, settings: dict[str, str], data: dict[str, Any]) -> dict[str, Any]:
@@ -87,7 +88,7 @@ def _chart_values(chart_name: str, settings: dict[str, str], data: dict[str, Any
 
     # Academic years are for the zoomed-out view.
     years: dict[str, tuple[float, float]] = {}
-    for term, (x0, x1) in zip(terms, _term_columns(terms, courses, data["width"])):
+    for term, (x0, x1) in zip(terms, _term_columns(terms, courses, data["width"]), strict=True):
         term["column"] = (x0, x1)
         term["header"] = next(h for h in term["headers"] if h["show_credits"])
         year = _academic_year(term["name"])

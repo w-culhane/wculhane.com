@@ -51,7 +51,7 @@ def render() -> str:
         labels.append(f'<text x="{left + 40}" y="{top - 80}">{NAMES[version]}</text>')
         left += layout["w"] + gap
     out += [*labels, "</svg>", BAR, '<table class="modules">', "<tr><td>Area (thousands of µm²)</td><th>RTL</th><th>HLS</th><th></th></tr>"]
-    for rtl, hls in zip(*(layout["parts"] for layout in layouts.values())):
+    for rtl, hls in zip(*(layout["parts"] for layout in layouts.values()), strict=True):
         name = rtl["name"]
         if name == CLOCK:
             continue

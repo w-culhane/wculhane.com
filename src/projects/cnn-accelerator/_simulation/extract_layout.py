@@ -9,6 +9,7 @@ the design, one SVG path of its cells, and one that also has the gaps between th
 
 import collections
 import gzip
+import itertools
 import json
 import re
 import sys
@@ -155,7 +156,7 @@ def fill_gaps(boxes):
     filled = collections.defaultdict(list)
     for (top, bottom), row in rows.items():
         row.sort()
-        for one, two in zip(row, row[1:]):
+        for one, two in itertools.pairwise(row):
             if 0 < two[0] - one[1] <= WIDEST:
                 one[1] = two[0] = (one[1] + two[0]) // 2
         for left, right, part in row:

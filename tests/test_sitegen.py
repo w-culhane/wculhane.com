@@ -30,7 +30,11 @@ from sitegen.page import (
     should_skip,
     slugify,
 )
-from sitegen.resume import _resume_dates, expand_resume_placeholders, render_resume_section
+from sitegen.resume import (
+    _resume_dates,
+    expand_resume_placeholders,
+    render_resume_section,
+)
 from sitegen.serve import _is_nix_store_path, _rotate_build_root, _snapshot_inputs
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

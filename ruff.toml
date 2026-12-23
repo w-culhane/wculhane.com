@@ -1,0 +1,11 @@
+target-version = "py312"
+line-length = 100
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "RUF"]
+ignore = [
+  "E501",   # SVG/HTML template strings can be long
+  "RUF001", # intentional Unicode typography (×, –, −, ‹, ›)
+  "RUF002",
+  "RUF003",
+]

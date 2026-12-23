@@ -133,6 +133,16 @@
         ];
       };
 
+      pySources = nixpkgs.lib.fileset.toSource {
+        root = ./.;
+        fileset = nixpkgs.lib.fileset.unions [
+          ./ruff.toml
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "py") ./sitegen)
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "py") ./tests)
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "py") ./src)
+        ];
+      };
+
       pythonEnvFor =
         pkgs:
         pkgs.python3.withPackages (ps: [
@@ -223,6 +233,17 @@
                 HOME="$TMPDIR" biome lint --error-on-warnings .
                 touch "$out"
               '';
+
+          py =
+            pkgs.runCommand "wculhane-py-lint"
+              {
+                nativeBuildInputs = [ pkgs.ruff ];
+              }
+              ''
+                cd ${pySources}
+                HOME="$TMPDIR" ruff check --no-cache .
+                touch "$out"
+              '';
         }
       );
 
@@ -269,6 +290,7 @@
               pythonEnv
               pkgs.biome
               pkgs.nixfmt
+              pkgs.ruff
             ];
           };
         }
