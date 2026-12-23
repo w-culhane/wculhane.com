@@ -146,50 +146,61 @@ The ports are independent, so a read and a write can happen in the same cycle.
 </div>
 <div class="case">
 <!-- figure:sram/write-read -->
-<ol>
-<li class="on"><strong>Clock high.</strong> The write column decoder starts pulling WBLn low to write a 1.</li>
-<li><strong>Clock low.</strong> The write word line rises and connects the cell to its bit lines. The cell flips just after the clock rises again.</li>
-<li><strong>Clock high.</strong> The read word line rises while the read bit line is held high.</li>
-<li><strong>Clock low.</strong> The cell holds a 1, so it pulls RBLn low. The read column decoder inverts that onto RBL.</li>
-<li><strong>Clock high.</strong> The flip-flop captures the 1 and drives it out on DR.</li>
-</ol>
+
+1. **Clock high.** The write column decoder starts pulling WBLn low to write a 1.
+2. **Clock low.** The write word line rises and connects the cell to its bit lines. The
+   cell flips just after the clock rises again.
+3. **Clock high.** The read word line rises while the read bit line is held high.
+4. **Clock low.** The cell holds a 1, so it pulls RBLn low. The read column decoder
+   inverts that onto RBL.
+5. **Clock high.** The flip-flop captures the 1 and drives it out on DR.
+
 </div>
 <div class="case" hidden>
 <!-- figure:sram/overwrite -->
-<ol>
-<li><strong>Clock high.</strong> The write column decoder pulls WBL low instead of WBLn, since it is writing a 0.</li>
-<li><strong>Clock low.</strong> The write word line rises, and the cell flips to 0.</li>
-<li><strong>Clock high.</strong> The read word line rises while the read bit line is held high.</li>
-<li><strong>Clock low.</strong> The cell holds a 0, so nothing pulls RBLn down and it stays high.</li>
-<li><strong>Clock high.</strong> The flip-flop captures a 0, so DR stays low.</li>
-</ol>
+
+1. **Clock high.** The write column decoder pulls WBL low instead of WBLn, since it is
+   writing a 0.
+2. **Clock low.** The write word line rises, and the cell flips to 0.
+3. **Clock high.** The read word line rises while the read bit line is held high.
+4. **Clock low.** The cell holds a 0, so nothing pulls RBLn down and it stays high.
+5. **Clock high.** The flip-flop captures a 0, so DR stays low.
+
 </div>
 <div class="case" hidden>
 <!-- figure:sram/other-word -->
-<ol>
-<li><strong>Clock high.</strong> The first write is to the other word on this row, so this cell’s bit lines stay high.</li>
-<li><strong>Clock low.</strong> The write word line rises. This cell is also connected to its bit lines, but it keeps its 0 since they are both high.</li>
-<li><strong>Clock high.</strong> The second write is to this cell. Since the word line is still on, the write column decoder has to pull WBLn low against the cell.</li>
-<li><strong>Clock low.</strong> WBLn falls and the cell flips. This is the case that failed with a single write column decoder.</li>
-</ol>
+
+1. **Clock high.** The first write is to the other word on this row, so this cell’s bit
+   lines stay high.
+2. **Clock low.** The write word line rises. This cell is also connected to its bit
+   lines, but it keeps its 0 since they are both high.
+3. **Clock high.** The second write is to this cell. Since the word line is still on,
+   the write column decoder has to pull WBLn low against the cell.
+4. **Clock low.** WBLn falls and the cell flips. This is the case that failed with a
+   single write column decoder.
+
 </div>
 <div class="case" hidden>
 <!-- figure:sram/same-column -->
-<ol>
-<li><strong>Clock high.</strong> The write column decoder starts pulling WBLn low while the read word line for row 0 rises.</li>
-<li><strong>Clock low.</strong> The cell on row 1 is written while the cell on row 0 pulls RBLn low. They share a column but not a bit line, so neither affects the other.</li>
-<li><strong>Clock high.</strong> The flip-flop outputs the 1 from row 0.</li>
-</ol>
+
+1. **Clock high.** The write column decoder starts pulling WBLn low while the read word
+   line for row 0 rises.
+2. **Clock low.** The cell on row 1 is written while the cell on row 0 pulls RBLn low.
+   They share a column but not a bit line, so neither affects the other.
+3. **Clock high.** The flip-flop outputs the 1 from row 0.
+
 </div>
 <div class="case" hidden>
 <!-- figure:sram/same-address -->
-<ol>
-<li><strong>Clock high.</strong> A write and a read of the same cell start together. The cell holds a 1.</li>
-<li><strong>Clock low.</strong> The read bit line falls about 30 ps before the cell flips, so the read sees the old value.</li>
-<li><strong>Clock high.</strong> DR shows the old 1, and the next read starts.</li>
-<li><strong>Clock low.</strong> The cell now holds a 0, so RBLn stays high.</li>
-<li><strong>Clock high.</strong> DR falls to the new value.</li>
-</ol>
+
+1. **Clock high.** A write and a read of the same cell start together. The cell holds a
+   1.
+2. **Clock low.** The read bit line falls about 30 ps before the cell flips, so the read
+   sees the old value.
+3. **Clock high.** DR shows the old 1, and the next read starts.
+4. **Clock low.** The cell now holds a 0, so RBLn stays high.
+5. **Clock high.** DR falls to the new value.
+
 </div>
 <figcaption>Simulated from the extracted layout. Every signal swings between 0 and 0.8 V.</figcaption>
 </figure>
