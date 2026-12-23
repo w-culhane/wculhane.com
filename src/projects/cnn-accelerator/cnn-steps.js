@@ -365,7 +365,7 @@
 
   const hosts = ["cnn-buffers", "cnn-convolver", "cnn-writer"].map((id) => document.getElementById(id));
   if (hosts.includes(null)) return;
-  fetch("/data/cnn-steps.json")
+  fetch("/projects/cnn-accelerator/cnn-steps.json")
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
     .then((data) => {
       buffers(hosts[0], data.rtl);

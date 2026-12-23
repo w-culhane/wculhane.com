@@ -5,6 +5,8 @@ The photo is scaled down to 32 × 32, with eight levels of brightness. The page'
 cycle, when two rows are in the band and the next three are on their way.
 """
 
+from pathlib import Path
+
 from PIL import Image, ImageOps
 
 SIZE = 32
@@ -21,7 +23,7 @@ LABEL = (
 
 
 def render() -> str:
-    photo = Image.open(SRC / "media/cnn-input-full.webp").convert("L").resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+    photo = Image.open(Path(__file__).parents[2] / "cnn-input-full.webp").convert("L").resize((SIZE, SIZE), Image.Resampling.LANCZOS)
     photo = ImageOps.autocontrast(photo, cutoff=(2, 1))
     image = [[1 + photo.getpixel((x, y)) // 32 for x in range(SIZE)] for y in range(SIZE)]
     middle, right = LEFT + SIZE * PITCH / 2, LEFT + SIZE * PITCH - 1

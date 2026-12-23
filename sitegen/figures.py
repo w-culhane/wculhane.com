@@ -11,7 +11,7 @@ from .page import parse_kv_attrs
 # Drawings are kept out of the Markdown, in a _figures folder next to the page. The path in the
 # placeholder is relative to the page, without the extension. Drawings can't be linked as images
 # since they use the page's colors and scripts. The values go to render() in a .py file, which can
-# use SRC, the source directory, and SIM, the results of the simulation.
+# use SIM, the results of the simulation.
 FIGURE_PLACEHOLDER_RE = re.compile(r"<!--\s*figure:([a-z0-9/_-]+)(?:\s+(.*?))?\s*-->")
 PLAYER_PLACEHOLDER_RE = re.compile(r"<!--\s*player:\s*(.*?)\s*-->")
 

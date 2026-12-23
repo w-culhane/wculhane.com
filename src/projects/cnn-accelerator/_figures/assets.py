@@ -54,10 +54,10 @@ def layouts() -> Image.Image:
 
 
 def files() -> dict[str, bytes]:
-    photo = Image.open(SRC / "media/cnn-input-full.webp").convert("L")
+    photo = Image.open(Path(__file__).parents[1] / "cnn-input-full.webp").convert("L")
     return {
-        "media/cnn-input.webp": webp(photo.resize((720, 720), Image.Resampling.LANCZOS), 80),
-        "media/cnn-output.webp": webp(convolve(photo), 88),
-        "media/cnn-layouts.webp": webp(layouts()),
-        "data/cnn-steps.json": (SIM / "cnn-steps.json").read_bytes(),
+        "cnn-input.webp": webp(photo.resize((720, 720), Image.Resampling.LANCZOS), 80),
+        "cnn-output.webp": webp(convolve(photo), 88),
+        "cnn-layouts.webp": webp(layouts()),
+        "cnn-steps.json": (SIM / "cnn-steps.json").read_bytes(),
     }

@@ -50,7 +50,7 @@
         "doc/courses_undergrad.svg"
         "fonts/iosevka-curly-slab-regular.woff2"
         "fonts/iosevka-curly-slab-bold.woff2"
-        "data/cnn-steps.json"
+        "projects/cnn-accelerator/cnn-steps.json"
       ];
 
       docsFor =
@@ -106,7 +106,7 @@
                   ./src/projects/cnn-accelerator/_simulation/tb.sv
                 ];
               }
-            }/simulate.py ${coursework}/asic_fpga/project/srcs ${./src/media/cnn-input-full.webp} "$out"
+            }/simulate.py ${coursework}/asic_fpga/project/srcs ${./src/projects/cnn-accelerator/cnn-input-full.webp} "$out"
           '';
 
       # The directory that has the sitegen package

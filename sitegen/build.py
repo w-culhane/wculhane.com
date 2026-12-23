@@ -85,7 +85,7 @@ def build_site(
     base_url = base_url.rstrip("/")
     template_str = template_path.read_text(encoding="utf-8")
     md = create_markdown()
-    figure_inputs = {"SRC": src_dir, "SIM": sim_dir}
+    figure_inputs = {"SIM": sim_dir}
 
     if dst_dir.exists():
         shutil.rmtree(dst_dir)
@@ -229,9 +229,11 @@ def build_site(
             out_abs = claim_output(rel_path, str(rel_path))
             shutil.copyfile(src_file, out_abs)
 
+    # These go next to the page that the _figures folder belongs to.
     for assets in sorted(src_dir.rglob("_figures/assets.py")):
+        page_dir = assets.parents[1].relative_to(src_dir)
         for name, data in runpy.run_path(str(assets), figure_inputs)["files"]().items():
-            claim_output(Path(name), str(assets.relative_to(src_dir))).write_bytes(data)
+            claim_output(page_dir / name, str(assets.relative_to(src_dir))).write_bytes(data)
 
     if doc_dir is not None:
         if not doc_dir.is_dir():

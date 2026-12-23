@@ -10,11 +10,12 @@ Pushing to `tonic` deploys the site to GitHub Pages.
 
 - `src/`: pages in Markdown, and files that go on the site exactly as they are. Folders that start
   with `_` are left out, and have what the build uses to make the rest.
-  - `projects/` has a folder for each project, with its page, its scripts, its stylesheet, and:
+  - `projects/` has a folder for each project, with its page, scripts, stylesheet, and images, and:
     - `_figures/`: what the build makes figures from. `<!-- figure:_figures/rtl/timing -->` in a
       page is replaced with the `.svg` or `.html` at that path from the page, or the output of
       `render()` in the `.py`. Values after the path, as in `lit="cell"`, are passed to `render()`.
-      `files()` in `assets.py` makes image and data files that pages load.
+      `files()` in `assets.py` makes image and data files that pages load, which go in the
+      project's folder on the site.
     - `_simulation/`: scripts that make the data for the CNN accelerator
   - `css/style.css` is on every page. `styles = ["viewer", "figures"]` in a page's frontmatter
     adds `css/viewer.css` and then `css/figures.css`, which has what the projects' figures share.
@@ -22,6 +23,7 @@ Pushing to `tonic` deploys the site to GitHub Pages.
     The build adds the ones for tables of contents and course flowcharts.
   - `js/` has the scripts that aren't for one project. The projects' scripts share `dom.js` and
     `viewer.js`, the pan and zoom viewer for the layouts.
+  - `media/` has the videos for `video:` placeholders, with an image to show before each plays.
   - A heading can end with a date in braces, as in `### Title {Spring 2026}`. The date isn't part
     of its anchor.
 - `sitegen/`: the code that builds the site. It also fills in the other placeholders: `courses:`

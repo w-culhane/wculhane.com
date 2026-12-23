@@ -13,7 +13,7 @@ from pathlib import Path
 from .build import DEFAULT_BASE_URL
 from .page import SITEMAP_NS
 
-# Imports, and files that scripts load: whole strings such as "./dom.js" or "/data/cnn-steps.json".
+# Imports, and files that scripts load: whole strings such as "./dom.js" or "/projects/sram/sram-layout.json".
 # Paths that a script puts together from parts aren't found.
 SCRIPT_PATH_RE = re.compile(r"""(["'`])(\.{0,2}/[^"'`\s${}]*\.[a-z0-9]+)\1""")
 

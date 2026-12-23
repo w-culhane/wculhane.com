@@ -168,5 +168,5 @@ photo.addEventListener("load", () => start(photo));
 new IntersectionObserver((entries, observer) => {
   if (!entries.some((entry) => entry.isIntersecting)) return;
   observer.disconnect();
-  photo.src = "/media/cnn-input-full.webp";
+  photo.src = "/projects/cnn-accelerator/cnn-input-full.webp";
 }, { rootMargin: "600px" }).observe(host);

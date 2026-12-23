@@ -93,6 +93,6 @@ def sram_picture(layout: dict) -> str:
 def files() -> dict[str, bytes]:
     sram = sram_data()
     return {
-        "media/sram-layout.svg": sram_picture(sram).encode(),
-        "data/sram-layout.json": json.dumps(sram, separators=(",", ":")).encode(),
+        "sram-layout.svg": sram_picture(sram).encode(),
+        "sram-layout.json": json.dumps(sram, separators=(",", ":")).encode(),
     }

@@ -297,7 +297,7 @@ function buildViewer(host, data) {
   viewer.showAll();
 }
 
-export const layout = fetch("/data/sram-layout.json")
+export const layout = fetch("/projects/sram/sram-layout.json")
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))));
 
 const viewer = document.getElementById("sram-viewer");
