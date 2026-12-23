@@ -1,5 +1,5 @@
 +++
-description = "Hardware and software projects by William Culhane: a full-custom SRAM, processor verification, a Navidrome client, and a colony-picking robot."
+description = "Hardware and software projects by William Culhane: a full-custom SRAM, a CNN accelerator, processor verification, a Navidrome client, and a colony-picking robot."
 +++
 
 # Projects
@@ -26,6 +26,27 @@ transistor sizing.
       <output></output>
       <button type="button" class="flowchart-btn" data-action="labels" aria-pressed="true">labels</button>
     </div>
+  </div>
+</figure>
+
+<h3 id="cnn-accelerator"><a href="/projects/cnn-accelerator/">CNN accelerator</a> <span class="date">2025–2026</span></h3>
+
+An accelerator for one layer of a convolutional neural network, which runs a 4×4 kernel
+over an image and then applies a leaky ReLU and 2×2 average pooling. I first wrote it in
+SystemVerilog, and then a year later in SystemC for HLS. The RTL version processes a
+1024×1024 image at one pixel per cycle. The HLS version is part of a RISC-V SoC and is
+263.6× faster than software on the same system.
+
+<figure class="viz" id="conv-demo">
+  <div class="controls">
+    <button type="button" aria-pressed="true">horizontal<span> edges</span></button>
+    <button type="button" aria-pressed="false">vertical<span> edges</span></button>
+    <button type="button" aria-pressed="false">sharpen</button>
+    <button type="button" aria-pressed="false">emboss</button>
+  </div>
+  <div class="pair">
+    <div class="stage"><img src="/img/cnn-input.webp" width="720" height="720" alt="Grayscale close-up of a cat's face." loading="lazy"></div>
+    <div class="stage"><img src="/img/cnn-output.webp" width="512" height="511" alt="The same photo as an edge map: fur, eyelids, and whiskers stand out against flat grey." loading="lazy"></div>
   </div>
 </figure>
 
@@ -72,3 +93,4 @@ which drives the three axes over Modbus, and most of the
 </figure>
 
 <script src="/js/sram.js" defer></script>
+<script src="/js/cnn.js" defer></script>
