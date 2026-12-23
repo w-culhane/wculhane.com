@@ -1,0 +1,242 @@
+/* The CNN accelerator's figures, after css/figures.css. assets.py also reads the colors here. */
+
+figure .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5em;
+}
+
+figure .pair img {
+    aspect-ratio: 1;
+    object-fit: cover;
+}
+
+.gp-convolvers { fill: #00a888; background: #00a888; }
+.gp-image-rows { fill: #338ced; background: #338ced; }
+.gp-output { fill: #c9982a; background: #c9982a; }
+.gp-kernels-and-control { fill: #b665d6; background: #b665d6; }
+.gp-ReLU-and-pool { fill: #e76624; background: #e76624; }
+.gp-clock { fill: #dde4ec; background: #dde4ec; }
+.cells .cover { fill: none; pointer-events: all; cursor: pointer; shape-rendering: crispEdges; }
+.cells .focus .cover:not(.on) { fill: #000; fill-opacity: 0.75; }
+.cells .dragging .cover { cursor: inherit; }
+.cells .sharp image { image-rendering: pixelated; }
+.cells .die { stroke: #59636e; stroke-width: 12; pointer-events: none; }
+.cells .chip text { font-size: 200px; pointer-events: none; }
+@media (max-width: 40em) {
+    .cells .chip text { font-size: 260px; }
+}
+.modules { align-self: flex-start; width: auto; margin: 0.35em 0 0.5em; border-collapse: collapse; font-size: 0.9em; }
+.modules :is(td, th) { padding: 0.15em 0.5em; }
+.modules :is(td + td, th) { padding-left: 1.5em; text-align: right; }
+.modules button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.modules .key { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.6em; }
+.modules [data-part] { cursor: pointer; }
+.modules tr:first-child { color: var(--muted); }
+.modules .on { color: var(--fg-strong); background: var(--code-bg); }
+
+.stage { position: relative; }
+.stage[tabindex] { cursor: crosshair; }
+
+.stage canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border: 1px solid var(--border);
+}
+
+.stage .cursor {
+    position: absolute;
+    outline: 2px solid #daa520;
+    outline-offset: 3px;
+    pointer-events: none;
+}
+
+.steps {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin-top: 0.75em;
+    color: var(--muted);
+    font-size: 0.7em;
+}
+
+/* Labels line up along the top, and the tables are centered on each other below them. */
+.steps > div { display: grid; grid-template-rows: auto 1fr; justify-items: center; row-gap: 0.3em; }
+.steps > div > :last-child { align-self: center; }
+.steps > .op { grid-template-rows: 1fr; padding-top: 1.7em; font-size: 1.2em; }
+.steps table { border-collapse: collapse; table-layout: fixed; }
+.steps td {
+    box-sizing: border-box;
+    width: 4.4ch;
+    height: 2.2em;
+    padding: 0;
+    border: 1px solid var(--border);
+    color: var(--fg);
+    text-align: center;
+}
+.steps .four td { width: 5.4ch; cursor: pointer; }
+.steps td.on { outline: 2px solid #daa520; outline-offset: -2px; color: var(--fg-strong); }
+.steps td.light, .steps td.dark { background: rgb(var(--g) var(--g) var(--g)); color: #000; }
+.steps td.dark { color: #fff; }
+.steps .px { position: relative; }
+.steps .window { position: absolute; inset: 0 20% 20% 0; border: 2px solid #daa520; pointer-events: none; }
+
+@media (max-width: 40em) {
+    /* Two lines: input × kernel, then the results */
+    .steps { justify-content: center; gap: 0.75em 0.6em; }
+    #conv-demo .controls button { padding: 0.2em 0.45em; }
+    #conv-demo .controls span { display: none; }
+}
+
+svg.fig {
+    --in: #257de0;
+    --out: #f47230;
+    --comp: #00b894;
+}
+
+@media (prefers-color-scheme: dark) {
+    svg.fig {
+        --in: #338ced;
+        --out: #e76624;
+        --comp: #00a888;
+    }
+}
+
+.fig .ext { fill: var(--code-bg); stroke: var(--border); }
+.fig .path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.fig .pt { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+.fig .in { fill: var(--in); }
+.fig .outp { fill: var(--out); }
+.fig .comp { fill: var(--comp); }
+.fig .onfill { fill: #000; }
+.fig .times { fill: none; stroke: #000; stroke-width: 1.2; }
+.fig .halo { stroke: var(--bg); stroke-width: 4; paint-order: stroke; }
+.fig .dash { stroke-dasharray: 4 3; }
+.fig .hull { fill: none; stroke: var(--accent); stroke-dasharray: 2 3; }
+.fig .reg { fill: var(--code-bg); stroke: var(--border); }
+.fig [data-g] text { fill-opacity: 0.4; }
+.fig [data-g].on text { fill: var(--fg-strong); fill-opacity: 1; }
+.fig [data-g].on .reg { fill: var(--comp); fill-opacity: 0.25; stroke: var(--comp); }
+.fig .row0 { --row: #b665d6; }
+.fig .row1 { --row: #c9982a; }
+.fig .row2 { --row: #e0567a; }
+.fig .row3 { --row: #338ced; }
+.fig [data-g].on:is(.row0, .row1, .row2, .row3) .reg { fill: var(--row); stroke: var(--row); }
+.fig .sel.on .wire { stroke: #c48a00; stroke-width: 1.5; }
+.fig .sel.on .box { fill: #ffc53d; stroke: #c48a00; }
+.fig .sel.on text { fill: #000; }
+.fig .rd.done { fill: var(--in); fill-opacity: 0.45; }
+.fig .rd.now { fill: #ffc53d; stroke: #c48a00; }
+/* The panels share one space, so switching moves nothing. Without scripts, all of them are shown. */
+.tabs .panels, .tabs .states { display: grid; }
+.tabs .machine { grid-area: 1 / 1; visibility: hidden; display: grid; grid-template-columns: 11fr 10fr; gap: 1em; align-items: start; }
+.tabs .state { grid-area: 1 / 1; visibility: hidden; }
+.tabs .machine.on, .tabs .machine.on .state.on { visibility: visible; }
+.tabs .states { padding-top: 1.6em; }
+.tabs .state p { margin: 0 0 0.6em; }
+.tabs .state .name { color: var(--fg-strong); font-weight: bold; }
+.tabs .state .pic { display: block; width: auto; height: 3.6em; margin: 0 0 0.6em; }
+.tabs .state dl { margin: 0; }
+.tabs .state dt { color: var(--muted); }
+.tabs .state dd { margin: 0 0 0.6em; }
+.tabs .state dd span { color: var(--muted); }
+.tabs .state code { display: block; white-space: pre-wrap; margin-top: 0.3em; font-size: 0.85em; overflow-wrap: anywhere; }
+.fig .node { cursor: pointer; outline: none; }
+.fig .node:focus-visible rect { stroke-width: 3; }
+@media (max-width: 40em) {
+    .tabs .machine { grid-template-columns: 1fr; }
+    .tabs .machine > svg { max-width: 22em; }
+    .tabs .states { padding-top: 0; }
+}
+@media (scripting: none) {
+    .tabs .machine, .tabs .state { grid-area: auto; visibility: visible; }
+}
+.fig .node.on .pt { fill: #ffc53d; stroke: #c48a00; }
+.fig .node:focus-visible .pt { stroke: var(--fg-strong); }
+.fig .design:not(.on) text { font-weight: normal; }
+.fig .design.on text { font-weight: bold; }
+#cnn-designs .machine { grid-template-columns: 1fr; }
+#cnn-designs dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.2em 1em; font-size: 0.9em; }
+#cnn-designs dd { display: grid; grid-template-columns: 10ch 1fr; margin: 0; white-space: nowrap; }
+#cnn-designs .state svg { width: 100%; max-width: 22rem; margin: 0 0 0.6em; }
+#cnn-designs { --better: #1a7f37; --worse: #b3261e; }
+@media (prefers-color-scheme: dark) {
+    #cnn-designs { --better: #3fb950; --worse: #ff7b72; }
+}
+#cnn-designs .better { color: var(--better); }
+#cnn-designs .worse { color: var(--worse); }
+#cnn-designs .near, #cnn-designs .step { cursor: pointer; }
+.fig .amount { fill: var(--accent); }
+.fig .step.on .amount { fill: #ffc53d; stroke: #c48a00; stroke-width: 2; }
+.fig .step:not(.on) .strong { fill: var(--muted); }
+.fig .step.on text { fill: var(--fg-strong); font-weight: bold; }
+#cnn-designs .state dl + p { margin: 0.8em 0 0; }
+.fig .new :is(rect, path) { fill: #ffc53d; stroke: #c48a00; }
+.fig .new .comp { stroke: none; }
+.fig .new text { fill: #000; }
+.fig .new .halo { stroke: #ffc53d; }
+.fig .small { font-size: 0.88em; }
+.fig .seam { stroke: var(--fg-strong); stroke-width: 2; }
+.fig .new .seam { stroke: #c48a00; stroke-width: 3; }
+@media (min-width: 80em) {
+    /* Where the maps are beside the other sections */
+    #cnn-designs { position: relative; }
+    #cnn-designs .states {
+        position: absolute;
+        top: 0;
+        left: calc(100% + 2.25rem);
+        width: min(21rem, 50vw - 21rem - 2.75rem);
+    }
+}
+.fig .move { fill: var(--border); }
+.fig .move.on { fill: #ffc53d; stroke: #c48a00; }
+.fig .move.load.on { fill: var(--out); stroke: none; }
+.fig .bar rect { fill-opacity: 0.25; }
+.fig .bar.lit rect { fill-opacity: 1; }
+.fig .bar text { fill: #000; visibility: hidden; pointer-events: none; }
+.fig .bar:is(.lit, .named) text { visibility: visible; }
+.fig .bar.named:not(.lit) text { fill: var(--fg); }
+.fig .st rect { fill: var(--bg); stroke: var(--accent); }
+.fig .st.on rect { fill: #ffc53d; stroke: #c48a00; }
+.fig .st.on text { fill: #000; font-weight: bold; }
+.fig .ln { fill: none; stroke: var(--border); stroke-width: 2; }
+/* Pixels in the row buffers, colored by group */
+.fig .bc { fill: var(--code-bg); }
+.fig .byte, .fig .stage rect { fill: none; stroke: var(--border); }
+.fig :is(.byte.r0, .stage.r0 rect) { fill: var(--comp); stroke: none; }
+.fig :is(.byte.r1, .stage.r1 rect) { fill: var(--comp); fill-opacity: 0.5; stroke: none; }
+.fig .byte.zero { fill: var(--muted); stroke: none; }
+.fig .stage text { fill: var(--fg-strong); }
+.fig .stage.r0 text { fill: #000; }
+.fig .pl { fill: none; stroke: var(--border); }
+.fig .p1 { fill: #181818; stroke: none; }
+.fig .p2 { fill: #363636; stroke: none; }
+.fig .p3 { fill: #545454; stroke: none; }
+.fig .p4 { fill: #727272; stroke: none; }
+.fig .p5 { fill: #909090; stroke: none; }
+.fig .p6 { fill: #aeaeae; stroke: none; }
+.fig .p7 { fill: #cccccc; stroke: none; }
+.fig .p8 { fill: #eaeaea; stroke: none; }
+.fig .now:is(rect) { fill: none; stroke: #c48a00; stroke-width: 2; }
+.fig .b1 { fill: #8a6fd6; }
+.fig .b2 { fill: #e0608f; }
+.fig .b3 { fill: #d9a02b; }
+.fig :is(.b1, .b2, .b3) { fill-opacity: 0.55; }
+.fig .bc.from-sram { fill: var(--out); fill-opacity: 1; }
+.fig .bc.from-dram { fill: var(--in); fill-opacity: 1; }
+.fig .split { stroke: var(--fg-strong); stroke-width: 1.5; }
+.fig .px :is(path, rect) { stroke: var(--border); }
+.fig .px :is(path, rect):not([fill]) { fill: var(--code-bg); }
+.fig .px text { fill: #000; font-size: 10px; }
+.fig .px.now :is(path, rect) { fill: #ffc53d; }
+.fig .count { fill: var(--fg-strong); font-size: 18px; }
+.fig .count.full { fill: var(--accent); font-weight: bold; }
+.fig .panel { fill: none; stroke: var(--border); }
+.fig .five { fill: none; stroke: var(--fg-strong); stroke-width: 2; }
+.fig .reading { fill: none; stroke: var(--comp); stroke-width: 3; }
+
+/* The notes share one space that fits the longest, so stepping through them moves nothing. */
+.notes { display: grid; font-size: 0.9em; }
+.notes p { grid-area: 1 / 1; margin: 0; visibility: hidden; }
+.notes .on { visibility: visible; }

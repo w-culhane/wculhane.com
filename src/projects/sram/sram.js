@@ -87,7 +87,7 @@ let sideStep = "";
 let followSections = () => {};
 function buildSideMap(maps) {
   const { root, light } = blockMap();
-  const side = el("aside", { className: "sram-side" }, root);
+  const side = el("aside", { className: "map-side" }, root);
   side.setAttribute("aria-label", "Current block");
   const litBy = new Map(maps.map((host) => [host.previousElementSibling, host.dataset.lit]));
   const timingHeading = document.getElementById("sram-timing").previousElementSibling.previousElementSibling;

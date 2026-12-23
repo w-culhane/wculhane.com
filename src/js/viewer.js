@@ -119,7 +119,7 @@ export function createViewer({
   const zoomIn = button("+", () => zoomBy(ZOOM_STEP), "Zoom in");
   const fit = button("fit", showAll);
   const close = button("close", () => dialog.close());
-  const dialog = el("dialog", { className: "flowchart-dialog sram-dialog" },
+  const dialog = el("dialog", { className: "flowchart-dialog viewer-dialog" },
     el("div", { className: "flowchart-dialog-bar" },
       el("span", { className: "flowchart-dialog-title" }, title),
       el("span", { className: "flowchart-dialog-actions" },

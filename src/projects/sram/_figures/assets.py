@@ -52,7 +52,7 @@ def sram_data() -> dict:
 
 def sram_picture(layout: dict) -> str:
     """The SRAM layout with its blocks labeled, which sram-layout.js replaces with one that can be zoomed."""
-    css = (SRC / "css/figures.css").read_text(encoding="utf-8")
+    css = (Path(__file__).parents[1] / "sram.css").read_text(encoding="utf-8")
     colors = dict(re.findall(r"^(?:\.layer )?\.(ly-\S+|nmos|pmos|writes|reads|both) \{ (?:fill|--kind): (#\w+);", css, re.M))
     width, height = layout["w"], layout["h"]
     out = [

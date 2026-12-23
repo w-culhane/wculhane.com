@@ -32,7 +32,7 @@ def convolve(photo: Image.Image) -> Image.Image:
 
 def layouts() -> Image.Image:
     """The cells of both layouts at the same scale, which layouts.py puts labels on."""
-    css = (SRC / "css/figures.css").read_text(encoding="utf-8")
+    css = (Path(__file__).parents[1] / "cnn.css").read_text(encoding="utf-8")
     colors = dict(re.findall(r"^\.gp-(\S+) \{ fill: (#\w+);", css, re.M))
     versions = [json.loads((Path(__file__).parent / f"{name}/layout.json").read_text(encoding="utf-8")) for name in ("rtl", "hls")]
     width, height = sum(layout["w"] for layout in versions) + GAP, HEADER + max(layout["h"] for layout in versions)

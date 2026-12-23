@@ -166,8 +166,9 @@ def build_site(
             if has_courses:
                 styles = [*styles, "viewer", "flowchart"]
             for name in styles:
+                href = name if name.startswith("/") else f"/css/{name}.css"
                 head_extra_lines.append(
-                    f'  <link rel="stylesheet" href="/css/{html.escape(name, quote=True)}.css">'
+                    f'  <link rel="stylesheet" href="{html.escape(href, quote=True)}">'
                 )
             if has_courses:
                 head_extra_lines.append(

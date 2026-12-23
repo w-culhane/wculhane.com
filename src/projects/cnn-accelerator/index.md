@@ -2,7 +2,7 @@
 title = "CNN accelerator"
 description = "RTL and HLS implementations of a CNN layer accelerator, with cycle-by-cycle figures of how they work."
 toc = true
-styles = ["viewer", "figures"]
+styles = ["viewer", "figures", "/projects/cnn-accelerator/cnn.css"]
 +++
 
 # CNN accelerator
@@ -388,11 +388,11 @@ kernels and a full kernel's worth of results in registers.
 <figcaption>Both are at the same scale, without SRAM.</figcaption>
 </figure>
 
-<aside class="sram-side" id="cnn-map" aria-label="Current block">
+<aside class="map-side" id="cnn-map" aria-label="Current block">
 <!-- figure:_figures/rtl/map -->
 </aside>
 
-<aside class="sram-side" id="cnn-hls-map" aria-label="Current block">
+<aside class="map-side" id="cnn-hls-map" aria-label="Current block">
 <!-- figure:_figures/hls/map -->
 </aside>
 <script type="module" src="/projects/cnn-accelerator/cnn.js"></script>

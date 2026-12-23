@@ -2,7 +2,7 @@
 title = "32-bit SRAM"
 description = "A full-custom 1R/1W SRAM in FreePDK3, with an interactive layout and schematics."
 toc = true
-styles = ["viewer", "figures"]
+styles = ["viewer", "figures", "/projects/sram/sram.css"]
 +++
 
 # 32-bit SRAM
