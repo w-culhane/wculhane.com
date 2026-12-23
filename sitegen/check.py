@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import posixpath
+import re
 import urllib.parse
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -11,6 +12,10 @@ from pathlib import Path
 
 from .build import DEFAULT_BASE_URL
 from .page import SITEMAP_NS
+
+# Imports, and files that scripts load: whole strings such as "./dom.js" or "/data/cnn-steps.json".
+# Paths that a script puts together from parts aren't found.
+SCRIPT_PATH_RE = re.compile(r"""(["'`])(\.{0,2}/[^"'`\s${}]*\.[a-z0-9]+)\1""")
 
 
 @dataclass
@@ -164,6 +169,13 @@ def check_site(
                         f"{rel_name}: broken fragment {attr}={value!r} "
                         f"(id {fragment!r} not found in {target_path.relative_to(dst_dir)})"
                     )
+
+    # Verify the paths in scripts. Relative ones are from the script, as in imports.
+    for script in sorted(dst_dir.rglob("*.js")):
+        for match in SCRIPT_PATH_RE.finditer(script.read_text(encoding="utf-8")):
+            target_path, _ = _resolve_internal_target(dst_dir, script, match[2])
+            if target_path is not None and not target_path.is_file():
+                errors.append(f"{script.relative_to(dst_dir)}: broken path {match[2]!r}")
 
     # Validate sitemap.xml
     sitemap_path = dst_dir / "sitemap.xml"
