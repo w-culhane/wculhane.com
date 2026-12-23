@@ -1,0 +1,24 @@
+<figure class="viz" id="conv-demo">
+<div class="controls">
+<button type="button" aria-pressed="true">horizontal<span> edges</span></button>
+<button type="button" aria-pressed="false">vertical<span> edges</span></button>
+<button type="button" aria-pressed="false">sharpen</button>
+<button type="button" aria-pressed="false">emboss</button>
+</div>
+<div class="pair">
+<div class="stage"><img src="/img/cnn-input.webp" width="720" height="720" alt="Grayscale close-up of a cat's face."><span class="cursor" style="left:57.0312%;top:16.0156%;width:0.4883%;height:0.4883%"></span></div>
+<div class="stage"><img src="/img/cnn-output.webp" width="512" height="511" alt="The same photo as an edge map: fur, eyelids, and whiskers stand out against flat grey."><span class="cursor" style="left:57.0312%;top:16.0470%;width:0.1953%;height:0.1957%"></span></div>
+</div>
+<div class="steps">
+<div>input<div class="px"><table><tr><td class="light" style="--g: 126;">-2</td><td class="light" style="--g: 128;">0</td><td class="light" style="--g: 130;">2</td><td class="light" style="--g: 132;">4</td><td class="light" style="--g: 132;">4</td></tr><tr><td class="light" style="--g: 127;">-1</td><td class="light" style="--g: 128;">0</td><td class="light" style="--g: 129;">1</td><td class="light" style="--g: 128;">0</td><td class="light" style="--g: 131;">3</td></tr><tr><td class="light" style="--g: 129;">1</td><td class="light" style="--g: 129;">1</td><td class="light" style="--g: 130;">2</td><td class="light" style="--g: 131;">3</td><td class="light" style="--g: 132;">4</td></tr><tr><td class="light" style="--g: 126;">-2</td><td class="light" style="--g: 130;">2</td><td class="light" style="--g: 130;">2</td><td class="light" style="--g: 133;">5</td><td class="light" style="--g: 130;">2</td></tr><tr><td class="light" style="--g: 128;">0</td><td class="light" style="--g: 129;">1</td><td class="light" style="--g: 130;">2</td><td class="light" style="--g: 132;">4</td><td class="light" style="--g: 129;">1</td></tr></table><span class="window"></span></div></div>
+<div class="op" aria-hidden="true"><span>×</span></div>
+<div>kernel<table><tr><td>-1</td><td>-1</td><td>-1</td><td>-1</td></tr><tr><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>1</td><td>1</td><td>1</td><td>1</td></tr><tr><td>0</td><td>0</td><td>0</td><td>0</td></tr></table></div>
+<div class="op row" aria-hidden="true"><span>=</span></div>
+<div class="four">sum<table><tr><td class="on">3</td><td>0</td></tr><tr><td>7</td><td>7</td></tr></table></div>
+<div class="op" aria-hidden="true"><span>→</span></div>
+<div class="four">ReLU<table><tr><td class="on">3</td><td>0</td></tr><tr><td>7</td><td>7</td></tr></table></div>
+<div class="op" aria-hidden="true"><span>→</span></div>
+<div>average<table><tr><td class="light" style="--g: 136;">4</td></tr></table></div>
+</div>
+<figcaption>Click on either image to pick a pixel. Output contrast is doubled.</figcaption>
+</figure>
