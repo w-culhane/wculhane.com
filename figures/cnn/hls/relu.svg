@@ -1,0 +1,58 @@
+<svg class="fig" viewBox="0 -38 440 270" role="img" aria-label="The path from the image buffer through four convolvers and the pooling to the output buffer, with the ReLU highlighted. Pipeline stages 7 and 8. Stage 7 adds 3 to the sum and shifts it right by 2 bits, and checks whether the sum is negative. Stage 8 selects the shifted value if it is, and then selects 0 if the kernel was past the edge of the image.">
+<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<g transform="translate(0 -38)">
+<rect x="105" y="1" width="136" height="44" rx="3" class="box"/>
+<rect x="102" y="4" width="136" height="44" rx="3" class="box"/>
+<rect x="99" y="7" width="136" height="44" rx="3" class="box"/>
+<rect x="96" y="10" width="136" height="44" rx="3" class="box"/>
+<path class="comp" d="M104 14h16v8h-16z"/><path class="times" d="M109.7 15.7l4.6 4.6m0-4.6l-4.6 4.6"/>
+<path class="comp" d="M104 23.2h16v8h-16z"/><path class="times" d="M109.7 24.9l4.6 4.6m0-4.6l-4.6 4.6"/>
+<path class="comp" d="M104 32.4h16v8h-16z"/><path class="times" d="M109.7 34.1l4.6 4.6m0-4.6l-4.6 4.6"/>
+<path class="comp" d="M104 41.6h16v8h-16z"/><path class="times" d="M109.7 43.3l4.6 4.6m0-4.6l-4.6 4.6"/>
+<path d="M120 32H134" class="wire" marker-end="url(#ah)"/>
+<circle cx="145" cy="32" r="9" class="box"/><text x="145" y="36" class="strong" text-anchor="middle">+</text>
+<path d="M154 32H174" class="wire" marker-end="url(#ah)"/>
+<g class="st on"><rect x="176" y="19" width="44" height="26" rx="3"/><text x="198" y="36" text-anchor="middle">ReLU</text></g>
+<rect x="4" y="14" width="62" height="36" rx="3" class="box"/><text x="35.0" y="28.5" class="strong" text-anchor="middle">Image</text><text x="35.0" y="43.5" class="strong" text-anchor="middle">buffer</text>
+<path d="M66 32H94" class="wire" marker-end="url(#ah)"/>
+<path d="M241 32H262" class="wire" marker-end="url(#ah)"/>
+<rect x="264" y="18.0" width="50" height="28" rx="3" class="box"/><text x="289.0" y="36.0" class="strong" text-anchor="middle">Pool</text>
+<path d="M314 32H336" class="wire" marker-end="url(#ah)"/>
+<rect x="338" y="14" width="98" height="36" rx="3" class="box"/><text x="387.0" y="28.5" class="strong" text-anchor="middle">Output</text><text x="387.0" y="43.5" class="strong" text-anchor="middle">buffer</text>
+</g>
+<text x="24" y="80.5" class="muted" text-anchor="end">7</text>
+<text x="436" y="80.5" class="muted" text-anchor="end">20 bits</text>
+<path d="M32 123H436" class="grid"/>
+<text x="24" y="173.5" class="muted" text-anchor="end">8</text>
+<text x="436" y="173.5" class="muted" text-anchor="end">20 bits</text>
+<path d="M32 216H436" class="grid"/>
+<rect x="166" y="32" width="48" height="20" class="reg"/><text x="190" y="46.0" text-anchor="middle">sum</text>
+<path d="M190 52V129H164" class="wire"/>
+<path d="M164 129V142" class="wire" marker-end="url(#ah)"/>
+<circle cx="190" cy="60" r="2.2" class="arrow"/>
+<path d="M190 60H110" class="wire"/>
+<path d="M110 60V72" class="wire" marker-end="url(#ah)"/>
+<circle cx="110" cy="83" r="9" class="box"/><text x="110" y="87" class="strong" text-anchor="middle">+3</text>
+<path d="M110 92V98" class="wire" marker-end="url(#ah)"/>
+<rect x="90" y="100" width="40" height="18" rx="3" class="box"/><text x="110" y="113.0" class="strong" text-anchor="middle">&gt;&gt; 2</text>
+<path d="M110 118V129H136" class="wire"/>
+<path d="M136 129V142" class="wire" marker-end="url(#ah)"/>
+<path d="M190 60H280" class="wire"/>
+<path d="M280 60V98" class="wire" marker-end="url(#ah)"/>
+<rect x="258" y="100" width="44" height="18" rx="3" class="box"/><text x="280" y="113.0" class="strong" text-anchor="middle">&lt; 0</text>
+<path d="M280 118V152H176" class="wire" marker-end="url(#ah)"/>
+<path d="M122 144H178L170 160H130z" class="box"/>
+<text x="104" y="137" class="muted" text-anchor="end">yes</text>
+<text x="197" y="137" class="muted">no</text>
+<path d="M150 160V186" class="wire" marker-end="url(#ah)"/>
+<path d="M136 188H192L184 204H144z" class="box"/>
+<text x="144" y="179" class="muted" text-anchor="end">no</text>
+<text x="224" y="177" class="strong" text-anchor="middle">0</text>
+<path d="M217 173H178" class="wire"/>
+<path d="M178 173V186" class="wire" marker-end="url(#ah)"/>
+<text x="199" y="168" class="muted" text-anchor="middle">yes</text>
+<text x="236" y="200" class="muted">past the edge</text>
+<path d="M232 196H190" class="wire" marker-end="url(#ah)"/>
+<path d="M164 204V228" class="wire" marker-end="url(#ah)"/>
+<text x="172" y="227" class="muted">result</text>
+</svg>

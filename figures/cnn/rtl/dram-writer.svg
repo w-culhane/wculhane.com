@@ -1,0 +1,59 @@
+<svg class="fig" viewBox="0 0 440 212" role="img" aria-label="The DRAM writer. Pairs of pixels from the pooling units go around a 16-byte circular buffer. When eight are waiting, they are copied out and written to DRAM one at a time.">
+<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<g class="px slot"><path d="M112.00 64.00L112.00 38.00A68 68 0 0 1 138.02 43.18L128.07 67.20A42 42 0 0 0 112.00 64.00z"/><text x="122.73" y="55.56" text-anchor="middle"></text></g>
+<g class="px slot"><path d="M128.07 67.20L138.02 43.18A68 68 0 0 1 160.08 57.92L141.70 76.30A42 42 0 0 0 128.07 67.20z"/><text x="142.56" y="63.77" text-anchor="middle"></text></g>
+<g class="px slot"><path d="M141.70 76.30L160.08 57.92A68 68 0 0 1 174.82 79.98L150.80 89.93A42 42 0 0 0 141.70 76.30z"/><text x="157.73" y="78.94" text-anchor="middle"></text></g>
+<g class="px slot"><path d="M150.80 89.93L174.82 79.98A68 68 0 0 1 180.00 106.00L154.00 106.00A42 42 0 0 0 150.80 89.93z"/><text x="165.94" y="98.77" text-anchor="middle"></text></g>
+<g class="px slot"><path d="M154.00 106.00L180.00 106.00A68 68 0 0 1 174.82 132.02L150.80 122.07A42 42 0 0 0 154.00 106.00z"/><text x="165.94" y="120.23" text-anchor="middle"></text></g>
+<g class="px slot"><path d="M150.80 122.07L174.82 132.02A68 68 0 0 1 160.08 154.08L141.70 135.70A42 42 0 0 0 150.80 122.07z"/><text x="157.73" y="140.06" text-anchor="middle"></text></g>
+<g class="px slot"><path d="M141.70 135.70L160.08 154.08A68 68 0 0 1 138.02 168.82L128.07 144.80A42 42 0 0 0 141.70 135.70z"/><text x="142.56" y="155.23" text-anchor="middle"></text></g>
+<g class="px slot"><path d="M128.07 144.80L138.02 168.82A68 68 0 0 1 112.00 174.00L112.00 148.00A42 42 0 0 0 128.07 144.80z"/><text x="122.73" y="163.44" text-anchor="middle"></text></g>
+<g class="px slot now"><path d="M112.00 148.00L112.00 174.00A68 68 0 0 1 85.98 168.82L95.93 144.80A42 42 0 0 0 112.00 148.00z" fill="rgb(118,118,118)"/><text x="101.27" y="163.44" text-anchor="middle">-1</text></g>
+<g class="px slot now"><path d="M95.93 144.80L85.98 168.82A68 68 0 0 1 63.92 154.08L82.30 135.70A42 42 0 0 0 95.93 144.80z" fill="rgb(118,118,118)"/><text x="81.44" y="155.23" text-anchor="middle">-1</text></g>
+<g class="px slot"><path d="M82.30 135.70L63.92 154.08A68 68 0 0 1 49.18 132.02L73.20 122.07A42 42 0 0 0 82.30 135.70z"/><text x="66.27" y="140.06" text-anchor="middle"></text></g>
+<g class="px slot"><path d="M73.20 122.07L49.18 132.02A68 68 0 0 1 44.00 106.00L70.00 106.00A42 42 0 0 0 73.20 122.07z"/><text x="58.06" y="120.23" text-anchor="middle"></text></g>
+<g class="px slot"><path d="M70.00 106.00L44.00 106.00A68 68 0 0 1 49.18 79.98L73.20 89.93A42 42 0 0 0 70.00 106.00z"/><text x="58.06" y="98.77" text-anchor="middle"></text></g>
+<g class="px slot"><path d="M73.20 89.93L49.18 79.98A68 68 0 0 1 63.92 57.92L82.30 76.30A42 42 0 0 0 73.20 89.93z"/><text x="66.27" y="78.94" text-anchor="middle"></text></g>
+<g class="px slot"><path d="M82.30 76.30L63.92 57.92A68 68 0 0 1 85.98 43.18L95.93 67.20A42 42 0 0 0 82.30 76.30z"/><text x="81.44" y="63.77" text-anchor="middle"></text></g>
+<g class="px slot"><path d="M95.93 67.20L85.98 43.18A68 68 0 0 1 112.00 38.00L112.00 64.00A42 42 0 0 0 95.93 67.20z"/><text x="101.27" y="55.56" text-anchor="middle"></text></g>
+<text x="112" y="109" class="count" text-anchor="middle" data-w="count">2</text><text x="112" y="124" class="muted" text-anchor="middle">waiting</text>
+<g class="sel on" data-w="arrive" transform="rotate(202.5 112 106)"><path d="M112 22V35" class="wire" marker-end="url(#ah)"/></g><text x="72.2" y="196.8" class="strong" text-anchor="middle" data-w="pool">Pool</text>
+<g class="sel" data-w="copy"><path d="M183 106H222" class="wire" marker-end="url(#ah)"/></g>
+<text x="326" y="87" class="strong" text-anchor="middle">being written</text>
+<g class="px copy"><rect x="226" y="94" width="25" height="24" fill="rgb(178,178,178)"/><text x="238.5" y="110" text-anchor="middle">5</text></g>
+<g class="px copy"><rect x="251" y="94" width="25" height="24" fill="rgb(198,198,198)"/><text x="263.5" y="110" text-anchor="middle">7</text></g>
+<g class="px copy"><rect x="276" y="94" width="25" height="24" fill="rgb(178,178,178)"/><text x="288.5" y="110" text-anchor="middle">5</text></g>
+<g class="px copy now"><rect x="301" y="94" width="25" height="24" fill="rgb(168,168,168)"/><text x="313.5" y="110" text-anchor="middle">4</text></g>
+<g class="px copy"><rect x="326" y="94" width="25" height="24"/><text x="338.5" y="110" text-anchor="middle"></text></g>
+<g class="px copy"><rect x="351" y="94" width="25" height="24"/><text x="363.5" y="110" text-anchor="middle"></text></g>
+<g class="px copy"><rect x="376" y="94" width="25" height="24"/><text x="388.5" y="110" text-anchor="middle"></text></g>
+<g class="px copy"><rect x="401" y="94" width="25" height="24"/><text x="413.5" y="110" text-anchor="middle"></text></g>
+<g class="sel on" data-w="send"><path d="M326 121V157" class="wire" marker-end="url(#ah)"/></g>
+<rect x="214" y="161" width="224" height="26" class="in"/>
+<g class="px out"><rect x="218" y="165" width="9" height="18" fill="rgb(168,168,168)"/></g>
+<g class="px out"><rect x="227" y="165" width="9" height="18" fill="rgb(128,128,128)"/></g>
+<g class="px out"><rect x="236" y="165" width="9" height="18" fill="rgb(128,128,128)"/></g>
+<g class="px out"><rect x="245" y="165" width="9" height="18" fill="rgb(138,138,138)"/></g>
+<g class="px out"><rect x="254" y="165" width="9" height="18" fill="rgb(128,128,128)"/></g>
+<g class="px out"><rect x="263" y="165" width="9" height="18" fill="rgb(128,128,128)"/></g>
+<g class="px out"><rect x="272" y="165" width="9" height="18" fill="rgb(138,138,138)"/></g>
+<g class="px out"><rect x="281" y="165" width="9" height="18" fill="rgb(138,138,138)"/></g>
+<g class="px out"><rect x="290" y="165" width="9" height="18"/></g>
+<g class="px out"><rect x="299" y="165" width="9" height="18"/></g>
+<g class="px out"><rect x="308" y="165" width="9" height="18"/></g>
+<g class="px out"><rect x="317" y="165" width="9" height="18"/></g>
+<g class="px out"><rect x="326" y="165" width="9" height="18" fill="rgb(168,168,168)"/></g>
+<g class="px out"><rect x="335" y="165" width="9" height="18" fill="rgb(138,138,138)"/></g>
+<g class="px out"><rect x="344" y="165" width="9" height="18" fill="rgb(128,128,128)"/></g>
+<g class="px out"><rect x="353" y="165" width="9" height="18" fill="rgb(118,118,118)"/></g>
+<g class="px out"><rect x="362" y="165" width="9" height="18"/></g>
+<g class="px out"><rect x="371" y="165" width="9" height="18"/></g>
+<g class="px out"><rect x="380" y="165" width="9" height="18"/></g>
+<g class="px out"><rect x="389" y="165" width="9" height="18"/></g>
+<g class="px out"><rect x="398" y="165" width="9" height="18"/></g>
+<g class="px out"><rect x="407" y="165" width="9" height="18"/></g>
+<g class="px out"><rect x="416" y="165" width="9" height="18"/></g>
+<g class="px out"><rect x="425" y="165" width="9" height="18"/></g>
+<text x="326" y="202" class="strong" text-anchor="middle">DRAM</text>
+<text x="438" y="16" class="muted" text-anchor="end" data-w="cycle">cycle 29</text>
+</svg>

@@ -1,0 +1,37 @@
+<svg class="fig" viewBox="0 0 440 316" role="img" aria-label="Address generator of the DRAM reader, above the part of the image that has been read. A cycle counter moves the column counter when it starts over, and the column counter moves the row counter. The row and column are added, and the cycle selects that address or the one one to four rows further down.">
+<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<text x="44.0" y="14" class="muted" text-anchor="middle">row</text><rect x="4" y="20" width="80" height="22" class="reg"/><text x="44.0" y="35.0" text-anchor="middle"><tspan data-r="row">0</tspan></text>
+<text x="160.0" y="14" class="muted" text-anchor="middle">column</text><rect x="120" y="20" width="80" height="22" class="reg"/><text x="160.0" y="35.0" text-anchor="middle"><tspan data-r="col">8</tspan></text>
+<text x="289.0" y="14" class="muted" text-anchor="middle">cycle</text><rect x="249" y="20" width="80" height="22" class="reg"/><text x="289.0" y="35.0" text-anchor="middle"><tspan data-r="cyc">16</tspan></text>
+<g class="sel" data-tick="col"><path d="M249 32H202" class="wire" marker-end="url(#ah)"/><text x="225" y="25" class="muted" text-anchor="middle">+8</text></g>
+<g class="sel" data-tick="row"><path d="M120 32H86" class="wire" marker-end="url(#ah)"/><text x="102" y="25" class="muted" text-anchor="middle" data-r="step">+5</text></g>
+<path d="M44 42V110H91" class="wire" marker-end="url(#ah)"/>
+<path d="M160 42V54H102V99" class="wire" marker-end="url(#ah)"/>
+<circle cx="102" cy="110" r="9" class="box"/><text x="102" y="114" class="strong" text-anchor="middle">+</text>
+<path d="M111 110H136" class="wire"/>
+<path d="M136 62V158" class="wire"/>
+<g class="sel" data-row="0"><path d="M136 62H278" class="wire" marker-end="url(#ah)"/></g>
+<g class="sel" data-row="1"><path d="M136 86H164" class="wire" marker-end="url(#ah)"/><rect x="166" y="76" width="74" height="20" rx="3" class="box"/><text x="203" y="90.0" class="strong" text-anchor="middle">+1 row</text><path d="M240 86H278" class="wire" marker-end="url(#ah)"/></g>
+<g class="sel on" data-row="2"><path d="M136 110H164" class="wire" marker-end="url(#ah)"/><rect x="166" y="100" width="74" height="20" rx="3" class="box"/><text x="203" y="114.0" class="strong" text-anchor="middle">+2 rows</text><path d="M240 110H278" class="wire" marker-end="url(#ah)"/></g>
+<g class="sel" data-row="3"><path d="M136 134H164" class="wire" marker-end="url(#ah)"/><rect x="166" y="124" width="74" height="20" rx="3" class="box"/><text x="203" y="138.0" class="strong" text-anchor="middle">+3 rows</text><path d="M240 134H278" class="wire" marker-end="url(#ah)"/></g>
+<g class="sel" data-row="4"><path d="M136 158H164" class="wire" marker-end="url(#ah)"/><rect x="166" y="148" width="74" height="20" rx="3" class="box"/><text x="203" y="162.0" class="strong" text-anchor="middle">+4 rows</text><path d="M240 158H278" class="wire" marker-end="url(#ah)"/></g>
+<path d="M280 46L298 58V162L280 174z" class="box"/>
+<path d="M289 42V50" class="wire" marker-end="url(#ah)"/>
+<path d="M298 110H328" class="wire" marker-end="url(#ah)"/>
+<rect x="330" y="99" width="76" height="22" class="reg"/><text x="368.0" y="114.0" text-anchor="middle"><tspan data-r="addr">2,072</tspan></text>
+<text x="368" y="136" class="muted" text-anchor="middle">address</text>
+<text x="32" y="200" class="muted" text-anchor="end">row</text>
+<text x="40" y="200" class="muted">column 0</text>
+<text x="154" y="200" class="muted">8</text>
+<text x="298" y="200" class="muted">1016</text>
+<text x="32" y="215" class="muted" text-anchor="end">0</text><rect x="40" y="206" width="110" height="10" class="reg rd done" data-at="0,0"/><rect x="154" y="206" width="110" height="10" class="reg rd done" data-at="0,8"/><rect x="298" y="206" width="110" height="10" class="reg rd" data-at="0,1016"/>
+<text x="32" y="227" class="muted" text-anchor="end">1</text><rect x="40" y="218" width="110" height="10" class="reg rd done" data-at="1,0"/><rect x="154" y="218" width="110" height="10" class="reg rd done" data-at="1,8"/><rect x="298" y="218" width="110" height="10" class="reg rd" data-at="1,1016"/>
+<text x="32" y="239" class="muted" text-anchor="end">2</text><rect x="40" y="230" width="110" height="10" class="reg rd done" data-at="2,0"/><rect x="154" y="230" width="110" height="10" class="reg rd now" data-at="2,8"/><rect x="298" y="230" width="110" height="10" class="reg rd" data-at="2,1016"/>
+<text x="32" y="251" class="muted" text-anchor="end">3</text><rect x="40" y="242" width="110" height="10" class="reg rd done" data-at="3,0"/><rect x="154" y="242" width="110" height="10" class="reg rd" data-at="3,8"/><rect x="298" y="242" width="110" height="10" class="reg rd" data-at="3,1016"/>
+<text x="32" y="263" class="muted" text-anchor="end">4</text><rect x="40" y="254" width="110" height="10" class="reg rd done" data-at="4,0"/><rect x="154" y="254" width="110" height="10" class="reg rd" data-at="4,8"/><rect x="298" y="254" width="110" height="10" class="reg rd" data-at="4,1016"/>
+<text x="32" y="275" class="muted" text-anchor="end">5</text><rect x="40" y="266" width="110" height="10" class="reg rd" data-at="5,0"/><rect x="154" y="266" width="110" height="10" class="reg rd" data-at="5,8"/><rect x="298" y="266" width="110" height="10" class="reg rd" data-at="5,1016"/>
+<text x="32" y="287" class="muted" text-anchor="end">6</text><rect x="40" y="278" width="110" height="10" class="reg rd" data-at="6,0"/><rect x="154" y="278" width="110" height="10" class="reg rd" data-at="6,8"/><rect x="298" y="278" width="110" height="10" class="reg rd" data-at="6,1016"/>
+<text x="32" y="299" class="muted" text-anchor="end">7</text><rect x="40" y="290" width="110" height="10" class="reg rd" data-at="7,0"/><rect x="154" y="290" width="110" height="10" class="reg rd" data-at="7,8"/><rect x="298" y="290" width="110" height="10" class="reg rd" data-at="7,1016"/>
+<text x="32" y="311" class="muted" text-anchor="end">8</text><rect x="40" y="302" width="110" height="10" class="reg rd" data-at="8,0"/><rect x="154" y="302" width="110" height="10" class="reg rd" data-at="8,8"/><rect x="298" y="302" width="110" height="10" class="reg rd" data-at="8,1016"/>
+<text x="281" y="264" class="muted" text-anchor="middle">…</text>
+</svg>

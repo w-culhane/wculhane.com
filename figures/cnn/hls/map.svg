@@ -1,0 +1,30 @@
+<svg class="fig map" viewBox="0 0 324 240">
+<g class="link" data-block="memory dma"><path d="M70 17H128" class="wire"/><path d="M128 17l-6 -3v6zM70 17l6 -3v6z" class="arrow"/></g>
+<g class="link" data-block="dma image"><path d="M152 32V52H70V66" class="wire"/><path d="M70 66l-3 -6h6z" class="arrow"/></g>
+<g class="link" data-block="dma kernels"><path d="M174 32V52H283V66" class="wire"/><path d="M283 66l-3 -6h6z" class="arrow"/></g>
+<g class="link" data-block="control image"><path d="M142 81H122" class="wire"/><path d="M122 81l6 -3v6z" class="arrow"/></g>
+<g class="link" data-block="control kernels"><path d="M208 81H244" class="wire"/><path d="M244 81l-6 -3v6z" class="arrow"/></g>
+<g class="link" data-block="image convolvers"><path d="M70 96V109" class="wire"/></g>
+<g class="link" data-block="control convolvers"><path d="M175 96V109" class="wire"/></g>
+<g class="link" data-block="kernels convolvers"><path d="M283 96V109" class="wire"/></g>
+<g class="link" data-block="image control kernels convolvers"><path d="M48.5 109H291.5M48.5 109V122M129.5 109V122M210.5 109V122M291.5 109V122" class="wire"/><path d="M48.5 122l-3 -6h6zM129.5 122l-3 -6h6zM210.5 122l-3 -6h6zM291.5 122l-3 -6h6z" class="arrow"/></g>
+<g class="link" data-block="convolvers relu"><path d="M48.5 150V164M129.5 150V164M210.5 150V164M291.5 150V164" class="wire"/><path d="M48.5 164l-3 -6h6zM129.5 164l-3 -6h6zM210.5 164l-3 -6h6zM291.5 164l-3 -6h6z" class="arrow"/></g>
+<g class="link" data-block="relu pool"><path d="M48.5 184V195M129.5 184V195M210.5 184V195M291.5 184V195M48.5 195H291.5M170 195V208" class="wire"/><path d="M170 208l-3 -6h6z" class="arrow"/></g>
+<g class="link" data-block="pool output"><path d="M150 223H122" class="wire"/><path d="M122 223l6 -3v6z" class="arrow"/></g>
+<g class="link" data-block="output dma"><path d="M18 223H8V41H138V32" class="wire"/><path d="M138 32l-3 6h6z" class="arrow"/></g>
+<a href="#timing-1" class="spot" data-block="memory" style="--kind:var(--in)"><rect x="2" y="2" width="68" height="30"/><text x="36" y="21" text-anchor="middle">memory</text></a>
+<a href="#timing-1" class="spot" data-block="dma" style="--kind:var(--muted)"><rect x="128" y="2" width="68" height="30"/><text x="162" y="21" text-anchor="middle">DMA</text></a>
+<a href="#image-buffer" class="spot" data-block="image" style="--kind:var(--out)"><rect x="18" y="66" width="104" height="30"/><text x="70" y="85" text-anchor="middle">image buffer</text></a>
+<a href="#state-machine" class="spot" data-block="control" style="--kind:var(--muted)"><rect x="142" y="66" width="66" height="30"/><text x="175" y="85" text-anchor="middle">control</text></a>
+<a href="#convolvers-1" class="spot" data-block="kernels" style="--kind:var(--muted)"><rect x="244" y="66" width="78" height="30"/><text x="283" y="85" text-anchor="middle">kernels</text></a>
+<a href="#convolvers-1" class="spot" data-block="convolvers" style="--kind:var(--comp)"><title>convolver</title><rect x="18" y="122" width="61" height="28"/><path d="M48.5 130v12M43.3 133l10.4 6M43.3 139l10.4 -6" class="sym"/></a>
+<a href="#convolvers-1" class="spot" data-block="convolvers" style="--kind:var(--comp)"><title>convolver</title><rect x="99" y="122" width="61" height="28"/><path d="M129.5 130v12M124.3 133l10.4 6M124.3 139l10.4 -6" class="sym"/></a>
+<a href="#convolvers-1" class="spot" data-block="convolvers" style="--kind:var(--comp)"><title>convolver</title><rect x="180" y="122" width="61" height="28"/><path d="M210.5 130v12M205.3 133l10.4 6M205.3 139l10.4 -6" class="sym"/></a>
+<a href="#convolvers-1" class="spot" data-block="convolvers" style="--kind:var(--comp)"><title>convolver</title><rect x="261" y="122" width="61" height="28"/><path d="M291.5 130v12M286.3 133l10.4 6M286.3 139l10.4 -6" class="sym"/></a>
+<a href="#relu-and-pooling" class="spot" data-block="relu" style="--kind:var(--comp)"><rect x="18" y="164" width="61" height="20"/><text x="48.5" y="178" text-anchor="middle">ReLU</text></a>
+<a href="#relu-and-pooling" class="spot" data-block="relu" style="--kind:var(--comp)"><rect x="99" y="164" width="61" height="20"/><text x="129.5" y="178" text-anchor="middle">ReLU</text></a>
+<a href="#relu-and-pooling" class="spot" data-block="relu" style="--kind:var(--comp)"><rect x="180" y="164" width="61" height="20"/><text x="210.5" y="178" text-anchor="middle">ReLU</text></a>
+<a href="#relu-and-pooling" class="spot" data-block="relu" style="--kind:var(--comp)"><rect x="261" y="164" width="61" height="20"/><text x="291.5" y="178" text-anchor="middle">ReLU</text></a>
+<a href="#relu-and-pooling" class="spot" data-block="pool" style="--kind:var(--comp)"><title>pooling</title><rect x="150" y="208" width="40" height="30"/><path d="M174.5 219.5v-2.5h-9l5.5 6-5.5 6h9v-2.5" class="sym"/></a>
+<a href="#output-buffer" class="spot" data-block="output" style="--kind:var(--muted)"><rect x="18" y="208" width="104" height="30"/><text x="70" y="227" text-anchor="middle">output buffer</text></a>
+</svg>

@@ -1,0 +1,13 @@
+kind,start,read,write
+image,289,2600,128
+kernels,3027.5,340,16.5
+results,3396,336,300
+results,4038.5,38.5,300
+results,4385,37,300
+results,4728.5,38.5,300
+results,5073.5,38.5,300
+results,5420,37,300
+results,5766.5,35.5,300
+image,6109.5,2580,128.5
+kernels,8825.5,340,16.5
+results,9189.5,30.5,300

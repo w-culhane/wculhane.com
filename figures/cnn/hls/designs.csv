@@ -1,0 +1,8 @@
+name,cycles,path_ns,area,multipliers,bits,buffer,storage,registers,change
+First version,146943,3.974,56705,16,8,0,,,Computes one value at a time. Everything from the RAM read to the ReLU happens in one cycle.
+Pipelined,149594,2.014,58600,16,8,0,,2 8 11,"Splits the work into four pipeline stages, which adds some cycles but halves the critical path."
+4× the multipliers,90194,2.054,79603,64,8,0,,2 8 11,Computes all four convolutions for an output pixel at once.
+Overlap,64316,2.157,129064,64,8,8,RAM,2 6 11,"Stores the results for all eight kernels in a buffer, so computing overlaps with loading the next image."
+Smaller buffer,65399,1.636,89643,64,8,1,RAM,2 5 6 8 9 10 11,Only stores the results for one kernel. More pipeline stages shorten the critical path.
+Faster clock,65401,1.078,100270,64,8,1,RAM,2 4 5 6 8 9 10 11 13,Lowers the clock target in Catapult and changes how the pipeline stalls.
+Final,64921,0.965,121445,128,4,1,registers,1 2 3 4 5 6 7 8 9 10 11 12 13,"Uses non-blocking ports, and splits each multiplier in two so that no stage has more than one adder."

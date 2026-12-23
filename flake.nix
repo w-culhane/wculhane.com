@@ -50,6 +50,7 @@
         "doc/courses_undergrad.svg"
         "fonts/iosevka-curly-slab-regular.woff2"
         "fonts/iosevka-curly-slab-bold.woff2"
+        "data/cnn-steps.json"
       ];
 
       docsFor =
@@ -113,6 +114,8 @@
         pkgs.python3.withPackages (ps: [
           ps.markdown-it-py
           ps.mdit-py-plugins
+          ps.numpy
+          ps.pillow
         ]);
     in
     {
@@ -135,6 +138,7 @@
                   --figures ${pkgs.lib.cleanSource ./figures} \
                   --doc-dir ${docs} \
                   --font-dir ${fonts} \
+                  --sim-dir ${simulation} \
                   --template ${./templates/base.html} \
                   --dst "$out" \
                   --base-url "${siteBaseUrl}" \
@@ -183,6 +187,7 @@
           pythonEnv = pythonEnvFor pkgs;
           docs = docsFor pkgs;
           fonts = fontsFor pkgs;
+          simulation = simulationFor pkgs;
 
           serve = pkgs.writeShellApplication {
             name = "serve-site";
@@ -191,6 +196,7 @@
               exec python3 scripts/build.py serve \
                 --doc-dir ${docs} \
                 --font-dir ${fonts} \
+                --sim-dir ${simulation} \
                 --base-url "${siteBaseUrl}" \
                 --site-title "${siteTitle}" \
                 "$@"

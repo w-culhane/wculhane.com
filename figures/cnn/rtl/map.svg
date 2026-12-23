@@ -1,0 +1,25 @@
+<svg class="fig map" viewBox="0 0 324 192">
+<g class="link" data-block="in reader"><path d="M46 17H64" class="wire"/><path d="M64 17l-6 -3v6z" class="arrow"/></g>
+<g class="link" data-block="reader buffers"><path d="M120 17H138" class="wire"/><path d="M138 17l-6 -3v6z" class="arrow"/></g>
+<g class="link" data-block="buffers sram"><path d="M202 17H264" class="wire"/><path d="M264 17l-6 -3v6zM202 17l6 -3v6z" class="arrow"/></g>
+<g class="link" data-block="buffers convolvers"><path d="M170 32V47M19.5 47H303.5M19.5 47V62M58.5 47V62M97.5 47V62M136.5 47V62M186.5 47V62M225.5 47V62M264.5 47V62M303.5 47V62" class="wire"/><path d="M19.5 62l-3 -6h6zM58.5 62l-3 -6h6zM97.5 62l-3 -6h6zM136.5 62l-3 -6h6zM186.5 62l-3 -6h6zM225.5 62l-3 -6h6zM264.5 62l-3 -6h6zM303.5 62l-3 -6h6z" class="arrow"/></g>
+<g class="link" data-block="convolvers pool"><path d="M19.5 92V101M58.5 92V101M97.5 92V101M136.5 92V101M186.5 92V101M225.5 92V101M264.5 92V101M303.5 92V101M19.5 101H136.5M186.5 101H303.5M78 101V112M245 101V112" class="wire"/><path d="M78 112l-3 -6h6zM245 112l-3 -6h6z" class="arrow"/></g>
+<g class="link" data-block="pool writer"><path d="M78 138V175H122M245 138V169H202" class="wire"/><path d="M122 175l-6 -3v6zM202 169l6 -3v6z" class="arrow"/></g>
+<g class="link" data-block="writer out"><path d="M202 183H264" class="wire"/><path d="M264 183l-6 -3v6z" class="arrow"/></g>
+<a href="#dram-reader" class="spot" data-block="in" style="--kind:var(--in)"><rect x="2" y="2" width="44" height="30"/><text x="24" y="21" text-anchor="middle">DRAM</text></a>
+<a href="#dram-reader" class="spot" data-block="reader" style="--kind:var(--in)"><rect x="64" y="2" width="56" height="30"/><text x="92" y="21" text-anchor="middle">reader</text></a>
+<a href="#row-buffers" class="spot" data-block="buffers" style="--kind:var(--muted)"><rect x="138" y="2" width="64" height="30"/><text x="170" y="21" text-anchor="middle">buffers</text></a>
+<a href="#row-buffers" class="spot" data-block="sram" style="--kind:var(--out)"><rect x="264" y="2" width="58" height="30"/><text x="293" y="21" text-anchor="middle">SRAM</text></a>
+<a href="#convolvers" class="spot" data-block="convolvers" style="--kind:var(--comp)"><title>convolver</title><rect x="2.0" y="62" width="35" height="30"/><path d="M19.5 71v12M14.3 74l10.4 6M14.3 80l10.4 -6" class="sym"/></a>
+<a href="#convolvers" class="spot" data-block="convolvers" style="--kind:var(--comp)"><title>convolver</title><rect x="41.0" y="62" width="35" height="30"/><path d="M58.5 71v12M53.3 74l10.4 6M53.3 80l10.4 -6" class="sym"/></a>
+<a href="#convolvers" class="spot" data-block="convolvers" style="--kind:var(--comp)"><title>convolver</title><rect x="80.0" y="62" width="35" height="30"/><path d="M97.5 71v12M92.3 74l10.4 6M92.3 80l10.4 -6" class="sym"/></a>
+<a href="#convolvers" class="spot" data-block="convolvers" style="--kind:var(--comp)"><title>convolver</title><rect x="119.0" y="62" width="35" height="30"/><path d="M136.5 71v12M131.3 74l10.4 6M131.3 80l10.4 -6" class="sym"/></a>
+<a href="#convolvers" class="spot" data-block="convolvers" style="--kind:var(--comp)"><title>convolver</title><rect x="169.0" y="62" width="35" height="30"/><path d="M186.5 71v12M181.3 74l10.4 6M181.3 80l10.4 -6" class="sym"/></a>
+<a href="#convolvers" class="spot" data-block="convolvers" style="--kind:var(--comp)"><title>convolver</title><rect x="208.0" y="62" width="35" height="30"/><path d="M225.5 71v12M220.3 74l10.4 6M220.3 80l10.4 -6" class="sym"/></a>
+<a href="#convolvers" class="spot" data-block="convolvers" style="--kind:var(--comp)"><title>convolver</title><rect x="247.0" y="62" width="35" height="30"/><path d="M264.5 71v12M259.3 74l10.4 6M259.3 80l10.4 -6" class="sym"/></a>
+<a href="#convolvers" class="spot" data-block="convolvers" style="--kind:var(--comp)"><title>convolver</title><rect x="286.0" y="62" width="35" height="30"/><path d="M303.5 71v12M298.3 74l10.4 6M298.3 80l10.4 -6" class="sym"/></a>
+<a href="#convolvers" class="spot" data-block="pool" style="--kind:var(--comp)"><title>pooling unit</title><rect x="60.5" y="112" width="35" height="26"/><path d="M82.5 121.5v-2.5h-9l5.5 6-5.5 6h9v-2.5" class="sym"/></a>
+<a href="#convolvers" class="spot" data-block="pool" style="--kind:var(--comp)"><title>pooling unit</title><rect x="227.5" y="112" width="35" height="26"/><path d="M249.5 121.5v-2.5h-9l5.5 6-5.5 6h9v-2.5" class="sym"/></a>
+<a href="#dram-writer" class="spot" data-block="writer" style="--kind:var(--in)"><rect x="122" y="160" width="80" height="30"/><text x="162" y="179" text-anchor="middle">writer</text></a>
+<a href="#dram-writer" class="spot" data-block="out" style="--kind:var(--in)"><rect x="264" y="160" width="58" height="30"/><text x="293" y="179" text-anchor="middle">DRAM</text></a>
+</svg>

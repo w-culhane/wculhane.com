@@ -1,0 +1,245 @@
+<div class="panels">
+<div class="machine on">
+<svg class="fig" viewBox="0 0 250 332" role="group" aria-label="State machine of the DRAM reader. It goes through its states in order: await start, read kernel, first, middle, and last rows, and cleanup.">
+<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<text x="22" y="16" class="strong">DRAM reader</text>
+<path d="M88 58V80" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="74" class="muted">start</text>
+<path d="M88 112V134" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="128" class="muted">kernel read</text>
+<path d="M88 166V188" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="182" class="muted">end of row</text>
+<path d="M88 220V242" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="236" class="muted">one row left</text>
+<path d="M88 274V296" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="290" class="muted">end of row</text>
+<path d="M22 313H6V43H20" class="wire" marker-end="url(#ah)"/>
+<g class="st node"><rect x="22" y="28" width="132" height="30" rx="12"/><text x="88.0" y="47" class="" text-anchor="middle">AWAIT_START</text></g>
+<g class="st node"><rect x="22" y="82" width="132" height="30" rx="12"/><text x="88.0" y="101" class="" text-anchor="middle">READ_KERNEL</text></g>
+<g class="st node"><rect x="22" y="136" width="132" height="30" rx="12"/><text x="88.0" y="155" class="" text-anchor="middle">READ_FIRST_ROW</text></g>
+<g class="st node on"><rect x="22" y="190" width="132" height="30" rx="12"/><text x="88.0" y="209" class="" text-anchor="middle">READ_MIDDLE_ROW</text></g>
+<g class="st node"><rect x="22" y="244" width="132" height="30" rx="12"/><text x="88.0" y="263" class="" text-anchor="middle">READ_LAST_ROW</text></g>
+<g class="st node"><rect x="22" y="298" width="132" height="30" rx="12"/><text x="88.0" y="317" class="" text-anchor="middle">CLEANUP</text></g>
+</svg>
+<div class="states">
+<div class="state">
+<p class="name">AWAIT_START</p>
+<p>Wait for the start signal.</p>
+<dl>
+<dt>Exit condition</dt><dd>Start signal received<code>start_r</code></dd>
+<dt>Cycles</dt><dd>until started</dd>
+</dl>
+</div>
+<div class="state">
+<p class="name">READ_KERNEL</p>
+<p>Read the 16 kernel values.</p>
+<svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="6" height="6" class="in"/><rect x="163" y="1" width="6" height="6" class="in"/><rect x="170" y="1" width="6" height="6" class="in"/><rect x="177" y="1" width="6" height="6" class="in"/><rect x="156" y="8" width="6" height="6" class="in"/><rect x="163" y="8" width="6" height="6" class="in"/><rect x="170" y="8" width="6" height="6" class="in"/><rect x="177" y="8" width="6" height="6" class="in"/><rect x="156" y="15" width="6" height="6" class="in"/><rect x="163" y="15" width="6" height="6" class="in"/><rect x="170" y="15" width="6" height="6" class="in"/><rect x="177" y="15" width="6" height="6" class="in"/><rect x="156" y="22" width="6" height="6" class="in"/><rect x="163" y="22" width="6" height="6" class="in"/><rect x="170" y="22" width="6" height="6" class="in"/><rect x="177" y="22" width="6" height="6" class="in"/></svg>
+<dl>
+<dt>Exit condition</dt><dd>25 cycles elapsed<code>alignment_count == 6&#x27;d24</code></dd>
+<dt>Cycles</dt><dd>25 <span>less than 0.1% of the image</span></dd>
+</dl>
+</div>
+<div class="state">
+<p class="name">READ_FIRST_ROW</p>
+<p>Read the first five rows. Eight columns take 40 cycles.</p>
+<svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="in"/><rect x="156" y="7" width="48" height="4.5" class="in"/><rect x="156" y="13" width="48" height="4.5" class="in"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="in"/></svg>
+<dl>
+<dt>Exit condition</dt><dd>End of the first five rows<code>alignment_count == 6&#x27;d39 &amp;&amp;
+address_count == 12&#x27;h408</code></dd>
+<dt>Cycles</dt><dd>5,120 <span>0.5% of the image</span></dd>
+</dl>
+</div>
+<div class="state on">
+<p class="name">READ_MIDDLE_ROW</p>
+<p>Read two new rows at a time. Eight columns take 16 cycles.</p>
+<svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="reg"/><rect x="156" y="7" width="48" height="4.5" class="reg"/><rect x="156" y="13" width="48" height="4.5" class="reg"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="in"/></svg>
+<dl>
+<dt>Exit condition</dt><dd>End of row 1022, with one row left<code>alignment_count == 6&#x27;d15 &amp;&amp;
+address_count == 12&#x27;h408 &amp;&amp;
+row_offset == 20&#x27;hff400</code></dd>
+<dt>Cycles</dt><dd>1,042,432 <span>99.4% of the image</span></dd>
+</dl>
+</div>
+<div class="state">
+<p class="name">READ_LAST_ROW</p>
+<p>Read the last row. Eight columns take 8 cycles.</p>
+<svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="reg"/><rect x="156" y="7" width="48" height="4.5" class="reg"/><rect x="156" y="13" width="48" height="4.5" class="reg"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="reg"/></svg>
+<dl>
+<dt>Exit condition</dt><dd>End of the last row<code>alignment_count == 6&#x27;d7 &amp;&amp;
+address_count == 12&#x27;h408</code></dd>
+<dt>Cycles</dt><dd>1,024 <span>0.1% of the image</span></dd>
+</dl>
+</div>
+<div class="state">
+<p class="name">CLEANUP</p>
+<p>Wait for the last pixels to arrive.</p>
+<dl>
+<dt>Exit condition</dt><dd>9 cycles elapsed<code>alignment_count == 6&#x27;d8</code></dd>
+<dt>Cycles</dt><dd>9 <span>less than 0.1% of the image</span></dd>
+</dl>
+</div>
+</div>
+</div>
+<div class="machine">
+<svg class="fig" viewBox="0 0 250 332" role="group" aria-label="State machine of the buffer manager. It goes through its states in order: idle, first row, active, last row, and wait for result.">
+<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<text x="22" y="16" class="strong">Buffer manager</text>
+<path d="M88 58V80" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="74" class="muted">start</text>
+<path d="M88 112V134" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="128" class="muted">end of row</text>
+<path d="M88 166V188" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="182" class="muted">one row left</text>
+<path d="M88 220V242" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="236" class="muted">end of row</text>
+<path d="M22 259H6V43H20" class="wire" marker-end="url(#ah)"/>
+<g class="st node"><rect x="22" y="28" width="132" height="30" rx="12"/><text x="88.0" y="47" class="" text-anchor="middle">IDLE</text></g>
+<g class="st node"><rect x="22" y="82" width="132" height="30" rx="12"/><text x="88.0" y="101" class="" text-anchor="middle">FIRST_ROW</text></g>
+<g class="st node on"><rect x="22" y="136" width="132" height="30" rx="12"/><text x="88.0" y="155" class="" text-anchor="middle">ACTIVE</text></g>
+<g class="st node"><rect x="22" y="190" width="132" height="30" rx="12"/><text x="88.0" y="209" class="" text-anchor="middle">LAST_ROW</text></g>
+<g class="st node"><rect x="22" y="244" width="132" height="30" rx="12"/><text x="88.0" y="263" class="" text-anchor="middle">WAIT_FOR_RESULT</text></g>
+</svg>
+<div class="states">
+<div class="state">
+<p class="name">IDLE</p>
+<p>Wait for the start signal.</p>
+<dl>
+<dt>Exit condition</dt><dd>Start signal received<code>start_r == 1&#x27;b1</code></dd>
+<dt>Cycles</dt><dd>until started</dd>
+</dl>
+</div>
+<div class="state">
+<p class="name">FIRST_ROW</p>
+<p>Load all five rows from DRAM.</p>
+<svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="in"/><rect x="156" y="7" width="48" height="4.5" class="in"/><rect x="156" y="13" width="48" height="4.5" class="in"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="in"/></svg>
+<dl>
+<dt>Exit condition</dt><dd>End of the first five rows<code>load_end_of_row == 1&#x27;b1</code></dd>
+<dt>Cycles</dt><dd>5,159 <span>0.5% of the image</span></dd>
+</dl>
+</div>
+<div class="state on">
+<p class="name">ACTIVE</p>
+<p>Load three rows from SRAM and two from DRAM.</p>
+<svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="outp"/><rect x="156" y="7" width="48" height="4.5" class="outp"/><rect x="156" y="13" width="48" height="4.5" class="outp"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="in"/></svg>
+<dl>
+<dt>Exit condition</dt><dd>End of a pass, with one row left<code>load_row == &#x27;d509 &amp;&amp;
+load_end_of_row == 1&#x27;b1</code></dd>
+<dt>Cycles</dt><dd>1,042,432 <span>99.4% of the image</span></dd>
+</dl>
+</div>
+<div class="state">
+<p class="name">LAST_ROW</p>
+<p>Load three rows from SRAM and the last one from DRAM.</p>
+<svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="outp"/><rect x="156" y="7" width="48" height="4.5" class="outp"/><rect x="156" y="13" width="48" height="4.5" class="outp"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="reg"/></svg>
+<dl>
+<dt>Exit condition</dt><dd>End of the last row<code>load_end_of_row == 1&#x27;b1</code></dd>
+<dt>Cycles</dt><dd>1,024 <span>0.1% of the image</span></dd>
+</dl>
+</div>
+<div class="state">
+<p class="name">WAIT_FOR_RESULT</p>
+<p>Wait for the last results to come out of the pipeline.</p>
+<dl>
+<dt>Exit condition</dt><dd>41 cycles elapsed<code>wait_timer == &#x27;d40</code></dd>
+<dt>Cycles</dt><dd>41 <span>less than 0.1% of the image</span></dd>
+</dl>
+</div>
+</div>
+</div>
+<div class="machine">
+<svg class="fig" viewBox="0 0 250 332" role="group" aria-label="State machine of a convolver. It goes from idle to run to transition, and then back to run if there are more pixels or to idle if not.">
+<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<text x="22" y="16" class="strong">Convolver</text>
+<path d="M88 58V80" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="74" class="muted">pixels arrive</text>
+<path d="M88 112V134" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="128" class="muted">4th row</text>
+<path d="M22 151H6V43H20" class="wire" marker-end="url(#ah)"/>
+<path d="M154 151H172V97H156" class="wire" marker-end="url(#ah)"/>
+<text x="178" y="128" class="muted">more pixels</text>
+<g class="st node"><rect x="22" y="28" width="132" height="30" rx="12"/><text x="88.0" y="47" class="" text-anchor="middle">IDLE</text></g>
+<g class="st node on"><rect x="22" y="82" width="132" height="30" rx="12"/><text x="88.0" y="101" class="" text-anchor="middle">RUN</text></g>
+<g class="st node"><rect x="22" y="136" width="132" height="30" rx="12"/><text x="88.0" y="155" class="" text-anchor="middle">TRANSITION</text></g>
+</svg>
+<div class="states">
+<div class="state">
+<p class="name">IDLE</p>
+<p>Wait for pixels from the working buffer.</p>
+<dl>
+<dt>Exit condition</dt><dd>Row of pixels received<code>in_valid_r_r</code></dd>
+<dt>Cycles</dt><dd>7 <span>in every 16</span></dd>
+</dl>
+</div>
+<div class="state on">
+<p class="name">RUN</p>
+<p>Add a row of products to the total each cycle.</p>
+<svg class="fig pic" viewBox="180 -5 60 40" aria-hidden="true"><path class="comp" d="M182 -3h16v8h-16zM182 6.2h16v8h-16zM182 15.4h16v8h-16zM182 24.6h16v8h-16z"/><path class="times" d="M187.7 -1.3l4.6 4.6m0-4.6l-4.6 4.6M187.7 7.9l4.6 4.6m0-4.6l-4.6 4.6M187.7 17.1l4.6 4.6m0-4.6l-4.6 4.6M187.7 26.3l4.6 4.6m0-4.6l-4.6 4.6"/><path d="M198 15H212" class="wire"/><circle cx="223" cy="15" r="9" class="box"/><text x="223" y="19" class="strong" text-anchor="middle">+</text></svg>
+<dl>
+<dt>Exit condition</dt><dd>Fourth row added<code>acc_count == 3</code></dd>
+<dt>Cycles</dt><dd>4 <span>or 3 when it follows TRANSITION</span></dd>
+</dl>
+</div>
+<div class="state">
+<p class="name">TRANSITION</p>
+<p>Signal that a result is ready.</p>
+<dl>
+<dt>Exit condition</dt><dd>Always after one cycle, to RUN if there are more pixels and to IDLE otherwise<code>in_valid_r_r</code></dd>
+<dt>Cycles</dt><dd>1 <span>per result</span></dd>
+</dl>
+</div>
+</div>
+</div>
+<div class="machine">
+<svg class="fig" viewBox="0 0 250 332" role="group" aria-label="State machines of the SRAM and DRAM writers. Each one goes between idle and active.">
+<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<text x="22" y="16" class="strong">SRAM writer</text>
+<path d="M88 58V80" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="74" class="muted">row 5 starts</text>
+<path d="M22 97H6V43H20" class="wire" marker-end="url(#ah)"/>
+<g class="st node"><rect x="22" y="28" width="132" height="30" rx="12"/><text x="88.0" y="47" class="" text-anchor="middle">SRAM_IDLE</text></g>
+<g class="st node"><rect x="22" y="82" width="132" height="30" rx="12"/><text x="88.0" y="101" class="" text-anchor="middle">SRAM_ACTIVE</text></g>
+<text x="22" y="160" class="strong">DRAM writer</text>
+<path d="M88 202V224" class="wire" marker-end="url(#ah)"/>
+<text x="97" y="218" class="muted">8 pixels ready</text>
+<path d="M22 241H6V187H20" class="wire" marker-end="url(#ah)"/>
+<g class="st node"><rect x="22" y="172" width="132" height="30" rx="12"/><text x="88.0" y="191" class="" text-anchor="middle">IDLE</text></g>
+<g class="st node on"><rect x="22" y="226" width="132" height="30" rx="12"/><text x="88.0" y="245" class="" text-anchor="middle">ACTIVE</text></g>
+</svg>
+<div class="states">
+<div class="state">
+<p class="name">SRAM_IDLE</p>
+<p>Wait for row 5 to start loading.</p>
+<dl>
+<dt>Exit condition</dt><dd>Row 5 started loading<code>start_sram_writer == 1&#x27;b1</code></dd>
+<dt>Cycles</dt><dd>8 <span>in every 16</span></dd>
+</dl>
+</div>
+<div class="state">
+<p class="name">SRAM_ACTIVE</p>
+<p>Write rows 3 to 5 to SRAM for the next pass, one column per cycle.</p>
+<svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="reg"/><rect x="156" y="7" width="48" height="4.5" class="reg"/><rect x="156" y="13" width="48" height="4.5" class="outp"/><rect x="156" y="19" width="48" height="4.5" class="outp"/><rect x="156" y="25" width="48" height="4.5" class="outp"/></svg>
+<dl>
+<dt>Exit condition</dt><dd>All eight columns written<code>load_offset_x == &#x27;d0</code></dd>
+<dt>Cycles</dt><dd>8 <span>in every 16</span></dd>
+</dl>
+</div>
+<div class="state">
+<p class="name">IDLE</p>
+<p>Wait for eight pixels to collect in the buffer.</p>
+<dl>
+<dt>Exit condition</dt><dd>Eight pixels in the buffer<code>buffer_size &gt;= &#x27;d8</code></dd>
+<dt>Cycles</dt><dd>18 <span>in every 32</span></dd>
+</dl>
+</div>
+<div class="state on">
+<p class="name">ACTIVE</p>
+<p>Copy eight pixels out of the buffer, send the write command, and then send the pixels.</p>
+<svg class="fig pic" viewBox="154 -5 76 40" aria-hidden="true"><rect x="156" y="11" width="8" height="8" class="in"/><rect x="165" y="11" width="8" height="8" class="in"/><rect x="174" y="11" width="8" height="8" class="in"/><rect x="183" y="11" width="8" height="8" class="in"/><rect x="192" y="11" width="8" height="8" class="in"/><rect x="201" y="11" width="8" height="8" class="in"/><rect x="210" y="11" width="8" height="8" class="in"/><rect x="219" y="11" width="8" height="8" class="in"/></svg>
+<dl>
+<dt>Exit condition</dt><dd>Last pixel sent<code>alignment_count == &#x27;d13</code></dd>
+<dt>Cycles</dt><dd>14 <span>in every 32</span></dd>
+</dl>
+</div>
+</div>
+</div>
+</div>

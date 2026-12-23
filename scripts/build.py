@@ -767,19 +767,41 @@ def expand_resume_placeholders(rendered_html: str, doc_dir: Path | None) -> str:
 
 
 # Drawings are kept out of the Markdown. They can't be linked as images since they use the
-# page's colors and scripts.
+# page's colors and scripts. A .py file draws a chart from data. It can use SRC, the source
+# directory, and SIM, which has the results of scripts/cnn/simulate.py.
 FIGURE_PLACEHOLDER_RE = re.compile(r"<!--\s*figure:([a-z0-9/-]+)\s*-->")
+PLAYER_PLACEHOLDER_RE = re.compile(r"<!--\s*player:\s*(.*?)\s*-->")
 
 
-def expand_figure_placeholders(rendered_html: str, figure_dir: Path) -> str:
+def expand_figure_placeholders(rendered_html: str, figure_dir: Path, inputs: dict[str, Path | None]) -> str:
     def replace(match: re.Match[str]) -> str:
         base = figure_dir / match.group(1)
         for path in (base.with_suffix(".svg"), base.with_suffix(".html")):
             if path.is_file():
                 return path.read_text(encoding="utf-8").rstrip("\n")
-        raise FileNotFoundError(f"Figure not found: {base}.svg or .html")
+        script = base.with_suffix(".py")
+        if script.is_file():
+            return runpy.run_path(str(script), inputs)["render"]()
+        raise FileNotFoundError(f"Figure not found: {base}.svg, .html or .py")
 
     return FIGURE_PLACEHOLDER_RE.sub(replace, rendered_html)
+
+
+def render_player(steps: str, step: str, unit: str = "step") -> str:
+    """Controls for a figure that is played one step at a time. A script enables them."""
+    return f"""<div class="controls player">
+<button type="button" data-do="back" aria-label="Previous {unit}" disabled>‹</button>
+<button type="button" data-do="play" aria-label="Play" disabled><svg viewBox="0 0 10 10" aria-hidden="true"><path class="play" d="M2 0.5L9.5 5L2 9.5z"/><path class="pause" d="M1.5 0.5h2.5v9h-2.5zM6 0.5h2.5v9h-2.5z"/></svg></button>
+<button type="button" data-do="next" aria-label="Next {unit}" disabled>›</button>
+<input type="range" min="1" max="{steps}" value="{step}" aria-label="{unit.capitalize()}" disabled>
+<output>{step} / {steps}</output>
+</div>"""
+
+
+def expand_player_placeholders(rendered_html: str) -> str:
+    return PLAYER_PLACEHOLDER_RE.sub(
+        lambda m: render_player(**_parse_kv_attrs(m.group(1))), rendered_html
+    )
 
 
 def build_site(
@@ -789,6 +811,7 @@ def build_site(
     figure_dir: Path = Path("figures"),
     doc_dir: Path | None = None,
     font_dir: Path | None = None,
+    sim_dir: Path | None = None,
     base_url: str = DEFAULT_BASE_URL,
     site_title: str = DEFAULT_SITE_TITLE,
     live_reload: bool = False,
@@ -801,7 +824,7 @@ def build_site(
     base_url = base_url.rstrip("/")
     template_str = template_path.read_text(encoding="utf-8")
     md = create_markdown()
-    figure_inputs = {"SRC": src_dir}
+    figure_inputs = {"SRC": src_dir, "SIM": sim_dir}
 
     if dst_dir.exists():
         shutil.rmtree(dst_dir)
@@ -835,7 +858,8 @@ def build_site(
             has_courses = bool(COURSES_PLACEHOLDER_RE.search(rendered_body))
             rendered_body = expand_courses_placeholders(rendered_body, doc_dir)
             rendered_body = expand_resume_placeholders(rendered_body, doc_dir)
-            rendered_body = expand_figure_placeholders(rendered_body, figure_dir)
+            rendered_body = expand_figure_placeholders(rendered_body, figure_dir, figure_inputs)
+            rendered_body = expand_player_placeholders(rendered_body)
 
             page_title = str(frontmatter.get("title") or "").strip()
             if not page_title:
@@ -1123,6 +1147,7 @@ def serve_site(
     site_title: str,
     doc_dir: Path | None = None,
     font_dir: Path | None = None,
+    sim_dir: Path | None = None,
 ) -> int:
     with tempfile.TemporaryDirectory(prefix="wculhane-site-") as tmp_root_str:
         tmp_root = Path(tmp_root_str)
@@ -1141,6 +1166,7 @@ def serve_site(
                     dst_dir=next_root,
                     doc_dir=doc_dir,
                     font_dir=font_dir,
+                    sim_dir=sim_dir,
                     base_url=base_url,
                     site_title=site_title,
                     live_reload=True,
@@ -1258,6 +1284,7 @@ def main(argv: list[str] | None = None) -> int:
     p_build.add_argument("--figures", type=Path, default=Path("figures"))
     p_build.add_argument("--doc-dir", type=Path, default=None)
     p_build.add_argument("--font-dir", type=Path, default=None)
+    p_build.add_argument("--sim-dir", type=Path, required=True)
     p_build.add_argument("--template", type=Path, default=Path("templates/base.html"))
     p_build.add_argument("--dst", type=Path, required=True)
     p_build.add_argument("--base-url", default=DEFAULT_BASE_URL)
@@ -1278,6 +1305,7 @@ def main(argv: list[str] | None = None) -> int:
     p_serve.add_argument("--figures", type=Path, default=Path("figures"))
     p_serve.add_argument("--doc-dir", type=Path, default=None)
     p_serve.add_argument("--font-dir", type=Path, default=None)
+    p_serve.add_argument("--sim-dir", type=Path, required=True)
     p_serve.add_argument("--template", type=Path, default=Path("templates/base.html"))
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8000)
@@ -1294,6 +1322,7 @@ def main(argv: list[str] | None = None) -> int:
             dst_dir=args.dst,
             doc_dir=args.doc_dir,
             font_dir=args.font_dir,
+            sim_dir=args.sim_dir,
             base_url=args.base_url,
             site_title=args.site_title,
         )
@@ -1324,6 +1353,7 @@ def main(argv: list[str] | None = None) -> int:
             site_title=args.site_title,
             doc_dir=args.doc_dir,
             font_dir=args.font_dir,
+            sim_dir=args.sim_dir,
         )
 
     return 2
