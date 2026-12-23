@@ -102,6 +102,7 @@
               ''
                 python3 ${./scripts/build.py} build \
                   --src ${pkgs.lib.cleanSource ./src} \
+                  --figures ${pkgs.lib.cleanSource ./figures} \
                   --doc-dir ${docs} \
                   --font-dir ${fonts} \
                   --template ${./templates/base.html} \

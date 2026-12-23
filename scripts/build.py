@@ -740,10 +740,27 @@ def expand_resume_placeholders(rendered_html: str, doc_dir: Path | None) -> str:
     )
 
 
+# Drawings are kept out of the Markdown. They can't be linked as images since they use the
+# page's colors and scripts.
+FIGURE_PLACEHOLDER_RE = re.compile(r"<!--\s*figure:([a-z0-9/-]+)\s*-->")
+
+
+def expand_figure_placeholders(rendered_html: str, figure_dir: Path) -> str:
+    def replace(match: re.Match[str]) -> str:
+        base = figure_dir / match.group(1)
+        for path in (base.with_suffix(".svg"), base.with_suffix(".html")):
+            if path.is_file():
+                return path.read_text(encoding="utf-8").rstrip("\n")
+        raise FileNotFoundError(f"Figure not found: {base}.svg or .html")
+
+    return FIGURE_PLACEHOLDER_RE.sub(replace, rendered_html)
+
+
 def build_site(
     src_dir: Path,
     template_path: Path,
     dst_dir: Path,
+    figure_dir: Path = Path("figures"),
     doc_dir: Path | None = None,
     font_dir: Path | None = None,
     base_url: str = DEFAULT_BASE_URL,
@@ -791,6 +808,7 @@ def build_site(
             has_courses = bool(COURSES_PLACEHOLDER_RE.search(rendered_body))
             rendered_body = expand_courses_placeholders(rendered_body, doc_dir)
             rendered_body = expand_resume_placeholders(rendered_body, doc_dir)
+            rendered_body = expand_figure_placeholders(rendered_body, figure_dir)
 
             page_title = str(frontmatter.get("title") or "").strip()
             if not page_title:
@@ -1035,14 +1053,14 @@ def check_site(
 
 
 def _snapshot_inputs(
-    src_dir: Path, template_path: Path, doc_dir: Path | None = None
+    src_dir: Path, template_path: Path, figure_dir: Path, doc_dir: Path | None = None
 ) -> dict[str, tuple[int, int]]:
     snap: dict[str, tuple[int, int]] = {}
     for path in (template_path, Path(__file__)):
         if path.is_file():
             st = path.stat()
             snap[str(path)] = (st.st_mtime_ns, st.st_size)
-    for root_dir in (src_dir, doc_dir):
+    for root_dir in (src_dir, figure_dir, doc_dir):
         if root_dir is None or not root_dir.is_dir():
             continue
         for p in sorted(root_dir.rglob("*")):
@@ -1061,6 +1079,7 @@ def _snapshot_inputs(
 def serve_site(
     src_dir: Path,
     template_path: Path,
+    figure_dir: Path,
     host: str,
     port: int,
     base_url: str,
@@ -1081,6 +1100,7 @@ def serve_site(
                 pages = runpy.run_path(__file__)["build_site"](
                     src_dir=src_dir,
                     template_path=template_path,
+                    figure_dir=figure_dir,
                     dst_dir=next_root,
                     doc_dir=doc_dir,
                     font_dir=font_dir,
@@ -1110,9 +1130,9 @@ def serve_site(
         stop_event = threading.Event()
 
         def watch_loop() -> None:
-            last_snap = _snapshot_inputs(src_dir, template_path, doc_dir)
+            last_snap = _snapshot_inputs(src_dir, template_path, figure_dir, doc_dir)
             while not stop_event.wait(0.3):
-                current_snap = _snapshot_inputs(src_dir, template_path, doc_dir)
+                current_snap = _snapshot_inputs(src_dir, template_path, figure_dir, doc_dir)
                 if current_snap != last_snap:
                     changed = sorted(
                         (set(current_snap) ^ set(last_snap))
@@ -1179,7 +1199,7 @@ def serve_site(
 
         server = ReusableThreadingHTTPServer((host, port), DevHandler)
         print(
-            f"Serving http://{host}:{port} (watching {src_dir} and {template_path}, Ctrl-C to stop)",
+            f"Serving http://{host}:{port} (watching {src_dir}, {figure_dir} and {template_path}, Ctrl-C to stop)",
             flush=True,
         )
         try:
@@ -1198,6 +1218,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_build = sub.add_parser("build", help="Build the static site")
     p_build.add_argument("--src", type=Path, default=Path("src"))
+    p_build.add_argument("--figures", type=Path, default=Path("figures"))
     p_build.add_argument("--doc-dir", type=Path, default=None)
     p_build.add_argument("--font-dir", type=Path, default=None)
     p_build.add_argument("--template", type=Path, default=Path("templates/base.html"))
@@ -1217,6 +1238,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_serve = sub.add_parser("serve", help="Run local live-reload preview server")
     p_serve.add_argument("--src", type=Path, default=Path("src"))
+    p_serve.add_argument("--figures", type=Path, default=Path("figures"))
     p_serve.add_argument("--doc-dir", type=Path, default=None)
     p_serve.add_argument("--font-dir", type=Path, default=None)
     p_serve.add_argument("--template", type=Path, default=Path("templates/base.html"))
@@ -1230,6 +1252,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "build":
         pages = build_site(
             src_dir=args.src,
+            figure_dir=args.figures,
             template_path=args.template,
             dst_dir=args.dst,
             doc_dir=args.doc_dir,
@@ -1256,6 +1279,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "serve":
         return serve_site(
             src_dir=args.src,
+            figure_dir=args.figures,
             template_path=args.template,
             host=args.host,
             port=args.port,
