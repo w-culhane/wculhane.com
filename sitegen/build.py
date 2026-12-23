@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import html
 import runpy
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from markupsafe import Markup
 
 from .courses import COURSES_PLACEHOLDER_RE, expand_courses_placeholders
 from .figures import expand_figure_placeholders, expand_player_placeholders
@@ -18,11 +18,8 @@ from .page import (
     expand_heading_dates,
     extract_first_h1,
     format_title,
-    mark_active_nav,
     md_output_mapping,
     parse_frontmatter,
-    render_head_meta,
-    render_redirect_html,
     render_sitemap,
     render_toc,
     should_skip,
@@ -32,30 +29,7 @@ from .video import expand_video_placeholders
 
 DEFAULT_BASE_URL = "https://wculhane.com"
 DEFAULT_SITE_TITLE = "William Culhane"
-
-
-LIVE_RELOAD_SNIPPET = """
-<script>
-(() => {
-  let gen = null;
-  async function poll() {
-    try {
-      const res = await fetch("/__reload", { cache: "no-store" });
-      if (res.ok) {
-        const next = await res.text();
-        if (gen !== null && next !== gen) {
-          location.reload();
-          return;
-        }
-        gen = next;
-      }
-    } catch (_) {}
-    setTimeout(poll, 400);
-  }
-  poll();
-})();
-</script>
-"""
+PRELOAD_FONTS = ("iosevka-curly-slab-regular.woff2", "iosevka-curly-slab-bold.woff2")
 
 
 @dataclass(frozen=True)
@@ -85,16 +59,17 @@ def build_site(
         raise FileNotFoundError(f"Template directory not found: {template_dir}")
 
     base_url = base_url.rstrip("/")
-    template_str = (template_dir / "base.html").read_text(encoding="utf-8")
     templates = Environment(
         loader=FileSystemLoader(template_dir),
         autoescape=True,
         undefined=StrictUndefined,
         trim_blocks=True,
         lstrip_blocks=True,
+        keep_trailing_newline=True,
     )
     md = create_markdown()
     figure_inputs = {"SIM": sim_dir}
+    fonts = [name for name in PRELOAD_FONTS if font_dir and (font_dir / name).is_file()]
 
     if dst_dir.exists():
         shutil.rmtree(dst_dir)
@@ -149,60 +124,29 @@ def build_site(
             noindex = bool(frontmatter.get("noindex", False))
             in_sitemap = bool(frontmatter.get("sitemap", not noindex))
 
-            head_meta = render_head_meta(
-                full_title=full_title,
-                site_title=site_title,
-                canonical_url=canonical_url,
-                description=desc,
-                noindex=noindex,
-            )
-
-            head_extra_lines: list[str] = []
-            if font_dir is not None:
-                for font_name in (
-                    "iosevka-curly-slab-regular.woff2",
-                    "iosevka-curly-slab-bold.woff2",
-                ):
-                    if (font_dir / font_name).is_file():
-                        head_extra_lines.append(
-                            f'  <link rel="preload" href="/fonts/{font_name}" as="font" type="font/woff2" crossorigin>'
-                        )
             styles = frontmatter.get("styles", [])
             if not isinstance(styles, list) or not all(isinstance(name, str) for name in styles):
                 raise ValueError(f"Invalid 'styles' in {rel_path}: expected list of strings")
-            if frontmatter.get("toc", False):
+            toc = render_toc(rendered_body) if frontmatter.get("toc", False) else ""
+            if toc:
                 styles = ["toc", *styles]
             if has_courses:
                 styles = [*styles, "viewer", "flowchart"]
-            for name in styles:
-                href = name if name.startswith("/") else f"/css/{name}.css"
-                head_extra_lines.append(
-                    f'  <link rel="stylesheet" href="{html.escape(href, quote=True)}">'
-                )
-            if has_courses:
-                head_extra_lines.append(
-                    '  <script>document.documentElement.classList.add("js");</script>'
-                )
-                head_extra_lines.append(
-                    '  <script src="/js/flowchart.js" defer onerror="document.documentElement.classList.remove(\'js\')"></script>'
-                )
-            toc = ""
-            if frontmatter.get("toc", False):
-                toc = render_toc(rendered_body)
-                head_extra_lines.append('  <script src="/js/toc.js" defer></script>')
-            head_extra = "\n".join(head_extra_lines) + ("\n" if head_extra_lines else "")
 
-            document = (
-                template_str.replace("{{title}}", html.escape(full_title))
-                .replace("{{head_meta}}", head_meta)
-                .replace("{{head_extra}}", head_extra)
-                .replace("{{toc}}", toc)
-                .replace("{{content}}", rendered_body)
+            document = templates.get_template("base.html").render(
+                title=full_title,
+                site_title=site_title,
+                description=desc,
+                noindex=noindex,
+                url_path=url_path,
+                canonical_url=canonical_url,
+                fonts=fonts,
+                styles=[name if name.startswith("/") else f"/css/{name}.css" for name in styles],
+                has_courses=has_courses,
+                toc=Markup(toc),
+                content=Markup(rendered_body),
+                live_reload=live_reload,
             )
-            if not noindex:
-                document = mark_active_nav(document, url_path)
-            if live_reload:
-                document = document.replace("</body>", f"{LIVE_RELOAD_SNIPPET}</body>")
 
             out_abs = claim_output(out_rel, str(rel_path))
             out_abs.write_text(document, encoding="utf-8")
@@ -219,9 +163,10 @@ def build_site(
                     raise ValueError(f"Invalid alias entry in {rel_path}: {alias!r}")
                 alias_rel = alias_output_rel(alias)
                 alias_abs = claim_output(alias_rel, f"alias {alias} from {rel_path}")
-                alias_abs.write_text(
-                    render_redirect_html(url_path, canonical_url), encoding="utf-8"
+                redirect = templates.get_template("redirect.html").render(
+                    url_path=url_path, canonical_url=canonical_url
                 )
+                alias_abs.write_text(redirect, encoding="utf-8")
                 aliases.append(alias)
 
             pages.append(

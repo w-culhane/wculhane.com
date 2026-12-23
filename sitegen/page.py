@@ -1,8 +1,7 @@
-"""The parts of a page: frontmatter, Markdown, paths, table of contents, and metadata."""
+"""The parts of a page: frontmatter, Markdown, paths, table of contents, and sitemap."""
 
 from __future__ import annotations
 
-import html
 import re
 import shlex
 import tomllib
@@ -163,77 +162,6 @@ def alias_output_rel(alias: str) -> Path:
     if stripped.endswith("/"):
         return Path(stripped.rstrip("/")) / "index.html"
     return Path(stripped)
-
-
-def mark_active_nav(document: str, url_path: str) -> str:
-    """Add aria-current="page" to the matching link inside <nav>."""
-
-    def replace_nav(match: re.Match[str]) -> str:
-        nav_html = match.group(0)
-        escaped_href = re.escape(html.escape(url_path, quote=True))
-        return re.sub(
-            rf'(<a\s+href="{escaped_href}")>',
-            r'\1 aria-current="page">',
-            nav_html,
-            count=1,
-        )
-
-    return re.sub(r"<nav(?:\s[^>]*)?>.*?</nav>", replace_nav, document, count=1, flags=re.DOTALL)
-
-
-def render_head_meta(
-    *,
-    full_title: str,
-    site_title: str,
-    canonical_url: str,
-    description: str,
-    noindex: bool,
-) -> str:
-    lines: list[str] = []
-    if description:
-        lines.append(
-            f'  <meta name="description" content="{html.escape(description, quote=True)}">'
-        )
-    if noindex:
-        lines.append('  <meta name="robots" content="noindex">')
-    else:
-        lines.append(f'  <link rel="canonical" href="{html.escape(canonical_url, quote=True)}">')
-        lines.append('  <meta property="og:type" content="website">')
-        lines.append(
-            f'  <meta property="og:site_name" content="{html.escape(site_title, quote=True)}">'
-        )
-        lines.append(
-            f'  <meta property="og:title" content="{html.escape(full_title, quote=True)}">'
-        )
-        if description:
-            lines.append(
-                f'  <meta property="og:description" content="{html.escape(description, quote=True)}">'
-            )
-        lines.append(
-            f'  <meta property="og:url" content="{html.escape(canonical_url, quote=True)}">'
-        )
-    return "\n".join(lines) + ("\n" if lines else "")
-
-
-def render_redirect_html(target_path: str, canonical_url: str) -> str:
-    escaped_target = html.escape(target_path, quote=True)
-    escaped_canonical = html.escape(canonical_url, quote=True)
-    escaped_label = html.escape(target_path)
-    return (
-        "<!DOCTYPE html>\n"
-        '<html lang="en">\n'
-        "<head>\n"
-        '  <meta charset="utf-8">\n'
-        '  <meta name="robots" content="noindex">\n'
-        "  <title>Redirecting…</title>\n"
-        f'  <link rel="canonical" href="{escaped_canonical}">\n'
-        f'  <meta http-equiv="refresh" content="0; url={escaped_target}">\n'
-        "</head>\n"
-        "<body>\n"
-        f'  <p>Redirecting to <a href="{escaped_target}">{escaped_label}</a>.</p>\n'
-        "</body>\n"
-        "</html>\n"
-    )
 
 
 def render_sitemap(urls: list[str]) -> str:

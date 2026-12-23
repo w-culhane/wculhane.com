@@ -5,28 +5,58 @@
   <meta charset="utf-8">
   <meta name="author" content="William Culhane">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{title}}</title>
-{{head_meta}}  <link rel="stylesheet" href="/css/style.css">
-{{head_extra}}</head>
+  <title>{{ title }}</title>
+  {% if description %}
+  <meta name="description" content="{{ description }}">
+  {% endif %}
+  {% if noindex %}
+  <meta name="robots" content="noindex">
+  {% else %}
+  <link rel="canonical" href="{{ canonical_url }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ site_title }}">
+  <meta property="og:title" content="{{ title }}">
+  {% if description %}
+  <meta property="og:description" content="{{ description }}">
+  {% endif %}
+  <meta property="og:url" content="{{ canonical_url }}">
+  {% endif %}
+  <link rel="stylesheet" href="/css/style.css">
+  {% for font in fonts %}
+  <link rel="preload" href="/fonts/{{ font }}" as="font" type="font/woff2" crossorigin>
+  {% endfor %}
+  {% for href in styles %}
+  <link rel="stylesheet" href="{{ href }}">
+  {% endfor %}
+  {% if has_courses %}
+  <script>document.documentElement.classList.add("js");</script>
+  <script src="/js/flowchart.js" defer onerror="document.documentElement.classList.remove('js')"></script>
+  {% endif %}
+  {% if toc %}
+  <script src="/js/toc.js" defer></script>
+  {% endif %}
+</head>
 
 <body id="top">
   <header>
     <div id="logo">/ William Culhane III /</div>
 
     <nav aria-label="Primary">
-      <a href="/">~/</a>
-      <a href="/projects/">projects</a>
-      <a href="/courses/">courses</a>
-      <a href="/resume/">resume</a>
+      {% for href, label in [("/", "~/"), ("/projects/", "projects"), ("/courses/", "courses"), ("/resume/", "resume")] %}
+      <a href="{{ href }}"{% if href == url_path %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
     </nav>
   </header>
-{{toc}}  <main>
-{{content}}
+{{ toc }}  <main>
+{{ content }}
   </main>
   <footer>
     <span>William Culhane</span>
     <a href="#top">top</a>
   </footer>
+{% if live_reload %}
+{% include "live-reload.html" %}
+{% endif %}
 </body>
 
 </html>
