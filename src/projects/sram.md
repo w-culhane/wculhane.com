@@ -15,13 +15,13 @@ I worked on it with Maya Mrozek and David Fort. I designed the bit cell, matrix,
 flip-flops, and did most of the integration and transistor sizing. David designed the
 row decoders, and Maya designed the column decoders.
 
-| | |
-|---|---|
+|                      |                                                       |
+| -------------------- | ----------------------------------------------------- |
 | Minimum clock period | 72 ps (13.9 GHz), simulated from the extracted layout |
-| Energy | 4.16 pJ for the full test sequence |
-| Supply voltage | 0.8 V |
-| Area | 4.83 × 2.01 µm |
-| Transistors | 352 NMOS, 208 PMOS |
+| Energy               | 4.16 pJ for the full test sequence                    |
+| Supply voltage       | 0.8 V                                                 |
+| Area                 | 4.83 × 2.01 µm                                        |
+| Transistors          | 352 NMOS, 208 PMOS                                    |
 
 ## Overview
 
@@ -255,14 +255,14 @@ The ports are independent, so a read and a write can happen in the same cycle.
 <figcaption>Simulated from the extracted layout. Every signal swings between 0 and 0.8 V.</figcaption>
 </figure>
 
-| Delay | Measured from | Time |
-|---|---|---|
-| Write word line rises | falling edge | 11–12 ps |
-| Cell flips | falling edge | 37–38 ps |
-| Read word line rises | rising edge | 13–14 ps |
-| Read bit line falls | falling edge | 8 ps |
-| Inverted read bit line rises | falling edge | 24 ps |
-| Output changes | rising edge | 16–20 ps |
+| Delay                        | Measured from | Time     |
+| ---------------------------- | ------------- | -------- |
+| Write word line rises        | falling edge  | 11–12 ps |
+| Cell flips                   | falling edge  | 37–38 ps |
+| Read word line rises         | rising edge   | 13–14 ps |
+| Read bit line falls          | falling edge  | 8 ps     |
+| Inverted read bit line rises | falling edge  | 24 ps    |
+| Output changes               | rising edge   | 16–20 ps |
 
 These were measured from the simulations above at half the supply voltage. The cell
 takes slightly longer to flip than the 36 ps that the clock is low, but the write still
