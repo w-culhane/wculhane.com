@@ -81,6 +81,8 @@ def sram_blocks(layout: dict) -> dict:
 
 def sram_data() -> dict:
     """The SRAM layout as sram-layout.js reads it: shapes are SVG paths, and nets are flat lists of layer, x, y, width, height."""
+    # This file is the only copy, since the scripts that made it from the GDS are gone. Its shapes
+    # are [x, y, width, height] in units of 0.5 nm.
     layout = json.loads((Path(__file__).parent / "sram/layout.json").read_text(encoding="utf-8"))
     order = ["bpr", "contact", "gate", "m0", "m1", "m2", "m3"]  # LAYER_OF in sram-layout.js
     for layer in layout["layers"]:
