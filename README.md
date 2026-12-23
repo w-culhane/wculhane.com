@@ -14,8 +14,8 @@ Pushing to `tonic` deploys the site to GitHub Pages.
     - `_figures/`: what the build makes figures from. `<!-- figure:_figures/rtl/timing -->` in a
       page is replaced with the `.svg` or `.html` at that path from the page, or the output of
       `render()` in the `.py`. Values after the path, as in `lit="cell"`, are passed to `render()`,
-      along with `inputs` (named input directories such as `sim`) and `load_plugin` (to share
-      per-build plugin imports) when declared as parameters.
+      along with `inputs` (named input directories such as `sim`, and `fonts`) and `load_plugin`
+      (to share per-build plugin imports) when declared as parameters.
       `files()` in `assets.py` makes image, palette, metadata, and data files that pages load,
       which go in the project's folder on the site.
     - `_simulation/`: scripts that make the data for the CNN accelerator

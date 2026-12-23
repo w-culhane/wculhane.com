@@ -100,6 +100,8 @@ def build_site(
     )
     md = create_markdown()
     figure_inputs: dict[str, Path] = dict(inputs or {})
+    if font_dir is not None:
+        figure_inputs.setdefault("fonts", font_dir)
     plugin_cache: dict[Path, dict[str, Any]] = {}
     fonts = [name for name in PRELOAD_FONTS if font_dir and (font_dir / name).is_file()]
 

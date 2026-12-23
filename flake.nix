@@ -146,6 +146,8 @@
       pythonEnvFor =
         pkgs:
         pkgs.python3.withPackages (ps: [
+          ps.brotli
+          ps.fonttools
           ps.jinja2
           ps.markdown-it-py
           ps.mdit-py-plugins

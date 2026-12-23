@@ -1,9 +1,13 @@
 """Files that the build makes from the SRAM layout and metadata."""
 
+import base64
 import functools
+import io
 import json
 import math
 from pathlib import Path
+
+from fontTools import subset
 
 HERE = Path(__file__).parent
 
@@ -167,8 +171,28 @@ def sram_meta_js(meta: dict) -> str:
     )
 
 
-def sram_picture(layout: dict, meta: dict) -> str:
-    """The SRAM layout with its blocks labeled, which sram-layout.js replaces with one that can be zoomed."""
+def font_face(font: Path, text: str) -> str:
+    """The site's font with only the characters in text, as a stylesheet for an SVG used as an image."""
+    options = subset.Options(flavor="woff2")
+    with subset.load_font(font, options) as loaded:
+        subsetter = subset.Subsetter(options)
+        subsetter.populate(text=text)
+        subsetter.subset(loaded)
+        out = io.BytesIO()
+        subset.save_font(loaded, out, options)
+    data = base64.b64encode(out.getvalue()).decode()
+    return (
+        '<style>@font-face{font-family:"Iosevka Curly Slab";'
+        f'src:url(data:font/woff2;base64,{data}) format("woff2")}}</style>'
+    )
+
+
+def sram_picture(layout: dict, meta: dict, font: Path | None = None) -> str:
+    """The SRAM layout with its blocks labeled, which sram-layout.js replaces with one that can be zoomed.
+
+    An image can't use the page's fonts, so it has its own copy. Otherwise the labels would move
+    when it is replaced.
+    """
     colors = {
         **{f"ly-{name}": spec["fill"] for name, spec in meta["colors"]["layers"].items()},
         **meta["colors"]["devices"],
@@ -176,8 +200,9 @@ def sram_picture(layout: dict, meta: dict) -> str:
     }
     width, height = layout["w"], layout["h"]
     out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -60 {width + 120} {height + 120}" width="1344" height="570">'
-        '<rect x="-60" y="-60" width="100%" height="100%"/><g stroke="#000" stroke-width="9" paint-order="stroke">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -60 {width + 120} {height + 120}" width="1344" height="570">',
+        font_face(font, "".join(spec["label"] for spec in meta["blocks"].values())) if font else "",
+        '<rect x="-60" y="-60" width="100%" height="100%"/><g stroke="#000" stroke-width="9" paint-order="stroke">',
     ]
     for layer in layout["layers"]:
         for key in ("dummy", "d", "nmos", "pmos", "vias"):
@@ -188,7 +213,7 @@ def sram_picture(layout: dict, meta: dict) -> str:
             edge = "" if key == "d" and not layer["id"].startswith(("bpr", "fin")) else ' stroke="none"'
             out.append(f'<path{fill}{edge} d="{layer[key]}"/>')
     out.append(
-        "</g><g font-family=\"ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace\" "
+        "</g><g font-family=\"'Iosevka Curly Slab', ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace\" "
         'font-size="235" text-anchor="middle" fill="#fff">'
     )
     for block, spec in meta["blocks"].items():
@@ -203,12 +228,14 @@ def sram_picture(layout: dict, meta: dict) -> str:
     return "".join([*out, "</g></svg>\n"])
 
 
-def files() -> dict[str, bytes]:
+def files(inputs: dict[str, Path]) -> dict[str, bytes]:
     meta = load_meta()
+    fonts = inputs.get("fonts")
+    font = fonts / "iosevka-curly-slab-regular.woff2" if fonts else None
     sram = sram_data(meta)
     return {
         "sram-palette.css": sram_palette_css(meta).encode(),
         "sram-meta.js": sram_meta_js(meta).encode(),
-        "sram-layout.svg": sram_picture(sram, meta).encode(),
+        "sram-layout.svg": sram_picture(sram, meta, font).encode(),
         "sram-layout.json": json.dumps(sram, separators=(",", ":")).encode(),
     }
