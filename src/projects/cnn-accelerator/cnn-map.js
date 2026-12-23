@@ -5,40 +5,56 @@
 
   const MAPS = {
     "cnn-map": {
-      "timing": "",
-      "dram-reader": "in reader",
-      "row-buffers": "buffers sram",
-      "convolvers": "convolvers pool",
-      "dram-writer": "writer out",
-      "state-machines": "reader buffers convolvers writer",
+      section: "rtl-version",
+      blocks: {
+        "Timing": "",
+        "DRAM reader": "in reader",
+        "Row buffers": "buffers sram",
+        "Convolvers": "convolvers pool",
+        "DRAM writer": "writer out",
+        "State machines": "reader buffers convolvers writer",
+      },
     },
     "cnn-hls-map": {
-      "timing-1": "memory dma",
-      "image-buffer": "image",
-      "convolvers-1": "convolvers",
-      "relu-and-pooling": "relu pool",
-      "output-buffer": "output",
-      "state-machine": "control",
+      section: "hls-version",
+      blocks: {
+        "Timing": "memory dma",
+        "Image buffer": "image",
+        "Convolvers": "convolvers",
+        "ReLU and pooling": "relu pool",
+        "Output buffer": "output",
+        "State machine": "control",
+      },
     },
   };
-  const maps = Object.entries(MAPS).map(([id, blocks]) => {
+  const maps = Object.entries(MAPS).map(([id, { section, blocks }]) => {
     const side = document.getElementById(id);
     const parts = [...side.querySelectorAll("[data-block]")].map((g) => [g, g.dataset.block.split(" ")]);
-    return { side, blocks, parts };
+    return { side, section, blocks, parts };
   });
-  const headings = [...document.querySelectorAll("main > h2, main > h3")];
+
+  // Pair each heading with its enclosing h2 section id so duplicate h3 titles don't depend on slug numbering.
+  let sectionId = "";
+  const entries = [...document.querySelectorAll("main > h2, main > h3")].map((h) => {
+    if (h.tagName === "H2") {
+      sectionId = h.id;
+      return { el: h, section: sectionId, title: null };
+    }
+    return { el: h, section: sectionId, title: h.textContent.trim() };
+  });
   let last = null;
 
   function follow() {
     // The same line as the table of contents, so that both change together.
-    const current = headings.findLast((h) => h.getBoundingClientRect().top < innerHeight * 0.2)?.id;
+    const current = entries.findLast((entry) => entry.el.getBoundingClientRect().top < innerHeight * 0.2);
     if (current === last) return;
     last = current;
-    for (const { side, blocks, parts } of maps) {
-      side.classList.toggle("shown", current in blocks);
+    for (const { side, section, blocks, parts } of maps) {
+      const active = Boolean(current && current.section === section && current.title in blocks);
+      side.classList.toggle("shown", active);
       // Keep the last highlight while the map fades out.
-      if (!(current in blocks)) continue;
-      const on = blocks[current].split(" ");
+      if (!active) continue;
+      const on = blocks[current.title].split(" ");
       parts.forEach(([g, names]) => g.classList.toggle("on", names.some((name) => on.includes(name))));
     }
   }

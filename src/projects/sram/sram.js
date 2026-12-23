@@ -82,6 +82,12 @@ function blockMap() {
   return { root, light };
 }
 
+function precedingH2(node) {
+  let cur = node.previousElementSibling;
+  while (cur && cur.tagName !== "H2") cur = cur.previousElementSibling;
+  return cur;
+}
+
 // On wide screens one map stays beside the text and follows the section being read.
 let sideStep = "";
 let followSections = () => {};
@@ -89,8 +95,8 @@ function buildSideMap(maps) {
   const { root, light } = blockMap();
   const side = el("aside", { className: "map-side" }, root);
   side.setAttribute("aria-label", "Current block");
-  const litBy = new Map(maps.map((host) => [host.previousElementSibling, host.dataset.lit]));
-  const timingHeading = document.getElementById("sram-timing").previousElementSibling.previousElementSibling;
+  const litBy = new Map(maps.map((host) => [precedingH2(host), host.dataset.lit]));
+  const timingHeading = document.getElementById("read-and-write-timing");
   const headings = [...document.querySelectorAll("main > h2")];
   let last = null;
   followSections = () => {
