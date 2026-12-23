@@ -1,0 +1,77 @@
+/* A heading with a link at the right edge */
+.heading-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    /* The same as an h2 on its own */
+    margin: calc(1.75 * 1.45em) 0 calc(0.5 * 1.45em);
+}
+
+.heading-line:first-child {
+    margin-top: 0;
+}
+
+.heading-line :is(h1, h2) {
+    margin: 0;
+}
+
+.heading-line a {
+    font-size: 0.85em;
+}
+
+/* A job title or degree, with the location or GPA at the right edge */
+.role {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1em;
+    margin-bottom: 0.6em;
+}
+
+.role span {
+    color: var(--muted);
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+/* Resume entries */
+h3.entry {
+    margin-top: 2.2em;
+}
+
+:is(h2, .heading-line) + h3.entry {
+    margin-top: 1.15em;
+}
+
+h3.entry a:not(:hover, :focus-visible) {
+    color: inherit;
+    text-decoration-color: var(--muted);
+}
+
+/* On phones, dates and locations go on their own lines, so they don't squeeze the text */
+@media (max-width: 30em) {
+    h3.entry {
+        display: grid;
+        grid-template-columns: auto 1fr;
+    }
+
+    h3.entry::before {
+        width: 3ch;
+    }
+
+    h3.entry .date {
+        grid-column: 2;
+        margin: 0;
+        padding: 0;
+    }
+
+    /* Only between the two dates */
+    h3.entry .date.range {
+        white-space: normal;
+    }
+
+    .role,
+    .role span {
+        display: block;
+    }
+}

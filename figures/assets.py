@@ -32,7 +32,7 @@ def convolve(photo: Image.Image) -> Image.Image:
 
 def layouts() -> Image.Image:
     """The cells of both layouts at the same scale, which layouts.py puts labels on."""
-    css = (SRC / "css/style.css").read_text(encoding="utf-8")
+    css = (SRC / "css/figures.css").read_text(encoding="utf-8")
     colors = dict(re.findall(r"^\.gp-(\S+) \{ fill: (#\w+);", css, re.M))
     versions = [json.loads((Path(__file__).parent / f"cnn/{name}/layout.json").read_text(encoding="utf-8")) for name in ("rtl", "hls")]
     width, height = sum(layout["w"] for layout in versions) + GAP, HEADER + max(layout["h"] for layout in versions)
@@ -98,7 +98,7 @@ def sram_data() -> dict:
 
 def sram_picture(layout: dict) -> str:
     """The SRAM layout with its blocks labeled, which sram.js replaces with one that can be zoomed."""
-    css = (SRC / "css/style.css").read_text(encoding="utf-8")
+    css = (SRC / "css/figures.css").read_text(encoding="utf-8")
     colors = dict(re.findall(r"^(?:\.layer )?\.(ly-\S+|nmos|pmos|writes|reads|both) \{ (?:fill|--kind): (#\w+);", css, re.M))
     width, height = layout["w"], layout["h"]
     out = [

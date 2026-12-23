@@ -1,0 +1,118 @@
+/* The bar, buttons, and dialog that the flowcharts and the layout viewers share */
+
+.flowchart-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5em 1em;
+    padding: 0.45em 0.75em;
+    border-top: 1px solid var(--border);
+    background: var(--code-bg);
+    font-size: 0.85em;
+    color: var(--muted);
+}
+
+.flowchart-controls {
+    display: none;
+    align-items: center;
+    gap: 0.35em;
+}
+
+.js .flowchart-controls,
+.is-enhanced .flowchart-controls,
+.flowchart-dialog .flowchart-controls {
+    display: inline-flex;
+}
+
+.flowchart-zoom {
+    min-width: 4.5ch;
+    text-align: center;
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+}
+
+.flowchart-btn {
+    padding: 0.1em 0.55em;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.flowchart-btn[aria-pressed="false"] {
+    border-style: dashed;
+    background: none;
+    color: var(--muted);
+}
+
+.flowchart-btn:hover:not(:disabled),
+.flowchart-btn:focus-visible {
+    border-color: var(--accent);
+    color: var(--fg-strong);
+}
+
+.flowchart-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.flowchart-btn:focus-visible {
+    outline: 2px solid var(--fg-strong);
+    outline-offset: 2px;
+}
+
+.flowchart-dialog {
+    width: min(96vw, 96dvw);
+    height: min(92vh, 92dvh);
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--fg);
+}
+
+.flowchart-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.flowchart-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.85);
+}
+
+@media (prefers-color-scheme: light) {
+    .flowchart-dialog::backdrop {
+        background: rgba(255, 255, 255, 0.88);
+    }
+}
+
+.flowchart-dialog-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5em 1em;
+    padding: 0.5em 0.85em;
+    border-bottom: 1px solid var(--border);
+    background: var(--code-bg);
+    font-size: 0.85em;
+    color: var(--muted);
+}
+
+.flowchart-dialog-title {
+    color: var(--fg-strong);
+    font-weight: bold;
+}
+
+.flowchart-dialog-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em 1em;
+    margin-left: auto;
+}

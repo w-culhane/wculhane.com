@@ -9,6 +9,9 @@ Pushing to `tonic` deploys the site to GitHub Pages.
 ## Layout
 
 - `src/`: pages in Markdown, and files that go on the site exactly as they are
+  - `css/style.css` is on every page. `styles = ["viewer", "figures"]` in a page's frontmatter
+    adds `css/viewer.css` and then `css/figures.css`. The build adds the ones for tables of
+    contents and course flowcharts.
 - `figures/`: what the build makes figures from. `<!-- figure:cnn/rtl/timing -->` in a page
   is replaced with the `.svg` or `.html` of that name, or the output of `render()` in the `.py`.
   `assets.py` makes image and data files that pages load.

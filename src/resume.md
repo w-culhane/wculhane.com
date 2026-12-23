@@ -1,5 +1,6 @@
 +++
 description = "Resume of William Culhane, computer engineer: education, work experience, and projects."
+styles = ["resume"]
 +++
 
 <div class="heading-line">

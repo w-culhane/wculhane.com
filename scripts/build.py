@@ -894,6 +894,17 @@ def build_site(
                         head_extra_lines.append(
                             f'  <link rel="preload" href="/fonts/{font_name}" as="font" type="font/woff2" crossorigin>'
                         )
+            styles = frontmatter.get("styles", [])
+            if not isinstance(styles, list) or not all(isinstance(name, str) for name in styles):
+                raise ValueError(f"Invalid 'styles' in {rel_path}: expected list of strings")
+            if frontmatter.get("toc", False):
+                styles = ["toc", *styles]
+            if has_courses:
+                styles = [*styles, "viewer", "flowchart"]
+            for name in styles:
+                head_extra_lines.append(
+                    f'  <link rel="stylesheet" href="/css/{html.escape(name, quote=True)}.css">'
+                )
             if has_courses:
                 head_extra_lines.append(
                     '  <script>document.documentElement.classList.add("js");</script>'

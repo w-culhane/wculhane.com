@@ -1,5 +1,6 @@
 +++
 description = "Hardware and software projects by William Culhane: a full-custom SRAM, a CNN accelerator, processor verification, a Navidrome client, and a colony-picking robot."
+styles = ["viewer", "figures"]
 +++
 
 # Projects
