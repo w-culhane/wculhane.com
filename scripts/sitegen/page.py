@@ -247,7 +247,7 @@ def parse_kv_attrs(raw: str) -> dict[str, str]:
     attrs: dict[str, str] = {}
     for token in shlex.split(raw):
         if "=" not in token:
-            raise ValueError(f"Invalid courses directive token: {token!r}")
+            raise ValueError(f"Invalid directive token: {token!r}")
         key, val = token.split("=", 1)
         attrs[key] = val
     return attrs

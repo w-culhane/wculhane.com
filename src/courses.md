@@ -1,14 +1,30 @@
 +++
 description = "Graduate and undergraduate coursework completed by William Culhane."
 aliases = ["/courses.html"]
+
+[courses.grad]
+title = "Graduate coursework flowchart"
+catalog = "https://catalog.ncsu.edu/search/?P=%22{code}%22"
+focus = "0,0"
+
+[courses.undergrad]
+title = "Undergraduate coursework flowchart"
+catalog = "https://catalog.montana.edu/search/?P=%22{code}%22"
+focus = "0.56,0.12"
 +++
 
 # Courses
 
 ## Graduate
 
-<!-- courses:grad degree="M.S. Computer Engineering" school="North Carolina State University" school_url="https://www.ncsu.edu/" catalog="https://catalog.ncsu.edu/search/?P=%22{code}%22" title="Graduate coursework flowchart" focus="0,0" -->
+M.S. Computer Engineering\
+[North Carolina State University](https://www.ncsu.edu/)
+
+<!-- courses:grad -->
 
 ## Undergraduate
 
-<!-- courses:undergrad degree="B.S. Computer Engineering & B.S. Chemical Engineering" school="Montana State University" school_url="https://www.montana.edu/" catalog="https://catalog.montana.edu/search/?P=%22{code}%22" title="Undergraduate coursework flowchart" focus="0.56,0.12" -->
+B.S. Computer Engineering & B.S. Chemical Engineering\
+[Montana State University](https://www.montana.edu/)
+
+<!-- courses:undergrad -->

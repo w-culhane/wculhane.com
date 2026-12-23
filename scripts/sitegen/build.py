@@ -116,7 +116,9 @@ def build_site(
             frontmatter, body_md = parse_frontmatter(raw)
             rendered_body = md.render(body_md).rstrip()
             has_courses = bool(COURSES_PLACEHOLDER_RE.search(rendered_body))
-            rendered_body = expand_courses_placeholders(rendered_body, doc_dir)
+            rendered_body = expand_courses_placeholders(
+                rendered_body, frontmatter.get("courses", {}), doc_dir
+            )
             rendered_body = expand_resume_placeholders(rendered_body, doc_dir)
             rendered_body = expand_figure_placeholders(rendered_body, figure_dir, figure_inputs)
             rendered_body = expand_player_placeholders(rendered_body)

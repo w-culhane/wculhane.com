@@ -1,4 +1,7 @@
-"""Course flowcharts and tables, from <!-- courses:name ... --> in a page."""
+"""Course flowcharts and tables, from <!-- courses:name --> in a page.
+
+The settings for each chart are in the page's frontmatter, under [courses.name].
+"""
 
 from __future__ import annotations
 
@@ -9,11 +12,7 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
-from .page import parse_kv_attrs
-
-COURSES_PLACEHOLDER_RE = re.compile(
-    r"<!--\s*courses:([a-zA-Z0-9_-]+)\s+(.*?)\s*-->", re.DOTALL
-)
+COURSES_PLACEHOLDER_RE = re.compile(r"<!--\s*courses:([a-zA-Z0-9_-]+)\s*-->")
 COURSE_CODE_SORT_RE = re.compile(r"^([A-Za-z]+)\s+(\d+)(.*)$")
 FLOWCHART_SRC_URL = "https://github.com/w-culhane/courses-flowchart"
 
@@ -24,11 +23,6 @@ def _course_sort_key(course: dict[str, Any]) -> tuple[str, int, str]:
     if not match:
         return (code, 0, "")
     return (match.group(1), int(match.group(2)), match.group(3))
-
-
-def _format_degree_name(name: str) -> str:
-    escaped = html.escape(name)
-    return re.sub(r"\b([BM]\.S\.) ", r"\1&nbsp;", escaped)
 
 
 TERM_NAME_RE = re.compile(r"^(Fall|Winter|Spring|Summer) (\d{4})(-\d{2})?$")
@@ -62,11 +56,11 @@ def _term_columns(
 
 
 def render_courses_section(
-    chart_name: str, attrs: dict[str, str], doc_dir: Path | None
+    chart_name: str, settings: dict[str, str], doc_dir: Path | None
 ) -> str:
     if doc_dir is None:
         raise ValueError(
-            f"Page uses <!-- courses:{chart_name} ... --> but --doc-dir was not provided"
+            f"Page uses <!-- courses:{chart_name} --> but --doc-dir was not provided"
         )
     json_path = doc_dir / f"courses_{chart_name}.json"
     if not json_path.is_file():
@@ -96,32 +90,16 @@ def render_courses_section(
     }
     line_styles = {name: f'style="{css}" ' for name, css in line_vars.items()}
 
-    degree = attrs.get("degree", "")
-    school = attrs.get("school", "")
-    school_url = attrs.get("school_url", "")
-    catalog_tpl = attrs.get("catalog", "")
-    focus = attrs.get("focus", "0,0")
-    title_attr = attrs.get("title", f"{chart_name.capitalize()} coursework flowchart")
+    catalog_tpl = settings.get("catalog", "")
+    focus = settings.get("focus", "0,0")
+    title_attr = settings.get("title", f"{chart_name.capitalize()} coursework flowchart")
 
     def catalog_href(code: str) -> str:
         if not catalog_tpl:
             return ""
         return catalog_tpl.replace("{code}", urllib.parse.quote(code))
 
-    # 1. Degree summary header
-    school_html = (
-        f'<a href="{html.escape(school_url, quote=True)}">{html.escape(school)}</a>'
-        if school_url
-        else html.escape(school)
-    )
-    degree_html = (
-        '<div class="degree-info">\n'
-        f'  <div class="degree-name">{_format_degree_name(degree)}</div>\n'
-        f'  <div class="degree-school">{school_html}</div>\n'
-        "</div>"
-    )
-
-    # 2. SVG edges layer
+    # 1. SVG edges layer
     course_group = {str(c["id"]): str(c["group"]) for c in courses}
     svg_parts: list[str] = []
     for edge in edges:
@@ -160,7 +138,7 @@ def render_courses_section(
         + "</svg>"
     )
 
-    # 3. Term columns and their labels, plus academic years for the zoomed-out view
+    # 2. Term columns and their labels, plus academic years for the zoomed-out view
     columns = _term_columns(terms, courses, width)
     years: dict[str, tuple[float, float]] = {}
     for term, (x0, x1) in zip(terms, columns):
@@ -190,7 +168,7 @@ def render_courses_section(
         )
     axis_html = f'<div class="fc-axis">{"".join(axis_nodes)}</div>'
 
-    # 4. Course cards
+    # 3. Course cards
     card_nodes: list[str] = []
     for course in courses:
         code = str(course["code"])
@@ -226,7 +204,7 @@ def render_courses_section(
             "</div>"
         )
 
-    # 5. Legend for the expanded view (card anatomy + edge key + category chips)
+    # 4. Legend for the expanded view (card anatomy + edge key + category chips)
     sample_card_html = (
         '<span class="fc-legend-card" aria-hidden="true">'
         '<span class="fc-legend-card-head">'
@@ -310,7 +288,7 @@ def render_courses_section(
         "</figure>"
     )
 
-    # 6. Collapsible course tables grouped by flowchart category
+    # 5. Collapsible course tables grouped by flowchart category
     by_group: dict[str, list[dict[str, Any]]] = {g["name"]: [] for g in groups}
     for course in courses:
         by_group.setdefault(course["group"], []).append(course)
@@ -356,13 +334,16 @@ def render_courses_section(
         + "\n</div>"
     )
 
-    return f"{degree_html}\n{flowchart_html}\n{tables_html}"
+    return f"{flowchart_html}\n{tables_html}"
 
 
-def expand_courses_placeholders(rendered_html: str, doc_dir: Path | None) -> str:
+def expand_courses_placeholders(
+    rendered_html: str, settings: dict[str, dict[str, str]], doc_dir: Path | None
+) -> str:
     def replace(match: re.Match[str]) -> str:
         chart_name = match.group(1)
-        attrs = parse_kv_attrs(match.group(2))
-        return render_courses_section(chart_name, attrs, doc_dir)
+        if chart_name not in settings:
+            raise ValueError(f"No [courses.{chart_name}] in the page's frontmatter")
+        return render_courses_section(chart_name, settings[chart_name], doc_dir)
 
     return COURSES_PLACEHOLDER_RE.sub(replace, rendered_html)

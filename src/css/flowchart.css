@@ -1,18 +1,5 @@
 /* Course flowcharts and tables, only on pages with a courses placeholder */
 
-/* Degree header */
-
-.degree-info {
-    margin: 0 0 1em;
-    line-height: 1.45;
-}
-
-@media (min-width: 48em) {
-    .degree-info {
-        margin-left: 4ch;
-    }
-}
-
 /* Flowcharts */
 
 .flowchart {
