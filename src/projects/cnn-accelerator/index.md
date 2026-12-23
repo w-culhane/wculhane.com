@@ -2,7 +2,7 @@
 title = "CNN accelerator"
 description = "RTL and HLS implementations of a CNN layer accelerator, with cycle-by-cycle figures of how they work."
 toc = true
-styles = ["viewer", "figures", "/projects/cnn-accelerator/cnn.css"]
+styles = ["viewer", "figures", "/projects/cnn-accelerator/cnn-palette.css", "/projects/cnn-accelerator/cnn.css"]
 +++
 
 # CNN accelerator

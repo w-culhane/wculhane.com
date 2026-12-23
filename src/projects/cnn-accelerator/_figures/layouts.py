@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-GAP, HEADER = 120, 300  # between and above the layouts
+HERE = Path(__file__).parent
 NAMES = {"rtl": "RTL", "hls": "HLS"}
 CLOCK = "clock"  # not in the table
 LABEL = (
@@ -25,11 +25,15 @@ def thousands(area: float) -> str:
 
 
 def render() -> str:
-    layouts = {version: json.loads((Path(__file__).parent / version / "layout.json").read_text(encoding="utf-8")) for version in NAMES}
-    width = sum(layout["w"] for layout in layouts.values()) + GAP
-    height = HEADER + max(layout["h"] for layout in layouts.values())
+    meta = json.loads((HERE / "meta.json").read_text(encoding="utf-8"))
+    gap = meta["layout"]["gap"]
+    header = meta["layout"]["header"]
+    zoom = meta["layout"]["zoom"]
+    layouts = {version: json.loads((HERE / version / "layout.json").read_text(encoding="utf-8")) for version in NAMES}
+    width = sum(layout["w"] for layout in layouts.values()) + gap
+    height = header + max(layout["h"] for layout in layouts.values())
     out = [
-        f'<svg class="chip" viewBox="0 0 {width} {height}" style="aspect-ratio:{width}/{height}" role="img" aria-label="{LABEL}">',
+        f'<svg class="chip" viewBox="0 0 {width} {height}" style="aspect-ratio:{width}/{height}" data-zoom="{zoom}" role="img" aria-label="{LABEL}">',
         f'<image href="/projects/cnn-accelerator/cnn-layouts.webp" width="{width}" height="{height}"/>',
     ]
     labels, left = [], 0
@@ -45,7 +49,7 @@ def render() -> str:
             + f'<rect width="{layout["w"]}" height="{layout["h"]}" class="die"/></g>'
         )
         labels.append(f'<text x="{left + 40}" y="{top - 80}">{NAMES[version]}</text>')
-        left += layout["w"] + GAP
+        left += layout["w"] + gap
     out += [*labels, "</svg>", BAR, '<table class="modules">', "<tr><td>Area (thousands of µm²)</td><th>RTL</th><th>HLS</th><th></th></tr>"]
     for rtl, hls in zip(*(layout["parts"] for layout in layouts.values())):
         name = rtl["name"]

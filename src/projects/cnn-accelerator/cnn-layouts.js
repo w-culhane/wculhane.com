@@ -1,7 +1,5 @@
 import { createViewer } from "/js/viewer.js";
 
-const PIXELS = 0.5; // in the picture for each unit of the figure, as in assets.py
-
 // Pointing at a part, in a layout or in the table, lights it up in both, and clicking keeps it
 // lit. The layouts can be panned and zoomed in the page or expanded.
 function build(host) {
@@ -28,6 +26,7 @@ function build(host) {
   }
 
   const full = root.getAttribute("viewBox").split(" ").map(Number);
+  const pixels = Number(root.dataset.zoom);
   const body = document.createElement("div");
   body.className = "body cells";
   const viewer = createViewer({
@@ -40,7 +39,7 @@ function build(host) {
     body,
     // The picture has a pixel for each step of the grid that cells are on, so it only needs
     // sharp edges once those pixels are larger than the ones on the screen.
-    onView: ({ unit }) => root.classList.toggle("sharp", unit * PIXELS < devicePixelRatio),
+    onView: ({ unit }) => root.classList.toggle("sharp", unit * pixels < devicePixelRatio),
     onExpand: () => body.append(table),
     onClose: () => bar.after(table),
   });

@@ -1,4 +1,4 @@
-/* The CNN accelerator's figures, after css/figures.css. assets.py also reads the colors here. */
+/* The CNN accelerator's figures, after css/figures.css and cnn-palette.css. */
 
 figure .pair {
     display: grid;
@@ -11,12 +11,6 @@ figure .pair img {
     object-fit: cover;
 }
 
-.gp-convolvers { fill: #00a888; background: #00a888; }
-.gp-image-rows { fill: #338ced; background: #338ced; }
-.gp-output { fill: #c9982a; background: #c9982a; }
-.gp-kernels-and-control { fill: #b665d6; background: #b665d6; }
-.gp-ReLU-and-pool { fill: #e76624; background: #e76624; }
-.gp-clock { fill: #dde4ec; background: #dde4ec; }
 .cells .cover { fill: none; pointer-events: all; cursor: pointer; shape-rendering: crispEdges; }
 .cells .focus .cover:not(.on) { fill: #000; fill-opacity: 0.75; }
 .cells .dragging .cover { cursor: inherit; }

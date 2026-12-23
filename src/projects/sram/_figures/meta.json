@@ -1,0 +1,44 @@
+{
+  "layerOrder": ["bpr", "contact", "gate", "m0", "m1", "m2", "m3"],
+  "colors": {
+    "layers": {
+      "bpr": { "fill": "#39424c", "swatch": "#39424c" },
+      "fin-n": { "fill": "#24795a", "swatch": "#35c48d" },
+      "fin-p": { "fill": "#8f3d6c", "swatch": "#ff8ac6" },
+      "gate": { "fill": "#d0563f", "swatch": "#d0563f" },
+      "dummy": { "fill": "#3b2420" },
+      "contact": { "fill": "#9a701c", "swatch": "#9a701c" },
+      "m0": { "fill": "#e3ae3b", "swatch": "#e3ae3b" },
+      "m1": { "fill": "#3f96f0", "swatch": "#3f96f0" },
+      "m2": { "fill": "#c07be0", "swatch": "#c07be0" },
+      "m3": { "fill": "#eef2f6", "swatch": "#eef2f6" }
+    },
+    "devices": {
+      "nmos": "#35c48d",
+      "pmos": "#ff8ac6"
+    },
+    "kinds": {
+      "writes": "#b3501a",
+      "reads": "#00806b",
+      "both": "#2468ad"
+    }
+  },
+  "blocks": {
+    "cell": { "label": "bit cells", "section": "bit-cell-matrix", "kind": "both" },
+    "row_decoder_write": { "label": "write row decoder", "section": "row-decoders", "kind": "writes" },
+    "row_decoder_read": { "label": "read row decoder", "section": "row-decoders", "kind": "reads" },
+    "full_write_col_decoder_power": { "label": "write columns", "section": "write-column-decoder", "kind": "writes" },
+    "full_read_col_decoder": { "label": "read columns", "section": "read-column-decoder", "kind": "reads" },
+    "dflipflop": { "label": "flip-flops", "section": "output-flip-flops", "kind": "reads" }
+  },
+  "circuits": {
+    "cell": { "height": 266, "types": true },
+    "matrix": { "height": 276, "types": false },
+    "row_decoder_write": { "height": 250, "types": true },
+    "full_write_col_decoder_power": { "height": 276, "types": true, "focus": ["WPn", "APn", "PUn", "WPt", "APt", "PUt"] },
+    "full_read_col_decoder": { "height": 226, "types": true, "focus": ["PRE", "INV", "MUX0"] },
+    "dflipflop": { "height": 190, "types": false },
+    "latch": { "height": 382, "types": true },
+    "inverter": { "height": 150, "types": true }
+  }
+}

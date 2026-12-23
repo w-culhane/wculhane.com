@@ -1,15 +1,5 @@
-/* The SRAM's figures, after css/figures.css. assets.py also reads the colors here. */
+/* The SRAM's figures, after css/figures.css and sram-palette.css. */
 
-.ly-bpr { fill: #39424c; background: #39424c; }
-.ly-fin-n { fill: #24795a; background: #35c48d; }
-.ly-fin-p { fill: #8f3d6c; background: #ff8ac6; }
-.ly-gate { fill: #d0563f; background: #d0563f; }
-.ly-dummy { fill: #3b2420; }
-.ly-contact { fill: #9a701c; background: #9a701c; }
-.ly-m0 { fill: #e3ae3b; background: #e3ae3b; }
-.ly-m1 { fill: #3f96f0; background: #3f96f0; }
-.ly-m2 { fill: #c07be0; background: #c07be0; }
-.ly-m3 { fill: #eef2f6; background: #eef2f6; }
 /* Edges go behind the fill, so touching shapes on a layer still join. */
 .layer path { stroke: #000; stroke-width: 9; paint-order: stroke; }
 .layer .ly-bpr,
@@ -19,10 +9,6 @@
 .layer .nmos,
 .layer .pmos,
 .layer .vias { stroke: none; }
-.layer .nmos { fill: #35c48d; }
-.layer .pmos { fill: #ff8ac6; }
-.key.nmos { background: #35c48d; }
-.key.pmos { background: #ff8ac6; }
 .types { margin: 0.75em 0 0; font-size: 0.8em; }
 .layer .vias { fill: #000; }
 
@@ -46,9 +32,6 @@
     stroke-linejoin: round;
     paint-order: stroke;
 }
-.writes { --kind: #b3501a; }
-.reads { --kind: #00806b; }
-.both { --kind: #2468ad; }
 .pick { cursor: pointer; }
 
 .legend {

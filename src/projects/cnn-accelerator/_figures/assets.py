@@ -8,9 +8,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageColor, ImageDraw
 
+HERE = Path(__file__).parent
 KERNEL = [-1, 0, 1, 0]  # each row of the horizontal edge kernel, which has four equal columns
-GAP, HEADER = 120, 300  # between and above the layouts, as in layouts.py
-ZOOM = 0.5  # pixels for each 0.1 µm
+
+
+def load_meta() -> dict:
+    return json.loads((HERE / "meta.json").read_text(encoding="utf-8"))
 
 
 def webp(image: Image.Image, quality: int | None = None) -> bytes:
@@ -30,13 +33,23 @@ def convolve(photo: Image.Image) -> Image.Image:
     return Image.fromarray(np.clip(128 + 2 * average, 0, 255).astype(np.uint8))
 
 
-def layouts() -> Image.Image:
+def cnn_palette_css(meta: dict) -> str:
+    """Palette rules generated from meta.json so CSS and layout rendering share one source of truth."""
+    lines = ["/* Generated from _figures/meta.json */"]
+    for name, color in meta["colors"].items():
+        lines.append(f".gp-{name} {{ fill: {color}; background: {color}; }}")
+    return "\n".join(lines) + "\n"
+
+
+def layouts(meta: dict) -> Image.Image:
     """The cells of both layouts at the same scale, which layouts.py puts labels on."""
-    css = (Path(__file__).parents[1] / "cnn.css").read_text(encoding="utf-8")
-    colors = dict(re.findall(r"^\.gp-(\S+) \{ fill: (#\w+);", css, re.M))
-    versions = [json.loads((Path(__file__).parent / f"{name}/layout.json").read_text(encoding="utf-8")) for name in ("rtl", "hls")]
-    width, height = sum(layout["w"] for layout in versions) + GAP, HEADER + max(layout["h"] for layout in versions)
-    image = Image.new("RGB", (round(width * ZOOM), round(height * ZOOM)))
+    gap = meta["layout"]["gap"]
+    header = meta["layout"]["header"]
+    zoom = meta["layout"]["zoom"]
+    colors = meta["colors"]
+    versions = [json.loads((HERE / f"{name}/layout.json").read_text(encoding="utf-8")) for name in ("rtl", "hls")]
+    width, height = sum(layout["w"] for layout in versions) + gap, header + max(layout["h"] for layout in versions)
+    image = Image.new("RGB", (round(width * zoom), round(height * zoom)))
     draw, left = ImageDraw.Draw(image), 0
     for layout in versions:
         top = height - layout["h"]
@@ -48,16 +61,18 @@ def layouts() -> Image.Image:
                 for box in re.findall(r"m(-?\d+) (-?\d+)h(\d+)v(\d+)", part[kind]):
                     dx, dy, across, down = map(int, box)
                     x, y = x + dx, y + dy
-                    draw.rectangle([x * ZOOM, y * ZOOM, (x + across) * ZOOM - 1, (y + down) * ZOOM - 1], fill=color)
-        left += layout["w"] + GAP
+                    draw.rectangle([x * zoom, y * zoom, (x + across) * zoom - 1, (y + down) * zoom - 1], fill=color)
+        left += layout["w"] + gap
     return image
 
 
 def files() -> dict[str, bytes]:
-    photo = Image.open(Path(__file__).parents[1] / "cnn-input-full.webp").convert("L")
+    meta = load_meta()
+    photo = Image.open(HERE.parent / "cnn-input-full.webp").convert("L")
     return {
+        "cnn-palette.css": cnn_palette_css(meta).encode(),
         "cnn-input.webp": webp(photo.resize((720, 720), Image.Resampling.LANCZOS), 80),
         "cnn-output.webp": webp(convolve(photo), 88),
-        "cnn-layouts.webp": webp(layouts()),
+        "cnn-layouts.webp": webp(layouts(meta)),
         "cnn-steps.json": (SIM / "cnn-steps.json").read_bytes(),
     }

@@ -1,8 +1,13 @@
-"""Files that the build makes from the SRAM layout, so that only what they are made from is committed."""
+"""Files that the build makes from the SRAM layout and metadata."""
 
 import json
-import re
 from pathlib import Path
+
+HERE = Path(__file__).parent
+
+
+def load_meta() -> dict:
+    return json.loads((HERE / "meta.json").read_text(encoding="utf-8"))
 
 
 def bounds(boxes: list[list[int]]) -> tuple[int, int, int, int]:
@@ -31,12 +36,12 @@ def sram_blocks(layout: dict) -> dict:
     }
 
 
-def sram_data() -> dict:
+def sram_data(meta: dict) -> dict:
     """The SRAM layout as sram-layout.js reads it: shapes are SVG paths, and nets are flat lists of layer, x, y, width, height."""
     # This file is the only copy, since the scripts that made it from the GDS are gone. Its shapes
     # are [x, y, width, height] in units of 0.5 nm.
-    layout = json.loads((Path(__file__).parent / "layout.json").read_text(encoding="utf-8"))
-    order = ["bpr", "contact", "gate", "m0", "m1", "m2", "m3"]  # LAYER_OF in sram-layout.js
+    layout = json.loads((HERE / "layout.json").read_text(encoding="utf-8"))
+    order = meta["layerOrder"]
     for layer in layout["layers"]:
         for key in layer.keys() - {"id", "name"}:
             layer[key] = "".join(f"M{x} {y}h{w}v{h}h-{w}z" for x, y, w, h in layer[key])
@@ -50,10 +55,48 @@ def sram_data() -> dict:
     return layout
 
 
-def sram_picture(layout: dict) -> str:
+def sram_palette_css(meta: dict) -> str:
+    """Palette rules generated from meta.json so CSS and SVG share one source of truth."""
+    colors = meta["colors"]
+    lines = ["/* Generated from _figures/meta.json */"]
+    for layer, spec in colors["layers"].items():
+        if "swatch" in spec:
+            lines.append(f".ly-{layer} {{ fill: {spec['fill']}; background: {spec['swatch']}; }}")
+        else:
+            lines.append(f".ly-{layer} {{ fill: {spec['fill']}; }}")
+    for device, color in colors["devices"].items():
+        lines.append(f".layer .{device} {{ fill: {color}; }}")
+        lines.append(f".key.{device} {{ background: {color}; }}")
+    for kind, color in colors["kinds"].items():
+        lines.append(f".{kind} {{ --kind: {color}; }}")
+    return "\n".join(lines) + "\n"
+
+
+def sram_meta_js(meta: dict) -> str:
+    """Shared SRAM block, layer, and circuit metadata generated from meta.json."""
+    layer_order = meta["layerOrder"]
+    kind = {name: spec["kind"] for name, spec in meta["blocks"].items()}
+    blocks = {name: [spec["label"], spec["section"]] for name, spec in meta["blocks"].items()}
+    heights = {name: spec["height"] for name, spec in meta["circuits"].items()}
+    focus = {name: spec["focus"] for name, spec in meta["circuits"].items() if "focus" in spec}
+    return (
+        "// Generated from _figures/meta.json\n"
+        f"export const LAYER_OF = {json.dumps(layer_order)};\n"
+        f"export const GATE = {layer_order.index('gate')};\n"
+        f"export const KIND = {json.dumps(kind)};\n"
+        f"export const BLOCKS = {json.dumps(blocks)};\n"
+        f"export const CIRCUIT_HEIGHT = {json.dumps(heights)};\n"
+        f"export const CIRCUIT_FOCUS = {json.dumps(focus)};\n"
+    )
+
+
+def sram_picture(layout: dict, meta: dict) -> str:
     """The SRAM layout with its blocks labeled, which sram-layout.js replaces with one that can be zoomed."""
-    css = (Path(__file__).parents[1] / "sram.css").read_text(encoding="utf-8")
-    colors = dict(re.findall(r"^(?:\.layer )?\.(ly-\S+|nmos|pmos|writes|reads|both) \{ (?:fill|--kind): (#\w+);", css, re.M))
+    colors = {
+        **{f"ly-{name}": spec["fill"] for name, spec in meta["colors"]["layers"].items()},
+        **meta["colors"]["devices"],
+        **meta["colors"]["kinds"],
+    }
     width, height = layout["w"], layout["h"]
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -60 {width + 120} {height + 120}" width="1344" height="570">'
@@ -71,28 +114,24 @@ def sram_picture(layout: dict) -> str:
         "</g><g font-family=\"ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace\" "
         'font-size="235" text-anchor="middle" fill="#fff">'
     )
-    for block, label, kind in (
-        ("cell", "bit cells", "both"),
-        ("row_decoder_write", "write row decoder", "writes"),
-        ("row_decoder_read", "read row decoder", "reads"),
-        ("full_write_col_decoder_power", "write columns", "writes"),
-        ("full_read_col_decoder", "read columns", "reads"),
-        ("dflipflop", "flip-flops", "reads"),
-    ):
+    for block, spec in meta["blocks"].items():
         left, top, w, h = layout["blocks"][block]
-        x, y, color = left + w / 2, top + h / 2, colors[kind]
+        x, y, color = left + w / 2, top + h / 2, colors[spec["kind"]]
         turn = f' transform="rotate(-90 {x} {y})"' if h > w else ""
         out.append(
             f'<rect x="{left + 15}" y="{top + 15}" width="{w - 30}" height="{h - 30}" fill="{color}" '
             f'fill-opacity=".8" stroke="{color}" stroke-width="22"/><text x="{x}" y="{y}" dominant-baseline="central" '
-            f'stroke="#000" stroke-width="60" stroke-linejoin="round" paint-order="stroke"{turn}>{label}</text>'
+            f'stroke="#000" stroke-width="60" stroke-linejoin="round" paint-order="stroke"{turn}>{spec["label"]}</text>'
         )
     return "".join([*out, "</g></svg>\n"])
 
 
 def files() -> dict[str, bytes]:
-    sram = sram_data()
+    meta = load_meta()
+    sram = sram_data(meta)
     return {
-        "sram-layout.svg": sram_picture(sram).encode(),
+        "sram-palette.css": sram_palette_css(meta).encode(),
+        "sram-meta.js": sram_meta_js(meta).encode(),
+        "sram-layout.svg": sram_picture(sram, meta).encode(),
         "sram-layout.json": json.dumps(sram, separators=(",", ":")).encode(),
     }

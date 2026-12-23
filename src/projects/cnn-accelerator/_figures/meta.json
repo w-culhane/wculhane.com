@@ -1,0 +1,15 @@
+{
+  "layout": {
+    "gap": 120,
+    "header": 300,
+    "zoom": 0.5
+  },
+  "colors": {
+    "convolvers": "#00a888",
+    "image-rows": "#338ced",
+    "output": "#c9982a",
+    "kernels-and-control": "#b665d6",
+    "ReLU-and-pool": "#e76624",
+    "clock": "#dde4ec"
+  }
+}

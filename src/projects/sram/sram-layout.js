@@ -1,26 +1,9 @@
 // The SRAM's layout, and the viewer for all of it
 import { clamp, el, svg } from "/js/dom.js";
 import { button, createViewer } from "/js/viewer.js";
+import { BLOCKS, GATE, KIND, LAYER_OF } from "./sram-meta.js";
 
-// Blocks are colored by whether they serve writes or reads.
-export const KIND = {
-  cell: "both",
-  row_decoder_write: "writes",
-  full_write_col_decoder_power: "writes",
-  row_decoder_read: "reads",
-  full_read_col_decoder: "reads",
-  dflipflop: "reads",
-};
-
-// The blocks in the layout picture. Each links to the section about it.
-export const BLOCKS = {
-  cell: ["bit cells", "bit-cell-matrix"],
-  row_decoder_write: ["write row decoder", "row-decoders"],
-  row_decoder_read: ["read row decoder", "row-decoders"],
-  full_write_col_decoder_power: ["write columns", "write-column-decoder"],
-  full_read_col_decoder: ["read columns", "read-column-decoder"],
-  dflipflop: ["flip-flops", "output-flip-flops"],
-};
+export { BLOCKS, GATE, KIND };
 
 // Wires with no name in the schematic are described without one.
 const UNNAMED = {
@@ -102,10 +85,6 @@ export function netRects(data, name) {
   const n = data.nets[name];
   return Array.from({ length: n.length / 5 }, (_, i) => n.slice(5 * i + 1, 5 * i + 5));
 }
-
-// Layer codes used by the nets.
-const LAYER_OF = ["bpr", "contact", "gate", "m0", "m1", "m2", "m3"];
-export const GATE = 2;
 
 // The topmost named net at a point, so the match is what the pointer appears to touch.
 export function netAt(data, x, y, slack, visible) {

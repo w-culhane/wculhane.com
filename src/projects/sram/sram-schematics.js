@@ -1,9 +1,8 @@
 // The schematics on the SRAM page, and the devices in each
 import { svg } from "/js/dom.js";
+import { CIRCUIT_FOCUS, CIRCUIT_HEIGHT } from "./sram-meta.js";
 
 // Schematic symbols. Coordinates are the center of each device.
-
-const HEIGHT = 276;
 
 class Schematic {
   constructor(h, label) {
@@ -76,7 +75,7 @@ class Schematic {
 }
 
 function bitCell() {
-  const s = new Schematic(266, "Schematic of the 8T bit cell: two cross-coupled inverters, two write access transistors, and a two-transistor read stack.");
+  const s = new Schematic(CIRCUIT_HEIGHT.cell, "Schematic of the 8T bit cell: two cross-coupled inverters, two write access transistors, and a two-transistor read stack.");
   s.fet("PL", 165, 95, "right", true);
   s.fet("NL", 165, 205, "right");
   s.fet("PR", 255, 95, "left", true);
@@ -104,7 +103,7 @@ function bitCell() {
 }
 
 function rowDecoder() {
-  const s = new Schematic(250, "Schematic of one write word line: a clocked PMOS pulls it up, three NMOS transistors pull it down, and a pass transistor connects it when writes are enabled.");
+  const s = new Schematic(CIRCUIT_HEIGHT.row_decoder_write, "Schematic of one write word line: a clocked PMOS pulls it up, three NMOS transistors pull it down, and a pass transistor connects it when writes are enabled.");
   s.fet("PU", 92, 74, "left", true);
   s.vdd(92, 54);
   s.net("CLK", "M50 74H62", [], [[46, 79, "end"]]);
@@ -124,7 +123,7 @@ function rowDecoder() {
 }
 
 function writeColumn() {
-  const s = new Schematic(HEIGHT, "Schematic of the write column decoder for one column: write data and its inverse each go through two pass gates to a bit line, which a PMOS pulls up when the column is not selected.");
+  const s = new Schematic(CIRCUIT_HEIGHT.full_write_col_decoder_power, "Schematic of the write column decoder for one column: write data and its inverse each go through two pass gates to a bit line, which a PMOS pulls up when the column is not selected.");
   for (const [y, name, side] of [[92, "WBLn0", "n"], [224, "WBL0", "t"]]) {
     s.net("DW0", `M44 ${y}H62`, [], [[40, y + 5, "end"]]);
     s.inverter(`I1${side}`, 76, y);
@@ -153,7 +152,7 @@ function writeColumn() {
 }
 
 function readColumn() {
-  const s = new Schematic(226, "Schematic of the read path for output bit 0: precharge, inverter, and two pass transistors that select column 0 or 2.");
+  const s = new Schematic(CIRCUIT_HEIGHT.full_read_col_decoder, "Schematic of the read path for output bit 0: precharge, inverter, and two pass transistors that select column 0 or 2.");
   s.fet("PRE", 110, 62, "left", true);
   s.vdd(110, 42);
   s.net("CLKn", "M66 62H80", [], [[62, 67, "end"]]);
@@ -171,7 +170,7 @@ function readColumn() {
 
 // Word lines run vertically and bit lines horizontally, as in the layout.
 function matrix() {
-  const s = new Schematic(HEIGHT, "Diagram of the bit cell matrix: eight word lines with four cells on each, joined by read and write word lines and three bit lines per column.");
+  const s = new Schematic(CIRCUIT_HEIGHT.matrix, "Diagram of the bit cell matrix: eight word lines with four cells on each, joined by read and write word lines and three bit lines per column.");
   const at = (row) => 98 + (7 - row) * 52;
   for (let row = 0; row < 8; row++) {
     const x = at(row);
@@ -196,7 +195,7 @@ function matrix() {
 }
 
 function flipFlop() {
-  const s = new Schematic(190, "Schematic of the flip-flop: two latches in series, enabled on opposite clock levels.");
+  const s = new Schematic(CIRCUIT_HEIGHT.dflipflop, "Schematic of the flip-flop: two latches in series, enabled on opposite clock levels.");
   for (const [key, x] of [["L1", 168], ["L2", 326]]) {
     s.device(key, x, 24, 82, 84, () => {
       s.at.append(svg("rect", { x, y: 24, width: 82, height: 84, class: "sch" }));
@@ -227,7 +226,7 @@ const NANDS = [
 ];
 
 function latch() {
-  const s = new Schematic(382, "Schematic of the latch: four NAND gates, each with two PMOS in parallel and two NMOS in series.");
+  const s = new Schematic(CIRCUIT_HEIGHT.latch, "Schematic of the latch: four NAND gates, each with two PMOS in parallel and two NMOS in series.");
   for (const [gate, x, y, a, b, [out, label], top] of NANDS) {
     const input = ([name, text], at, level) => s.net(name, `M${at - 34} ${level}H${at - 30}`, [], [[at - 38, level + 5, "end", text]]);
     const [upper, lower] = top === "A" ? [a, b] : [b, a];
@@ -249,7 +248,7 @@ function latch() {
 }
 
 function inverter() {
-  const s = new Schematic(150, "Schematic of an inverter: a PMOS to power and an NMOS to ground.");
+  const s = new Schematic(CIRCUIT_HEIGHT.inverter, "Schematic of an inverter: a PMOS to power and an NMOS to ground.");
   s.fet("P", 250, 45, "left", true);
   s.fet("N", 250, 105, "left");
   s.vdd(250, 25);
@@ -306,14 +305,14 @@ export const CIRCUITS = {
     label: "Layout of the write column decoder for one column",
     draw: writeColumn,
     note: "Column 0, one of four, in the copy next to the bit cells.",
-    focus: ["WPn", "APn", "PUn", "WPt", "APt", "PUt"],
+    focus: CIRCUIT_FOCUS.full_write_col_decoder_power,
     devices: { ...drivers("n"), ...drivers("t"), I2t: INVERTER },
   },
   full_read_col_decoder: {
     label: "Layout of the read column decoder for one column",
     draw: readColumn,
     note: "The path to output bit 0. Bit 1 uses columns 1 and 3.",
-    focus: ["PRE", "INV", "MUX0"],
+    focus: CIRCUIT_FOCUS.full_read_col_decoder,
     devices: {
       PRE: "precharge PMOS, 4 fins: on while the clock is high",
       INV: INVERTER,
