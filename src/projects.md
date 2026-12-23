@@ -18,17 +18,7 @@ without sense amplifiers.
 I designed the bit cell, matrix, and flip-flops, and did most of the integration and
 transistor sizing.
 
-<figure>
-  <div class="viz" id="sram-viewer" data-page="/projects/sram/">
-    <img src="/img/sram-layout.svg" width="1344" height="570" alt="Layout of the full SRAM, rotated a quarter turn, with the bit cell matrix in the center and column decoders at either end.">
-    <div class="flowchart-bar">
-      <button type="button" class="flowchart-btn" data-action="expand">expand</button>
-      <button type="button" class="flowchart-btn" data-action="fit" disabled>fit</button>
-      <output></output>
-      <button type="button" class="flowchart-btn" data-action="labels" aria-pressed="true">labels</button>
-    </div>
-  </div>
-</figure>
+<!-- figure:sram/viewer-preview -->
 
 ### [CNN accelerator](/projects/cnn-accelerator/) {2025–2026}
 
@@ -38,18 +28,7 @@ SystemVerilog, and then a year later in SystemC for HLS. The RTL version process
 1024×1024 image at one pixel per cycle. The HLS version is part of a RISC-V SoC and is
 263.6× faster than software on the same system.
 
-<figure class="viz" id="conv-demo">
-  <div class="controls">
-    <button type="button" aria-pressed="true">horizontal<span> edges</span></button>
-    <button type="button" aria-pressed="false">vertical<span> edges</span></button>
-    <button type="button" aria-pressed="false">sharpen</button>
-    <button type="button" aria-pressed="false">emboss</button>
-  </div>
-  <div class="pair">
-    <div class="stage"><img src="/img/cnn-input.webp" width="720" height="720" alt="Grayscale close-up of a cat's face." loading="lazy"></div>
-    <div class="stage"><img src="/img/cnn-output.webp" width="512" height="511" alt="The same photo as an edge map: fur, eyelids, and whiskers stand out against flat grey." loading="lazy"></div>
-  </div>
-</figure>
+<!-- figure:cnn/conv-demo-preview -->
 
 ### LC-3 processor verification {Fall 2026}
 
