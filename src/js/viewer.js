@@ -1,7 +1,7 @@
 // Pans and zooms an SVG in the page, or expanded in a dialog, by changing its viewBox.
 import { clamp, el } from "./dom.js";
 
-const ZOOM_STEP = 1.25;
+export const ZOOM_STEP = 1.25;
 const DRAG_THRESHOLD = 5;
 
 // Buttons shared by the flowcharts and the layout viewers
@@ -10,6 +10,197 @@ export function button(label, action, name) {
   if (name) b.setAttribute("aria-label", name);
   b.addEventListener("click", action);
   return b;
+}
+
+// Modal dialog with shared zoom controls, backdrop dismissal, and close button.
+export function createViewerDialog({
+  label,
+  title = "",
+  actual = false,
+  extraActions = [],
+  content = [],
+  onZoomOut = () => {},
+  onZoomIn = () => {},
+  onActual = () => {},
+  onFit = () => {},
+}) {
+  const percent = el("span", { className: "viewer-zoom" });
+  percent.setAttribute("aria-live", "polite");
+  const zoomOut = button("\u2212", onZoomOut, "Zoom out");
+  const zoomIn = button("+", onZoomIn, "Zoom in");
+  const actualBtn = actual ? button("1:1", onActual) : null;
+  const fit = button("fit", onFit);
+  const close = button("close", () => dialog.close());
+  const titleEl = el("span", { className: "viewer-dialog-title" }, title);
+  const controls = el(
+    "span",
+    { className: "viewer-controls" },
+    zoomOut,
+    percent,
+    zoomIn,
+    ...(actualBtn ? [actualBtn] : []),
+    fit
+  );
+  const dialog = el(
+    "dialog",
+    { className: "viewer-dialog" },
+    el(
+      "div",
+      { className: "viewer-dialog-bar" },
+      titleEl,
+      el("span", { className: "viewer-dialog-actions" }, controls, ...extraActions, close)
+    ),
+    ...content
+  );
+  dialog.setAttribute("aria-label", label);
+
+  let downOnBackdrop = false;
+  dialog.addEventListener("pointerdown", (e) => { downOnBackdrop = e.target === dialog; });
+  dialog.addEventListener("click", (e) => {
+    if (downOnBackdrop && e.target === dialog) dialog.close();
+    downOnBackdrop = false;
+  });
+
+  document.body.append(dialog);
+  return { dialog, titleEl, percent, buttons: { zoomOut, zoomIn, actual: actualBtn, fit, close } };
+}
+
+// Shared pointer drag, two-finger pinch, wheel zoom, and keyboard navigation.
+export function bindPanZoom(target, {
+  draggingClass = "dragging",
+  canDrag = () => true,
+  onDrag = () => {},
+  onPinch = () => {},
+  onGestureEnd = () => {},
+  wheelRequiresModifier = () => false,
+  wheelClamp = 120,
+  wheelSensitivity = 0.0025,
+  onWheelZoom = () => {},
+  panStep = 60,
+  canKey = () => true,
+  onKeyPan = () => {},
+  onZoomStep = () => {},
+  onFit = null,
+  onActual = null,
+  onExpand = null,
+} = {}) {
+  const pointers = new Map();
+  let dragged = false;
+  let dragging = false;
+  let pinching = false;
+  let origin = null;
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, size: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+  };
+
+  const onPointerDown = (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (!pointers.size) dragged = false;
+    origin = { x: e.clientX, y: e.clientY };
+    pointers.set(e.pointerId, origin);
+  };
+  const onPointerMove = (e) => {
+    const last = pointers.get(e.pointerId);
+    if (!last) return;
+    const now = { x: e.clientX, y: e.clientY };
+    if (pointers.size === 1) {
+      if (!dragging && Math.hypot(now.x - origin.x, now.y - origin.y) < DRAG_THRESHOLD) return;
+      dragged = true;
+      pointers.set(e.pointerId, now);
+      if (!canDrag()) return;
+      if (!dragging) {
+        dragging = true;
+        target.setPointerCapture(e.pointerId);
+        target.classList.add(draggingClass);
+      }
+      onDrag(now.x - last.x, now.y - last.y);
+    } else if (pointers.size === 2) {
+      const before = spread();
+      pointers.set(e.pointerId, now);
+      const after = spread();
+      dragged = true;
+      dragging = false;
+      pinching = true;
+      target.classList.remove(draggingClass);
+      onPinch({
+        factor: after.size / before.size,
+        dx: after.x - before.x,
+        dy: after.y - before.y,
+        clientX: after.x,
+        clientY: after.y,
+      });
+    }
+  };
+  const release = (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (pointers.size === 1) {
+      const [, pt] = [...pointers.entries()][0];
+      origin = { x: pt.x, y: pt.y };
+      dragging = false;
+      target.classList.remove(draggingClass);
+    } else if (!pointers.size) {
+      const wasDragging = dragging;
+      const wasPinching = pinching;
+      dragging = false;
+      pinching = false;
+      target.classList.remove(draggingClass);
+      onGestureEnd({ wasDragging, wasPinching });
+    }
+  };
+  const onPointerLeave = (e) => {
+    if (!target.hasPointerCapture(e.pointerId)) release(e);
+  };
+  const onDragStart = (e) => e.preventDefault();
+  const onWheel = (e) => {
+    if (wheelRequiresModifier() && !e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const lines = e.deltaMode === 1 ? 16 : 1;
+    const delta = clamp(e.deltaY * lines, -wheelClamp, wheelClamp);
+    onWheelZoom(Math.exp(-delta * wheelSensitivity), e.clientX, e.clientY);
+  };
+  const onKeyDown = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || !canKey(e)) return;
+    const step = {
+      ArrowLeft: [panStep, 0],
+      ArrowRight: [-panStep, 0],
+      ArrowUp: [0, panStep],
+      ArrowDown: [0, -panStep],
+    }[e.key];
+    if (step && canDrag()) onKeyPan(...step);
+    else if (e.key === "+" || e.key === "=") onZoomStep(ZOOM_STEP);
+    else if (e.key === "-" || e.key === "_") onZoomStep(1 / ZOOM_STEP);
+    else if (e.key === "0" && onFit) onFit();
+    else if (e.key === "1" && onActual) onActual();
+    else if ((e.key === "f" || e.key === "Enter") && onExpand) onExpand();
+    else return;
+    e.preventDefault();
+  };
+
+  target.addEventListener("pointerdown", onPointerDown);
+  target.addEventListener("pointermove", onPointerMove);
+  target.addEventListener("pointerup", release);
+  target.addEventListener("pointercancel", release);
+  target.addEventListener("pointerleave", onPointerLeave);
+  target.addEventListener("dragstart", onDragStart);
+  target.addEventListener("wheel", onWheel, { passive: false });
+  target.addEventListener("keydown", onKeyDown);
+
+  return {
+    get pressed() { return pointers.size > 0; },
+    get dragged() { return dragged; },
+    destroy() {
+      target.removeEventListener("pointerdown", onPointerDown);
+      target.removeEventListener("pointermove", onPointerMove);
+      target.removeEventListener("pointerup", release);
+      target.removeEventListener("pointercancel", release);
+      target.removeEventListener("pointerleave", onPointerLeave);
+      target.removeEventListener("dragstart", onDragStart);
+      target.removeEventListener("wheel", onWheel);
+      target.removeEventListener("keydown", onKeyDown);
+    },
+  };
 }
 
 // The figure (host) has buttons to expand and fit. Call showAll() once root is in the page.
@@ -113,18 +304,14 @@ export function createViewer({
     setView(limited([view[0] - dx * unit(), view[1] - dy * unit(), view[2], view[3]]));
   }
 
-  const percent = el("span", { className: "viewer-zoom" });
-  percent.setAttribute("aria-live", "polite");
-  const zoomOut = button("\u2212", () => zoomBy(1 / ZOOM_STEP), "Zoom out");
-  const zoomIn = button("+", () => zoomBy(ZOOM_STEP), "Zoom in");
-  const fit = button("fit", showAll);
-  const close = button("close", () => dialog.close());
-  const dialog = el("dialog", { className: "viewer-dialog" },
-    el("div", { className: "viewer-dialog-bar" },
-      el("span", { className: "viewer-dialog-title" }, title),
-      el("span", { className: "viewer-dialog-actions" },
-        el("span", { className: "viewer-controls" }, zoomOut, percent, zoomIn, fit), close)), body);
-  dialog.setAttribute("aria-label", label);
+  const { dialog, percent, buttons: { zoomOut, zoomIn, fit } } = createViewerDialog({
+    label,
+    title,
+    content: [body],
+    onZoomOut: () => zoomBy(1 / ZOOM_STEP),
+    onZoomIn: () => zoomBy(ZOOM_STEP),
+    onFit: showAll,
+  });
 
   // The bar in the page is part of the document, so that nothing moves when this loads.
   const [expand, fitHere] = ["expand", "fit"].map((name) => host.querySelector(`[data-action="${name}"]`));
@@ -147,80 +334,30 @@ export function createViewer({
     reshape();
     expand.focus({ preventScroll: true });
   });
-  let downOnBackdrop = false;
-  dialog.addEventListener("pointerdown", (e) => { downOnBackdrop = e.target === dialog; });
-  dialog.addEventListener("click", (e) => { if (downOnBackdrop && e.target === dialog) dialog.close(); });
 
-  const pointers = new Map();
-  let dragged = false;
-  let origin = null;
-  const spread = () => {
-    const [a, b] = [...pointers.values()];
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, size: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
-  };
   const fraction = (x, y) => {
     const at = root.getBoundingClientRect();
     return [(x - at.left) / at.width, (y - at.top) / at.height];
   };
 
-  root.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    if (!pointers.size) dragged = false;
-    origin = { x: e.clientX, y: e.clientY };
-    pointers.set(e.pointerId, origin);
+  const gestures = bindPanZoom(root, {
+    canDrag: () => root.classList.contains("zoomed"),
+    onDrag: (dx, dy) => panBy(dx, dy),
+    onPinch: ({ factor, dx, dy, clientX, clientY }) => {
+      panBy(dx, dy);
+      zoomBy(factor, ...fraction(clientX, clientY));
+    },
+    wheelRequiresModifier: () => !dialog.open,
+    onWheelZoom: (factor, clientX, clientY) => zoomBy(factor, ...fraction(clientX, clientY)),
+    onKeyPan: (dx, dy) => panBy(dx, dy),
+    onZoomStep: (factor) => zoomBy(factor),
+    onFit: showAll,
   });
-  root.addEventListener("pointermove", (e) => {
-    const last = pointers.get(e.pointerId);
-    if (!last) return;
-    const now = { x: e.clientX, y: e.clientY };
-    if (pointers.size === 1) {
-      if (!dragged && Math.hypot(now.x - origin.x, now.y - origin.y) < DRAG_THRESHOLD) return;
-      dragged = true;
-      pointers.set(e.pointerId, now);
-      if (!root.classList.contains("zoomed")) return;
-      if (!root.classList.contains("dragging")) root.setPointerCapture(e.pointerId);
-      root.classList.add("dragging");
-      panBy(now.x - last.x, now.y - last.y);
-    } else if (pointers.size === 2) {
-      const before = spread();
-      pointers.set(e.pointerId, now);
-      const after = spread();
-      dragged = true;
-      panBy(after.x - before.x, after.y - before.y);
-      zoomBy(after.size / before.size, ...fraction(after.x, after.y));
-    }
-  });
-  const release = (e) => {
-    pointers.delete(e.pointerId);
-    if (!pointers.size) root.classList.remove("dragging");
-  };
-  root.addEventListener("pointerup", release);
-  root.addEventListener("pointercancel", release);
-  root.addEventListener("pointerleave", (e) => { if (!root.hasPointerCapture(e.pointerId)) release(e); });
-  root.addEventListener("dragstart", (e) => e.preventDefault());
 
   root.addEventListener("dblclick", (e) => {
     if (canZoomAt(e)) zoomBy(2, ...fraction(e.clientX, e.clientY));
   });
-  // Plain scrolling moves the page, unless the figure is expanded.
-  root.addEventListener("wheel", (e) => {
-    if (!dialog.open && !e.ctrlKey && !e.metaKey) return;
-    e.preventDefault();
-    const lines = e.deltaMode === 1 ? 16 : 1;
-    zoomBy(Math.exp(-clamp(e.deltaY * lines, -120, 120) * 0.0025), ...fraction(e.clientX, e.clientY));
-  }, { passive: false });
-  root.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const step = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
-    if (step && root.classList.contains("zoomed")) panBy(...step);
-    else if (e.key === "+" || e.key === "=") zoomBy(ZOOM_STEP);
-    else if (e.key === "-") zoomBy(1 / ZOOM_STEP);
-    else if (e.key === "0") showAll();
-    else return;
-    e.preventDefault();
-  });
 
-  document.body.append(dialog);
   expand.disabled = false;
   new ResizeObserver(() => { if (root.clientWidth) reshape(); }).observe(root);
 
@@ -230,7 +367,7 @@ export function createViewer({
     showAll,
     refresh: () => setView(view),
     // Whether a pointer is down, and whether the last one that was down moved
-    get pressed() { return pointers.size > 0; },
-    get dragged() { return dragged; },
+    get pressed() { return gestures.pressed; },
+    get dragged() { return gestures.dragged; },
   };
 }

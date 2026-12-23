@@ -1,8 +1,7 @@
-import { clamp } from "./dom.js";
+import { clamp, el } from "./dom.js";
+import { ZOOM_STEP, bindPanZoom, createViewerDialog } from "./viewer.js";
 
 const STAGE_PAD = 6;
-const ZOOM_STEP = 1.25;
-const DRAG_THRESHOLD = 5;
 const LOD_CODE_MIN = 0.35;
 const LOD_FULL_MIN = 0.80;
 
@@ -108,11 +107,7 @@ const LOD_FULL_MIN = 0.80;
       this.tx = 0;
       this.ty = 0;
 
-      this.pointers = new Map();
-      this.dragCandidate = null;
-      this.dragging = false;
       this.suppressNextClick = false;
-      this.pinchStart = null;
       this._rafId = null;
 
       this._bindEvents();
@@ -312,17 +307,45 @@ const LOD_FULL_MIN = 0.80;
     }
 
     _bindEvents() {
-      this._onWheel = (e) => {
-        const shouldZoom = !this.wheelRequiresModifier || e.ctrlKey || e.metaKey;
-        if (!shouldZoom) return;
-        e.preventDefault();
-        const rect = this.stage.getBoundingClientRect();
-        const cx = e.clientX - rect.left;
-        const cy = e.clientY - rect.top;
-        const delta = clamp(-e.deltaY, -180, 180);
-        const factor = Math.exp(delta * 0.0045);
-        this.zoomAt(this.scale * factor, cx, cy, { immediate: false });
-      };
+      this._gestures = bindPanZoom(this.stage, {
+        draggingClass: "is-dragging",
+        onDrag: (dx, dy) => {
+          this.tx += dx;
+          this.ty += dy;
+          this._render(false);
+        },
+        onPinch: ({ factor, dx, dy, clientX, clientY }) => {
+          const rect = this.stage.getBoundingClientRect();
+          this.tx += dx;
+          this.ty += dy;
+          this.zoomAt(this.scale * factor, clientX - rect.left, clientY - rect.top, { immediate: false });
+        },
+        onGestureEnd: ({ wasDragging, wasPinching }) => {
+          if (wasDragging) {
+            this.suppressNextClick = true;
+            setTimeout(() => {
+              this.suppressNextClick = false;
+            }, 0);
+          }
+          if (wasDragging || wasPinching) {
+            this._render(true);
+          }
+        },
+        wheelRequiresModifier: () => this.wheelRequiresModifier,
+        wheelClamp: 180,
+        wheelSensitivity: 0.0045,
+        onWheelZoom: (factor, clientX, clientY) => {
+          const rect = this.stage.getBoundingClientRect();
+          this.zoomAt(this.scale * factor, clientX - rect.left, clientY - rect.top, { immediate: false });
+        },
+        panStep: 64,
+        canKey: (e) => !e.target.closest("a"),
+        onKeyPan: (dx, dy) => this.panBy(dx, dy),
+        onZoomStep: (factor) => this.zoomBy(factor),
+        onFit: () => this.fit(),
+        onActual: () => this.resetActual(),
+        onExpand: this.onExpand,
+      });
 
       this._onDblClick = (e) => {
         if (e.target.closest("a")) return;
@@ -378,152 +401,10 @@ const LOD_FULL_MIN = 0.80;
         }
       };
 
-      this._onPointerDown = (e) => {
-        if (e.button !== 0 && e.pointerType === "mouse") return;
-        this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-        if (this.pointers.size === 1) {
-          this.dragCandidate = {
-            pointerId: e.pointerId,
-            x: e.clientX,
-            y: e.clientY,
-            tx: this.tx,
-            ty: this.ty,
-          };
-          this.dragging = false;
-          this.pinchStart = null;
-        } else if (this.pointers.size === 2) {
-          this.dragCandidate = null;
-          this.dragging = false;
-          this.stage.classList.remove("is-dragging");
-          const pts = Array.from(this.pointers.values());
-          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-          const rect = this.stage.getBoundingClientRect();
-          this.pinchStart = {
-            dist: Math.max(1, dist),
-            scale: this.scale,
-            tx: this.tx,
-            ty: this.ty,
-            midX: (pts[0].x + pts[1].x) / 2 - rect.left,
-            midY: (pts[0].y + pts[1].y) / 2 - rect.top,
-          };
-        }
-      };
-
-      this._onPointerMove = (e) => {
-        if (!this.pointers.has(e.pointerId)) return;
-        this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-        if (this.pointers.size === 2 && this.pinchStart) {
-          const pts = Array.from(this.pointers.values());
-          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-          const rect = this.stage.getBoundingClientRect();
-          const curMidX = (pts[0].x + pts[1].x) / 2 - rect.left;
-          const curMidY = (pts[0].y + pts[1].y) / 2 - rect.top;
-          const nextScale = clamp(
-            this.pinchStart.scale * (dist / this.pinchStart.dist),
-            this.minScale,
-            this.maxScale
-          );
-          const ratio = nextScale / this.pinchStart.scale;
-          this.scale = nextScale;
-          this.tx = curMidX - (this.pinchStart.midX - this.pinchStart.tx) * ratio;
-          this.ty = curMidY - (this.pinchStart.midY - this.pinchStart.ty) * ratio;
-          this._scheduleRender(true);
-          return;
-        }
-
-        if (this.pointers.size === 1 && this.dragCandidate) {
-          const dx = e.clientX - this.dragCandidate.x;
-          const dy = e.clientY - this.dragCandidate.y;
-          if (!this.dragging) {
-            if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-            this.dragging = true;
-            this.stage.setPointerCapture(e.pointerId);
-            this.stage.classList.add("is-dragging");
-          }
-          this.tx = this.dragCandidate.tx + dx;
-          this.ty = this.dragCandidate.ty + dy;
-          this._render(false);
-        }
-      };
-
-      this._onPointerUp = (e) => {
-        const wasDragging = this.dragging;
-        const wasPinching = Boolean(this.pinchStart);
-        if (wasDragging) {
-          this.suppressNextClick = true;
-          setTimeout(() => {
-            this.suppressNextClick = false;
-          }, 0);
-        }
-        this.pointers.delete(e.pointerId);
-        if (this.pointers.size < 2) {
-          this.pinchStart = null;
-        }
-        if (this.pointers.size === 0) {
-          this.dragCandidate = null;
-          this.dragging = false;
-          this.stage.classList.remove("is-dragging");
-        } else if (this.pointers.size === 1) {
-          const [id, pt] = Array.from(this.pointers.entries())[0];
-          this.dragCandidate = {
-            pointerId: id,
-            x: pt.x,
-            y: pt.y,
-            tx: this.tx,
-            ty: this.ty,
-          };
-          this.dragging = false;
-        }
-        if (wasPinching || wasDragging) {
-          this._render(true);
-        }
-      };
-
-      this._onKeyDown = (e) => {
-        if (e.target.closest("a") || e.ctrlKey || e.metaKey || e.altKey) return;
-        const panStep = 64;
-        if (e.key === "+" || e.key === "=") {
-          e.preventDefault();
-          this.zoomBy(ZOOM_STEP);
-        } else if (e.key === "-" || e.key === "_") {
-          e.preventDefault();
-          this.zoomBy(1 / ZOOM_STEP);
-        } else if (e.key === "1") {
-          e.preventDefault();
-          this.resetActual();
-        } else if (e.key === "0") {
-          e.preventDefault();
-          this.fit();
-        } else if (e.key === "ArrowLeft") {
-          e.preventDefault();
-          this.panBy(panStep, 0);
-        } else if (e.key === "ArrowRight") {
-          e.preventDefault();
-          this.panBy(-panStep, 0);
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          this.panBy(0, panStep);
-        } else if (e.key === "ArrowDown") {
-          e.preventDefault();
-          this.panBy(0, -panStep);
-        } else if ((e.key === "f" || e.key === "Enter") && this.onExpand) {
-          e.preventDefault();
-          this.onExpand();
-        }
-      };
-
-      this.stage.addEventListener("wheel", this._onWheel, { passive: false });
       this.stage.addEventListener("dblclick", this._onDblClick);
       this.stage.addEventListener("click", this._onClickCapture, true);
       this.stage.addEventListener("pointerover", this._onPointerOver);
       this.stage.addEventListener("pointerout", this._onPointerOut);
-      this.stage.addEventListener("pointerdown", this._onPointerDown);
-      this.stage.addEventListener("pointermove", this._onPointerMove);
-      this.stage.addEventListener("pointerup", this._onPointerUp);
-      this.stage.addEventListener("pointercancel", this._onPointerUp);
-      this.stage.addEventListener("keydown", this._onKeyDown);
 
       if (typeof ResizeObserver === "function") {
         this._ro = new ResizeObserver(() => this.handleResize());
@@ -536,16 +417,11 @@ const LOD_FULL_MIN = 0.80;
         cancelAnimationFrame(this._rafId);
         this._rafId = null;
       }
-      this.stage.removeEventListener("wheel", this._onWheel);
+      this._gestures.destroy();
       this.stage.removeEventListener("dblclick", this._onDblClick);
       this.stage.removeEventListener("click", this._onClickCapture, true);
       this.stage.removeEventListener("pointerover", this._onPointerOver);
       this.stage.removeEventListener("pointerout", this._onPointerOut);
-      this.stage.removeEventListener("pointerdown", this._onPointerDown);
-      this.stage.removeEventListener("pointermove", this._onPointerMove);
-      this.stage.removeEventListener("pointerup", this._onPointerUp);
-      this.stage.removeEventListener("pointercancel", this._onPointerUp);
-      this.stage.removeEventListener("keydown", this._onKeyDown);
       if (this._ro) {
         this._ro.disconnect();
       }
@@ -553,43 +429,28 @@ const LOD_FULL_MIN = 0.80;
   }
 
   function createLightbox() {
-    const dialog = document.createElement("dialog");
-    dialog.className = "viewer-dialog";
-    dialog.setAttribute("aria-label", "Expanded coursework flowchart");
-    dialog.innerHTML = `
-      <div class="viewer-dialog-bar">
-        <span class="viewer-dialog-title"></span>
-        <span class="viewer-dialog-actions">
-          <span class="viewer-controls">
-            <button type="button" class="viewer-btn" data-action="zoom-out" aria-label="Zoom out">&minus;</button>
-            <span class="viewer-zoom" aria-live="polite">100%</span>
-            <button type="button" class="viewer-btn" data-action="zoom-in" aria-label="Zoom in">+</button>
-            <button type="button" class="viewer-btn" data-action="actual">1:1</button>
-            <button type="button" class="viewer-btn" data-action="fit">fit</button>
-          </span>
-          <span class="flowchart-links">
-            <a data-link="svg">SVG</a> &middot; <a data-link="pdf">PDF</a> &middot; <a data-link="source">SRC</a>
-          </span>
-          <button type="button" class="viewer-btn" data-action="close">close</button>
-        </span>
-      </div>
-      <div class="flowchart-dialog-stage" tabindex="0"></div>
-      <div class="flowchart-dialog-legend"></div>
-    `;
-    document.body.appendChild(dialog);
-
-    const titleEl = dialog.querySelector(".viewer-dialog-title");
-    const zoomLabel = dialog.querySelector(".viewer-zoom");
-    const svgLink = dialog.querySelector('[data-link="svg"]');
-    const pdfLink = dialog.querySelector('[data-link="pdf"]');
-    const sourceLink = dialog.querySelector('[data-link="source"]');
-    const stage = dialog.querySelector(".flowchart-dialog-stage");
-    const legendSlot = dialog.querySelector(".flowchart-dialog-legend");
+    const svgLink = el("a", { textContent: "SVG" });
+    const pdfLink = el("a", { textContent: "PDF" });
+    const sourceLink = el("a", { textContent: "SRC" });
+    const linksEl = el("span", { className: "flowchart-links" }, svgLink, " \u00b7 ", pdfLink, " \u00b7 ", sourceLink);
+    const stage = el("div", { className: "flowchart-dialog-stage", tabIndex: 0 });
+    const legendSlot = el("div", { className: "flowchart-dialog-legend" });
 
     let activeViewer = null;
     let activeScene = null;
     let pinnedGroup = null;
-    let pointerDownOnBackdrop = false;
+
+    const { dialog, titleEl, percent: zoomLabel, buttons } = createViewerDialog({
+      label: "Expanded coursework flowchart",
+      actual: true,
+      extraActions: [linksEl],
+      content: [stage, legendSlot],
+      onZoomOut: () => activeViewer?.zoomBy(1 / ZOOM_STEP),
+      onZoomIn: () => activeViewer?.zoomBy(ZOOM_STEP),
+      onActual: () => activeViewer?.resetActual(),
+      onFit: () => activeViewer?.fit(),
+    });
+    zoomLabel.textContent = "100%";
 
     function syncLegendHighlight(previewGroup = null) {
       const target = previewGroup || pinnedGroup;
@@ -601,12 +462,6 @@ const LOD_FULL_MIN = 0.80;
         btn.setAttribute("aria-pressed", isPinned ? "true" : "false");
         btn.classList.toggle("is-active", target !== null && btn.dataset.group === target);
       });
-    }
-
-    function close() {
-      if (dialog.open) {
-        dialog.close();
-      }
     }
 
     dialog.addEventListener("close", () => {
@@ -650,28 +505,6 @@ const LOD_FULL_MIN = 0.80;
       }
     });
 
-    dialog.addEventListener("pointerdown", (e) => {
-      pointerDownOnBackdrop = e.target === dialog;
-    });
-
-    dialog.addEventListener("click", (e) => {
-      if (pointerDownOnBackdrop && e.target === dialog) {
-        close();
-      }
-      pointerDownOnBackdrop = false;
-    });
-
-    dialog.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-action]");
-      if (!btn) return;
-      const action = btn.dataset.action;
-      if (action === "close") close();
-      else if (action === "zoom-in" && activeViewer) activeViewer.zoomBy(ZOOM_STEP);
-      else if (action === "zoom-out" && activeViewer) activeViewer.zoomBy(1 / ZOOM_STEP);
-      else if (action === "actual" && activeViewer) activeViewer.resetActual();
-      else if (action === "fit" && activeViewer) activeViewer.fit();
-    });
-
     return {
       open({ title, svgUrl, pdfUrl, sourceUrl, width, height, focus, sceneNode, legendNode }) {
         if (activeViewer) {
@@ -711,12 +544,7 @@ const LOD_FULL_MIN = 0.80;
           focus,
           zoomLabel,
           statusEl: dialogStatus,
-          buttons: {
-            zoomIn: dialog.querySelector('[data-action="zoom-in"]'),
-            zoomOut: dialog.querySelector('[data-action="zoom-out"]'),
-            actual: dialog.querySelector('[data-action="actual"]'),
-            fit: dialog.querySelector('[data-action="fit"]'),
-          },
+          buttons,
           wheelRequiresModifier: false,
           allowUpscaleFit: true,
         });
