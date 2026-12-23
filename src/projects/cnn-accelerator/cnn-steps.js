@@ -10,6 +10,9 @@ const all = (root, query) => [...root.querySelectorAll(query)];
     const delayAt = typeof delay === "function" ? delay : () => delay;
     let at = 0;
     let timer = 0;
+    // The figure starts partway through, so the first play goes back to the beginning unless
+    // the reader has already moved it. Some browsers also restore the slider after a reload.
+    let fresh = slider.value === slider.defaultValue;
 
     function go(to) {
       at = Math.max(0, Math.min(last, to));
@@ -25,6 +28,7 @@ const all = (root, query) => [...root.querySelectorAll(query)];
     function stop() {
       clearTimeout(timer);
       timer = 0;
+      fresh = false;
       play.setAttribute("aria-label", "Play");
     }
 
@@ -36,7 +40,8 @@ const all = (root, query) => [...root.querySelectorAll(query)];
         stop();
         return;
       }
-      if (at === last) go(0);
+      if (fresh || at === last) go(0);
+      fresh = false;
       play.setAttribute("aria-label", "Pause");
       const advance = () => {
         go(at + 1);
