@@ -21,6 +21,23 @@
         "type": "github"
       }
     },
+    "coursework": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795233327,
+        "narHash": "sha256-whXP6h8XMFXTAs3bc4v1cXBlOofUADGVdejt2vxdQJ8=",
+        "ref": "refs/heads/tonic",
+        "rev": "c0f85f8379acad22e58dec05c315d487f3d33b8e",
+        "shallow": true,
+        "type": "git",
+        "url": "ssh://git@github.com/w-culhane/work-sem-1-fall.git"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "ssh://git@github.com/w-culhane/work-sem-1-fall.git"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1797493581,
@@ -62,6 +79,7 @@
     "root": {
       "inputs": {
         "courses-flowchart": "courses-flowchart",
+        "coursework": "coursework",
         "nixpkgs": "nixpkgs",
         "resume": "resume"
       }

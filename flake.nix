@@ -13,6 +13,12 @@
       url = "git+ssh://git@github.com/w-culhane/resume.git?submodules=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # The RTL of the CNN accelerator, which the build simulates.
+    coursework = {
+      url = "git+ssh://git@github.com/w-culhane/work-sem-1-fall.git?shallow=1";
+      flake = false;
+    };
   };
 
   outputs =
@@ -21,6 +27,7 @@
       nixpkgs,
       courses-flowchart,
       resume,
+      coursework,
     }:
     let
       systems = [
@@ -79,6 +86,28 @@
             done
           '';
 
+      simulationFor =
+        pkgs:
+        pkgs.runCommandCC "wculhane-cnn-simulation"
+          {
+            nativeBuildInputs = [
+              pkgs.python3
+              pkgs.verilator
+              pkgs.imagemagick
+            ];
+          }
+          ''
+            python3 ${
+              pkgs.lib.fileset.toSource {
+                root = ./scripts/cnn;
+                fileset = pkgs.lib.fileset.unions [
+                  ./scripts/cnn/simulate.py
+                  ./scripts/cnn/tb.sv
+                ];
+              }
+            }/simulate.py ${coursework}/asic_fpga/project/srcs ${./src/img/cnn-input-full.webp} "$out"
+          '';
+
       pythonEnvFor =
         pkgs:
         pkgs.python3.withPackages (ps: [
@@ -93,6 +122,7 @@
           pythonEnv = pythonEnvFor pkgs;
           docs = docsFor pkgs;
           fonts = fontsFor pkgs;
+          simulation = simulationFor pkgs;
 
           site =
             pkgs.runCommand "wculhane-site"
@@ -112,7 +142,12 @@
               '';
         in
         {
-          inherit site docs fonts;
+          inherit
+            site
+            docs
+            fonts
+            simulation
+            ;
           default = site;
         }
       );
