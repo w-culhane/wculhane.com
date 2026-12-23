@@ -260,10 +260,11 @@ function buildViewer(host, data) {
     canZoomAt: (e) => !e.target.closest("[data-part]"),
   });
 
+  // A pinned net stays lit wherever the pointer goes, until a click pins another or none.
   function light(name) {
-    const on = name || pinned;
+    const on = pinned || name;
     const d = on ? netPath(data, on, visible) : "";
-    root.classList.toggle("tracing", Boolean(pinned && d) && !name);
+    root.classList.toggle("tracing", Boolean(pinned && d));
     trace.setAttribute("d", d);
     readout.textContent = on ? `${describeInFull(on)}${d ? "" : " (on hidden layers)"}` : "";
   }
