@@ -27,6 +27,7 @@ from .page import (
 )
 from .resume import expand_resume_placeholders
 from .sram import expand_sram_placeholders
+from .video import expand_video_placeholders
 
 DEFAULT_BASE_URL = "https://wculhane.com"
 DEFAULT_SITE_TITLE = "William Culhane"
@@ -123,6 +124,7 @@ def build_site(
             )
             rendered_body = expand_resume_placeholders(rendered_body, doc_dir)
             rendered_body = expand_sram_placeholders(rendered_body)
+            rendered_body = expand_video_placeholders(rendered_body, src_dir / "img")
             rendered_body = expand_figure_placeholders(rendered_body, figure_dir, figure_inputs)
             rendered_body = expand_player_placeholders(rendered_body)
 

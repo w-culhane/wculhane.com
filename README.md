@@ -20,7 +20,8 @@ Pushing to `tonic` deploys the site to GitHub Pages.
   is replaced with the `.svg` or `.html` of that name, or the output of `render()` in the `.py`.
   `assets.py` makes image and data files that pages load.
 - Other placeholders are filled in by the code in `scripts/sitegen/`: `courses:` (with settings in
-  the page's frontmatter), `resume:`, `player:`, `sram-map:`, and `sram-circuit:`.
+  the page's frontmatter), `resume:`, `player:`, `video:`, `sram-map:`,
+  and `sram-circuit:`.
 - `scripts/`: `build.py` builds the site with the code in `sitegen/`, and `cnn/` has scripts that
   make its data
 - `templates/`: the HTML around each page

@@ -67,10 +67,10 @@ I wrote the [motor control library](https://github.com/msudesigncpr/libmotorctrl
 which drives the three axes over Modbus, and most of the
 [operator interface and process control](https://github.com/msudesigncpr/slate-ui).
 
-<figure>
-  <video src="/img/colony-picking.mp4" poster="/img/colony-picking.webp" width="1280" height="720" controls muted loop playsinline preload="none" aria-label="A needle descends into a petri dish and touches two bacterial colonies, one after the other."></video>
-  <figcaption>Picking two colonies (stabilized, no sound).</figcaption>
-</figure>
+<!-- video:colony-picking
+  caption="Picking two colonies (stabilized, no sound)."
+  label="A needle descends into a petri dish and touches two bacterial colonies, one after the other."
+-->
 
 <script type="module" src="/js/sram-layout.js"></script>
 <script type="module" src="/js/cnn.js"></script>
