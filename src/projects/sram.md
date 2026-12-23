@@ -31,7 +31,7 @@ three address bits go to the row decoder, which selects one of eight word lines,
 the lowest bit goes to the column decoder, which selects one of the two words on that
 line. Output data is held in a pair of flip-flops.
 
-<figure class="sram-map" data-lit=""><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
+<!-- sram-map -->
 
 This map is arranged like the layout and is repeated in the sections below to show
 where each component fits. Write data comes in from the left through the write column
@@ -53,21 +53,14 @@ and the bit lines are horizontal.
 
 ## Bit cell
 
-<figure class="sram-map" data-lit="cell"><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
+<!-- sram-map: cell -->
 
 We used a standard 8T bit cell since it has separate bit lines for reading and writing.
 Reads go through a two-transistor stack that doesn't disturb the stored value, which
 makes it more stable than a 6T cell. The write access transistors (M4 and M5) were
 doubled to four fins to improve write speed.
 
-<figure class="viz circuit" data-part="cell">
-<div class="linked">
-<svg class="chip" viewBox="7647 1245 997 554"></svg>
-<svg class="fig schematic" viewBox="0 0 500 266"></svg>
-</div>
-<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
-<output>The cell at word line 0, column 0.</output>
-</figure>
+<!-- sram-circuit: cell "The cell at word line 0, column 0." -->
 
 <noscript>
 <figure>
@@ -77,23 +70,17 @@ doubled to four fins to improve write speed.
 
 ## Bit cell matrix
 
-<figure class="sram-map" data-lit="matrix"><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
+<!-- sram-map: matrix -->
 
 The matrix is eight rows of four cells. Each row shares a read and a write word line,
 and each column shares a read bit line and a pair of write bit lines. Since a word is
 only two bits, each row holds two words.
 
-<figure class="viz circuit" data-part="matrix">
-<div class="linked">
-<svg class="chip" viewBox="1932 1245 6695 1814"></svg>
-<svg class="fig schematic" viewBox="0 0 500 276"></svg>
-</div>
-<output>All 32 cells.</output>
-</figure>
+<!-- sram-circuit: matrix "All 32 cells." -->
 
 ## Row decoders
 
-<figure class="sram-map" data-lit="row_decoder_write row_decoder_read"><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
+<!-- sram-map: row_decoder_write row_decoder_read -->
 
 Both row decoders use a NOR decoder style, where a series of NMOS transistors pull each
 word line to ground unless it is selected. A clocked PMOS pulls up the line that is
@@ -102,64 +89,37 @@ write enable, along with an NMOS that holds the line low when writes are disable
 Write word lines rise when the clock goes low, and read word lines rise when it goes
 high.
 
-<figure class="viz circuit" data-part="row_decoder_write">
-<div class="linked">
-<svg class="chip" viewBox="7547 517 1199 666"></svg>
-<svg class="fig schematic" viewBox="0 0 500 250"></svg>
-</div>
-<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
-<output>Write word line 0, one of eight. The others use the inverse of some address bits.</output>
-</figure>
+<!-- sram-circuit: row_decoder_write "Write word line 0, one of eight. The others use the inverse of some address bits." -->
 
 ## Write column decoder
 
-<figure class="sram-map" data-lit="full_write_col_decoder_power"><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
+<!-- sram-map: full_write_col_decoder_power -->
 
 The write column decoder connects the write data to the correct bit lines based on the
 lowest write address bit. The bit lines that aren't selected are pulled to
 V<sub>DD</sub>.
 
-<figure class="viz circuit" data-part="full_write_col_decoder_power">
-<div class="linked">
-<svg class="chip" viewBox="970 1264 1081 601"></svg>
-<svg class="fig schematic" viewBox="0 0 500 276"></svg>
-</div>
-<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
-<output>Column 0, one of four, in the copy next to the bit cells.</output>
-</figure>
+<!-- sram-circuit: full_write_col_decoder_power "Column 0, one of four, in the copy next to the bit cells." -->
 
 ## Read column decoder
 
-<figure class="sram-map" data-lit="full_read_col_decoder"><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
+<!-- sram-map: full_read_col_decoder -->
 
 The read bit lines are precharged while the clock is high. The bit cell reads out the
 inverse of the stored value, so each bit line goes through an inverter before a pass
 transistor mux connects the selected pair to the output flip-flops. There are no sense
 amplifiers.
 
-<figure class="viz circuit" data-part="full_read_col_decoder">
-<div class="linked">
-<svg class="chip" viewBox="8325 1273 896 498"></svg>
-<svg class="fig schematic" viewBox="0 0 500 226"></svg>
-</div>
-<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
-<output>The path to output bit 0. Bit 1 uses columns 1 and 3.</output>
-</figure>
+<!-- sram-circuit: full_read_col_decoder "The path to output bit 0. Bit 1 uses columns 1 and 3." -->
 
 ## Output flip-flops
 
-<figure class="sram-map" data-lit="dflipflop"><svg class="fig map" viewBox="0 0 324 196"></svg></figure>
+<!-- sram-map: dflipflop -->
 
 Each output bit has a flip-flop, which is made of two latches that are open on opposite
 clock levels. This means the output only changes on the rising edge.
 
-<figure class="viz circuit" data-part="dflipflop">
-<div class="linked">
-<svg class="chip" viewBox="8178 937 2257 1254"></svg>
-<svg class="fig schematic" viewBox="0 0 500 190"></svg>
-</div>
-<output>Output bit 0, one of two.</output>
-</figure>
+<!-- sram-circuit: dflipflop "Output bit 0, one of two." -->
 
 ### Latch
 
@@ -167,28 +127,14 @@ Each latch is made of four NAND gates. While E is 1, the two on the left pull ei
 or Rn low depending on D, which sets or resets the pair on the right. While E is 0, Sn
 and Rn are both 1, so the pair holds its value.
 
-<figure class="viz circuit" data-part="latch">
-<div class="linked">
-<svg class="chip" viewBox="8783 1609 1048 582"></svg>
-<svg class="fig schematic" viewBox="0 0 500 382"></svg>
-</div>
-<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
-<output>The first latch of output bit 0.</output>
-</figure>
+<!-- sram-circuit: latch "The first latch of output bit 0." -->
 
 ### Inverter
 
 The latch enables come from the clock through two inverters, so one latch closes as the
 other opens. The inverters in the column decoders use the same transistor sizes.
 
-<figure class="viz circuit" data-part="inverter">
-<div class="linked">
-<svg class="chip" viewBox="8928 1441 443 246"></svg>
-<svg class="fig schematic" viewBox="0 0 500 150"></svg>
-</div>
-<div class="controls types"><span class="legend"><span class="key nmos"></span>NMOS</span><span class="legend"><span class="key pmos"></span>PMOS</span></div>
-<output>The first clock inverter of output bit 0.</output>
-</figure>
+<!-- sram-circuit: inverter "The first clock inverter of output bit 0." -->
 
 ## Read and write timing
 
