@@ -17,6 +17,8 @@ CODE_DIR = Path(__file__).parent
 def _load_build_site() -> Any:
     """Import the generator again so that edits to it apply without a restart."""
     for name in list(sys.modules):
+        if name == __name__:
+            continue
         if name == __package__ or name.startswith(f"{__package__}."):
             del sys.modules[name]
     return importlib.import_module(f"{__package__}.build").build_site
@@ -60,12 +62,9 @@ def serve_site(
     site_title: str,
     doc_dir: Path | None = None,
     font_dir: Path | None = None,
-    sim_dir: Path | None = None,
     inputs: dict[str, Path] | None = None,
 ) -> int:
     figure_inputs: dict[str, Path] = dict(inputs or {})
-    if sim_dir is not None and "sim" not in figure_inputs:
-        figure_inputs["sim"] = sim_dir
 
     with tempfile.TemporaryDirectory(prefix="wculhane-site-") as tmp_root_str:
         tmp_root = Path(tmp_root_str)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup
@@ -77,7 +78,6 @@ def build_site(
     dst_dir: Path,
     doc_dir: Path | None = None,
     font_dir: Path | None = None,
-    sim_dir: Path | None = None,
     inputs: dict[str, Path] | None = None,
     base_url: str = DEFAULT_BASE_URL,
     site_title: str = DEFAULT_SITE_TITLE,
@@ -100,8 +100,7 @@ def build_site(
     )
     md = create_markdown()
     figure_inputs: dict[str, Path] = dict(inputs or {})
-    if sim_dir is not None and "sim" not in figure_inputs:
-        figure_inputs["sim"] = sim_dir
+    plugin_cache: dict[Path, dict[str, Any]] = {}
     fonts = [name for name in PRELOAD_FONTS if font_dir and (font_dir / name).is_file()]
 
     if dst_dir.exists():
@@ -139,7 +138,9 @@ def build_site(
             )
             rendered_body = expand_resume_placeholders(rendered_body, doc_dir)
             rendered_body = expand_video_placeholders(rendered_body, src_dir / "media")
-            rendered_body = expand_figure_placeholders(rendered_body, src_file.parent, figure_inputs)
+            rendered_body = expand_figure_placeholders(
+                rendered_body, src_file.parent, figure_inputs, plugin_cache=plugin_cache
+            )
             rendered_body = expand_player_placeholders(rendered_body)
 
             page_title = str(frontmatter.get("title") or "").strip()
@@ -230,10 +231,10 @@ def build_site(
             if cached is not None and cached[0] == fingerprint:
                 generated = cached[1]
             else:
-                generated = call_plugin(assets, "files", figure_inputs)
+                generated = call_plugin(assets, "files", figure_inputs, plugin_cache=plugin_cache)
                 asset_cache[assets] = (fingerprint, generated)
         else:
-            generated = call_plugin(assets, "files", figure_inputs)
+            generated = call_plugin(assets, "files", figure_inputs, plugin_cache=plugin_cache)
         for name, data in generated.items():
             claim_output(page_dir / name, str(assets.relative_to(src_dir))).write_bytes(data)
 

@@ -20,10 +20,20 @@ PLAYER_PLACEHOLDER_RE = re.compile(r"<!--\s*player:\s*(.*?)\s*-->")
 
 
 def call_plugin(
-    script: Path, func_name: str, inputs: dict[str, Path], **kwargs: Any
+    script: Path,
+    func_name: str,
+    inputs: dict[str, Path],
+    plugin_cache: dict[Path, dict[str, Any]] | None = None,
+    **kwargs: Any,
 ) -> Any:
     """Run a figure or assets script and invoke `func_name`, passing `inputs` if declared."""
-    namespace = runpy.run_path(str(script))
+    key = script.resolve()
+    if plugin_cache is not None and key in plugin_cache:
+        namespace = plugin_cache[key]
+    else:
+        namespace = runpy.run_path(str(script))
+        if plugin_cache is not None:
+            plugin_cache[key] = namespace
     func = namespace[func_name]
     params = inspect.signature(func).parameters
     if "inputs" in params and "inputs" not in kwargs:
@@ -32,7 +42,10 @@ def call_plugin(
 
 
 def expand_figure_placeholders(
-    rendered_html: str, page_dir: Path, inputs: dict[str, Path]
+    rendered_html: str,
+    page_dir: Path,
+    inputs: dict[str, Path],
+    plugin_cache: dict[Path, dict[str, Any]] | None = None,
 ) -> str:
     def replace(match: re.Match[str]) -> str:
         base = page_dir / match.group(1)
@@ -44,7 +57,7 @@ def expand_figure_placeholders(
                 return path.read_text(encoding="utf-8").rstrip("\n")
         script = base.with_suffix(".py")
         if script.is_file():
-            return call_plugin(script, "render", inputs, **values)
+            return call_plugin(script, "render", inputs, plugin_cache=plugin_cache, **values)
         raise FileNotFoundError(f"Figure not found: {base}.svg, .html or .py")
 
     return FIGURE_PLACEHOLDER_RE.sub(replace, rendered_html)

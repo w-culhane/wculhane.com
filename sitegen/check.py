@@ -56,7 +56,7 @@ class _HtmlInspector(HTMLParser):
             self._in_title = True
             self._title_chunks = []
 
-        for attr_name in ("href", "src"):
+        for attr_name in ("href", "src", "poster"):
             if attr_name in attr_map and attr_map[attr_name]:
                 self.result.links.append((attr_name, attr_map[attr_name]))
 
@@ -112,8 +112,6 @@ def check_site(
     default_required = [
         "index.html",
         "404.html",
-        "courses/index.html",
-        "courses.html",
         "css/style.css",
         "robots.txt",
         "sitemap.xml",

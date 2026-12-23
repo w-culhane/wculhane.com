@@ -376,6 +376,75 @@ class TestBuildAndCheck(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_site(src, TEMPLATE_DIR, dst)
 
+    def test_plugin_cache_per_build(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            dst = root / "dst"
+            loads = root / "loads.txt"
+            self._make_minimal_site(src)
+
+            figs = src / "demo" / "_figures"
+            figs.mkdir(parents=True)
+            (figs / "item.py").write_text(
+                "from pathlib import Path\n"
+                f"LOADS = Path({str(loads)!r})\n"
+                "count = int(LOADS.read_text()) if LOADS.exists() else 0\n"
+                "LOADS.write_text(str(count + 1))\n"
+                "def render(label='x'):\n"
+                "    return f'<span>{label}</span>'\n",
+                encoding="utf-8",
+            )
+            (src / "demo" / "index.md").write_text(
+                '# Demo\n\n<!-- figure:_figures/item label="a" -->\n\n<!-- figure:_figures/item label="b" -->\n',
+                encoding="utf-8",
+            )
+
+            build_site(src, TEMPLATE_DIR, dst)
+            self.assertEqual(loads.read_text(), "1")
+            html_out = (dst / "demo" / "index.html").read_text(encoding="utf-8")
+            self.assertIn("<span>a</span>", html_out)
+            self.assertIn("<span>b</span>", html_out)
+
+            # A subsequent build re-executes the plugin module
+            build_site(src, TEMPLATE_DIR, dst)
+            self.assertEqual(loads.read_text(), "2")
+
+    def test_check_poster_and_minimal_without_courses(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            dst = root / "dst"
+            tpl = root / "templates"
+            tpl.mkdir()
+            (tpl / "base.html").write_text(
+                '<!DOCTYPE html><html><head><meta charset="utf-8">'
+                "<title>{{ title }}</title></head><body>{{ content }}</body></html>\n",
+                encoding="utf-8",
+            )
+            (src / "css").mkdir(parents=True)
+            (src / "css" / "style.css").write_text("body{}\n", encoding="utf-8")
+            (src / "robots.txt").write_text("user-agent: *\n", encoding="utf-8")
+            (src / "index.md").write_text("# Home\n", encoding="utf-8")
+            (src / "404.md").write_text(
+                '+++\noutput = "404.html"\nsitemap = false\nnoindex = true\n+++\n\n# 404\n',
+                encoding="utf-8",
+            )
+
+            build_site(src, tpl, dst)
+            self.assertEqual(check_site(dst), [])
+            self.assertTrue(
+                any("courses/index.html" in e for e in check_site(dst, required_files=["courses/index.html"]))
+            )
+
+            (src / "index.md").write_text(
+                '# Home\n\n<video poster="/missing.webp"></video>\n',
+                encoding="utf-8",
+            )
+            build_site(src, tpl, dst)
+            errors = check_site(dst)
+            self.assertTrue(any("poster='/missing.webp'" in e for e in errors))
+
 
 if __name__ == "__main__":
     unittest.main()

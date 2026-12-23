@@ -11,7 +11,7 @@ from .check import check_site
 from .serve import serve_site
 
 
-def _parse_inputs(raw_inputs: list[str], sim_dir: Path | None) -> dict[str, Path]:
+def _parse_inputs(raw_inputs: list[str]) -> dict[str, Path]:
     inputs: dict[str, Path] = {}
     for item in raw_inputs:
         if "=" not in item:
@@ -20,8 +20,6 @@ def _parse_inputs(raw_inputs: list[str], sim_dir: Path | None) -> dict[str, Path
         if not key:
             raise SystemExit(f"Invalid --input value (empty name): {item!r}")
         inputs[key] = Path(value)
-    if sim_dir is not None and "sim" not in inputs:
-        inputs["sim"] = sim_dir
     return inputs
 
 
@@ -33,7 +31,6 @@ def main(argv: list[str] | None = None) -> int:
     p_build.add_argument("--src", type=Path, default=Path("src"))
     p_build.add_argument("--doc-dir", type=Path, default=None)
     p_build.add_argument("--font-dir", type=Path, default=None)
-    p_build.add_argument("--sim-dir", type=Path, default=None)
     p_build.add_argument(
         "--input",
         dest="inputs",
@@ -61,7 +58,6 @@ def main(argv: list[str] | None = None) -> int:
     p_serve.add_argument("--src", type=Path, default=Path("src"))
     p_serve.add_argument("--doc-dir", type=Path, default=None)
     p_serve.add_argument("--font-dir", type=Path, default=None)
-    p_serve.add_argument("--sim-dir", type=Path, default=None)
     p_serve.add_argument(
         "--input",
         dest="inputs",
@@ -85,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
             dst_dir=args.dst,
             doc_dir=args.doc_dir,
             font_dir=args.font_dir,
-            inputs=_parse_inputs(args.inputs, args.sim_dir),
+            inputs=_parse_inputs(args.inputs),
             base_url=args.base_url,
             site_title=args.site_title,
         )
@@ -115,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
             site_title=args.site_title,
             doc_dir=args.doc_dir,
             font_dir=args.font_dir,
-            inputs=_parse_inputs(args.inputs, args.sim_dir),
+            inputs=_parse_inputs(args.inputs),
         )
 
     return 2

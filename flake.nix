@@ -42,7 +42,9 @@
       siteBaseUrl = "https://wculhane.com";
       siteTitle = "William Culhane";
 
-      requiredDocs = [
+      requiredFiles = [
+        "courses/index.html"
+        "courses.html"
         "doc/resume.pdf"
         "doc/courses_grad.pdf"
         "doc/courses_grad.svg"
@@ -177,7 +179,7 @@
 
           requireFlags = pkgs.lib.concatMapStringsSep " " (
             f: "--require-file ${pkgs.lib.escapeShellArg f}"
-          ) requiredDocs;
+          ) requiredFiles;
         in
         {
           site =
