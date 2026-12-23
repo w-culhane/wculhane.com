@@ -1,5 +1,5 @@
 +++
-description = "Hardware and software projects by William Culhane: a full-custom SRAM, a Navidrome client, and a colony-picking robot."
+description = "Hardware and software projects by William Culhane: a full-custom SRAM, processor verification, a Navidrome client, and a colony-picking robot."
 +++
 
 # Projects
@@ -28,6 +28,20 @@ transistor sizing.
     </div>
   </div>
 </figure>
+
+<h3 id="lc-3-processor-verification">LC-3 processor verification <span class="date">Fall 2026</span></h3>
+
+A UVM environment for a pipelined LC-3 processor, built with the UVM Framework by a
+team of five for a verification course. Each of the six stages has a
+scoreboard and reference model, and two more scoreboards check instruction
+fetches and data memory accesses. The regression covers all 12 implemented
+opcodes and 37,448 operand encodings. Among the bugs we found, the controller
+doesn't always wait for a slow instruction fetch, so the previous instruction
+can run twice.
+
+I set up the environment structure and the coverage and test plan flow, fixed
+scoreboard timing in several stages, and sped up the regression by splitting
+the operand sweep into parallel jobs.
 
 ## Software
 
