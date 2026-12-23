@@ -281,7 +281,11 @@ let layoutPromise = null;
 export function loadLayout() {
   if (!layoutPromise) {
     layoutPromise = fetch("/projects/sram/sram-layout.json")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))));
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
+      .catch((error) => {
+        layoutPromise = null;
+        throw error;
+      });
   }
   return layoutPromise;
 }

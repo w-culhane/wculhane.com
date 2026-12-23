@@ -1,6 +1,6 @@
 // The schematics on the SRAM page, and the devices in each
 import { svg } from "/js/dom.js";
-import { CIRCUIT_FOCUS, CIRCUIT_HEIGHT } from "./sram-meta.js";
+import { CIRCUIT_HEIGHT } from "./sram-meta.js";
 
 // Schematic symbols. Coordinates are the center of each device.
 
@@ -305,14 +305,12 @@ export const CIRCUITS = {
     label: "Layout of the write column decoder for one column",
     draw: writeColumn,
     note: "Column 0, one of four, in the copy next to the bit cells.",
-    focus: CIRCUIT_FOCUS.full_write_col_decoder_power,
     devices: { ...drivers("n"), ...drivers("t"), I2t: INVERTER },
   },
   full_read_col_decoder: {
     label: "Layout of the read column decoder for one column",
     draw: readColumn,
     note: "The path to output bit 0. Bit 1 uses columns 1 and 3.",
-    focus: CIRCUIT_FOCUS.full_read_col_decoder,
     devices: {
       PRE: "precharge PMOS, 4 fins: on while the clock is high",
       INV: INVERTER,

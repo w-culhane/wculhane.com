@@ -7,17 +7,6 @@ import { CIRCUITS } from "./sram-schematics.js";
 
 const flat = (list) => Array.from({ length: list.length / 4 }, (_, i) => list.slice(4 * i, 4 * i + 4));
 
-function bounds(rects) {
-  const x = Math.min(...rects.map((r) => r[0]));
-  const y = Math.min(...rects.map((r) => r[1]));
-  return [
-    x,
-    y,
-    Math.max(...rects.map((r) => r[0] + r[2])) - x,
-    Math.max(...rects.map((r) => r[1] + r[3])) - y,
-  ];
-}
-
 // A small map of the blocks, arranged as in the layout. light() fills in the ones named,
 // where "cell" is a single bit cell and "matrix" is all of them.
 // "access" is all of them too, but leaves out the wires that the other blocks don't use.
@@ -121,20 +110,7 @@ function buildCircuit(host, data) {
   const id = host.dataset.part;
   const part = CIRCUITS[id];
   const devices = Object.entries(data.devs[id] || {}).map(([key, list]) => [key, flat(list)]);
-  // The write column decoder's copies are identical. Show the one next to the cells.
-  const from = id === "full_write_col_decoder_power" ? data.parts[id][1][0] : 0;
-  const near = devices.filter(([key]) => !part.focus || part.focus.includes(key))
-    .flatMap(([, rects]) => rects).filter(([x]) => x >= from);
-  const circuit = id === "cell" ? data.cells[0][0]
-    : id === "matrix" ? bounds(data.cells.flat())
-    : grow(bounds(near), 45);
-
-  // The pictures have the same shape as the schematics, except the matrix, which is wider.
-  const [x, y, w, h] = grow(circuit, 40);
-  const ratio = id === "matrix" ? w / h : 1.8;
-  const width = Math.max(w, h * ratio);
-  const height = width / ratio;
-  const box = [x + (w - width) / 2, y + (h - height) / 2, width, height].map(Math.round);
+  const { circuit, box } = data.circuits[id];
   const visible = ([a, b, c, d]) => a < box[0] + box[2] && a + c > box[0] && b < box[1] + box[3] && b + d > box[1];
 
   const { root } = drawLayout(data, part.label, box);

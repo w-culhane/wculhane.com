@@ -1,6 +1,7 @@
 """Files that the build makes from the SRAM layout and metadata."""
 
 import json
+import math
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -15,6 +16,48 @@ def bounds(boxes: list[list[int]]) -> tuple[int, int, int, int]:
     x, y, w, h = zip(*boxes)
     left, top = min(x), min(y)
     return left, top, max(map(sum, zip(x, w))) - left, max(map(sum, zip(y, h))) - top
+
+
+def grow(box: tuple[int, int, int, int] | list[int], margin: int) -> tuple[int, int, int, int]:
+    """Expand an [x, y, width, height] box by margin on every side."""
+    x, y, w, h = box
+    return x - margin, y - margin, w + 2 * margin, h + 2 * margin
+
+
+def _round_half_up(value: float) -> int:
+    return int(math.floor(value + 0.5))
+
+
+def circuit_boxes(layout: dict, meta: dict) -> dict[str, dict[str, list[int]]]:
+    """Compute each circuit's highlight region and framed SVG viewBox."""
+    result: dict[str, dict[str, list[int]]] = {}
+    for part, spec in meta["circuits"].items():
+        if part == "cell":
+            circuit: tuple[int, int, int, int] = tuple(layout["cells"][0][0])
+        elif part == "matrix":
+            circuit = bounds([cell for row in layout["cells"] for cell in row])
+        else:
+            min_x = layout["parts"][part][1][0] if part == "full_write_col_decoder_power" else 0
+            focus = spec.get("focus")
+            near = [
+                rect
+                for key, rects in layout["devs"].get(part, {}).items()
+                if not focus or key in focus
+                for rect in rects
+                if rect[0] >= min_x
+            ]
+            circuit = grow(bounds(near), 45)
+
+        x, y, w, h = grow(circuit, 40)
+        ratio = w / h if part == "matrix" else 1.8
+        width = max(w, h * ratio)
+        height = width / ratio
+        box = [
+            _round_half_up(v)
+            for v in (x + (w - width) / 2, y + (h - height) / 2, width, height)
+        ]
+        result[part] = {"circuit": list(circuit), "box": box}
+    return result
 
 
 def sram_blocks(layout: dict) -> dict:
@@ -46,6 +89,7 @@ def sram_data(meta: dict) -> dict:
         for key in layer.keys() - {"id", "name"}:
             layer[key] = "".join(f"M{x} {y}h{w}v{h}h-{w}z" for x, y, w, h in layer[key])
     layout["layers"] = [{"d" if key == "shapes" else key: value for key, value in layer.items()} for layer in layout["layers"]]
+    layout["circuits"] = circuit_boxes(layout, meta)
     layout["devs"] = {part: {name: sum(boxes, []) for name, boxes in devices.items()} for part, devices in layout["devs"].items()}
     layout["nets"] = {
         net: [n for layer, boxes in shapes.items() for box in boxes for n in (order.index(layer), *box)]
@@ -78,7 +122,6 @@ def sram_meta_js(meta: dict) -> str:
     kind = {name: spec["kind"] for name, spec in meta["blocks"].items()}
     blocks = {name: [spec["label"], spec["section"]] for name, spec in meta["blocks"].items()}
     heights = {name: spec["height"] for name, spec in meta["circuits"].items()}
-    focus = {name: spec["focus"] for name, spec in meta["circuits"].items() if "focus" in spec}
     return (
         "// Generated from _figures/meta.json\n"
         f"export const LAYER_OF = {json.dumps(layer_order)};\n"
@@ -86,7 +129,6 @@ def sram_meta_js(meta: dict) -> str:
         f"export const KIND = {json.dumps(kind)};\n"
         f"export const BLOCKS = {json.dumps(blocks)};\n"
         f"export const CIRCUIT_HEIGHT = {json.dumps(heights)};\n"
-        f"export const CIRCUIT_FOCUS = {json.dumps(focus)};\n"
     )
 
 
