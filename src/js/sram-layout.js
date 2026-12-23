@@ -1,0 +1,308 @@
+// The SRAM's layout, and the viewer for all of it
+import { clamp, el, svg } from "./dom.js";
+import { button, createViewer } from "./viewer.js";
+
+// Blocks are colored by whether they serve writes or reads.
+export const KIND = {
+  cell: "both",
+  row_decoder_write: "writes",
+  full_write_col_decoder_power: "writes",
+  row_decoder_read: "reads",
+  full_read_col_decoder: "reads",
+  dflipflop: "reads",
+};
+
+// The blocks in the layout picture. Each links to the section about it.
+export const BLOCKS = {
+  cell: ["bit cells", "bit-cell-matrix"],
+  row_decoder_write: ["write row decoder", "row-decoders"],
+  row_decoder_read: ["read row decoder", "row-decoders"],
+  full_write_col_decoder_power: ["write columns", "write-column-decoder"],
+  full_read_col_decoder: ["read columns", "read-column-decoder"],
+  dflipflop: ["flip-flops", "output-flip-flops"],
+};
+
+// Wires with no name in the schematic are described without one.
+const UNNAMED = {
+  stack: "between the two read transistors",
+  FFmid: "between the latches",
+  FFen1: "first latch enable",
+  FFen2: "second latch enable",
+  FFsn: "Sn: low when D and E are both 1",
+  FFrn: "Rn: low when D is 0 and E is 1",
+  FFqn: "Qn: inverse of Q",
+  ...Object.fromEntries(["S", "R", "Q", "N"].map((g) => [`FFmid${g}`, "between the two pull-down transistors"])),
+};
+
+const UNNAMED_PATTERNS = [
+  [/^WWL(\d)in$/, "word line $1 before the pass transistor"],
+  [/^DW(\d)inv$/, "inverted write data bit $1"],
+  [/^WBLn(\d)drv$/, "inverted write data bit $1, buffered"],
+  [/^WBL(\d)drv$/, "write data bit $1, buffered"],
+  [/^WBLn?\dmid$/, "between the pass gates"],
+  [/^NC\d+$/, "unconnected contact"],
+];
+
+const NET_NAMES = [
+  [/^WWL(\d)$/, "write word line $1"],
+  [/^RWL(\d)$/, "read word line $1"],
+  [/^WBL(\d)$/, "write bit line, column $1"],
+  [/^WBLn(\d)$/, "inverted write bit line, column $1"],
+  [/^RBLn(\d)$/, "read bit line, column $1"],
+  [/^RBL(\d)$/, "inverted read bit line, column $1"],
+  [/^AW(\d)$/, "write address bit $1"],
+  [/^AWn(\d)$/, "inverted write address bit $1"],
+  [/^AR(\d)$/, "read address bit $1"],
+  [/^ARn(\d)$/, "inverted read address bit $1"],
+  [/^DW(\d)$/, "write data bit $1"],
+  [/^DR(\d)$/, "output data bit $1"],
+  [/^RD(\d)$/, "flip-flop input, bit $1"],
+  [/^WENB$/, "write enable, active low"],
+  [/^WENBn$/, "inverted write enable"],
+  [/^CLK$/, "clock"],
+  [/^CLKn$/, "inverted clock"],
+  [/^VDD$/, "power"],
+  [/^GND$/, "ground"],
+  [/^Q$/, "stored bit"],
+  [/^Qn$/, "inverse of the stored bit"],
+];
+
+// Nets that repeat are named for the copy in the schematics. The others have their place after
+// an @: word line and column in a cell, or output bit and latch in a flip-flop.
+export function describe(name) {
+  const [base, at] = name.split("@");
+  let text = UNNAMED[base];
+  if (!text) {
+    const unnamed = UNNAMED_PATTERNS.find(([re]) => re.test(base));
+    const [pattern, words] = unnamed || NET_NAMES.find(([re]) => re.test(base));
+    text = `${unnamed ? "" : `${base}: `}${base.replace(pattern, words)}`;
+  }
+  if (!at) return text;
+  const [first, second] = at.split(" ");
+  if (!base.startsWith("FF")) return `${text}, word line ${first}, column ${second}`;
+  return `${text}, bit ${first}${second ? `, latch ${second}` : ""}`;
+}
+
+// The same, but with the place of the copy in the schematics too.
+function describeInFull(name) {
+  if (/^(Q|Qn|stack)$/.test(name)) return describe(`${name}@0 0`);
+  if (/^FF(mid|en1|en2)$/.test(name)) return describe(`${name}@0`);
+  return describe(name.startsWith("FF") && !name.includes("@") ? `${name}@0 1` : name);
+}
+
+// Nets are stored flat, as layer, x, y, width, height.
+function netPath(data, name) {
+  const n = data.nets[name];
+  let d = "";
+  for (let i = 0; i < n.length; i += 5) d += `M${n[i + 1]} ${n[i + 2]}h${n[i + 3]}v${n[i + 4]}h${-n[i + 3]}z`;
+  return d;
+}
+
+export function netRects(data, name) {
+  const n = data.nets[name];
+  return Array.from({ length: n.length / 5 }, (_, i) => n.slice(5 * i + 1, 5 * i + 5));
+}
+
+// Layer codes used by the nets.
+const LAYER_OF = ["bpr", "contact", "gate", "m0", "m1", "m2", "m3"];
+export const GATE = 2;
+
+// The topmost named net at a point, so the match is what the pointer appears to touch.
+export function netAt(data, x, y, slack, visible) {
+  let best = null;
+  let top = -1;
+  for (const [name, n] of Object.entries(data.nets)) {
+    for (let i = 0; i < n.length; i += 5) {
+      if (n[i] > top && visible(n[i])
+        && x >= n[i + 1] - slack && x <= n[i + 1] + n[i + 3] + slack
+        && y >= n[i + 2] - slack && y <= n[i + 2] + n[i + 4] + slack) {
+        best = name;
+        top = n[i];
+      }
+    }
+  }
+  return [best, top];
+}
+
+// A dark sheet over the layout, for showing highlights on top.
+export function dim(data) {
+  return svg("rect", { x: -data.w, y: -data.w, width: 3 * data.w, height: 3 * data.w, class: "dim" });
+}
+
+// Shapes are paths of rectangles. Keep the ones that touch a box.
+function clip(d, [x, y, w, h]) {
+  return d.replace(/M(-?\d+) (-?\d+)h(\d+)v(\d+)h-\d+z/g, (shape, a, b, c, e) => (
+    +a < x + w && +a + +c > x && +b < y + h && +b + +e > y ? shape : ""));
+}
+
+export function drawLayout(data, label, box) {
+  const root = svg("svg", { class: "chip", role: "img", "aria-label": label });
+  const layers = data.layers.map((layer) => {
+    const g = svg("g", { class: "layer" });
+    const add = (d, cls) => { if (d) g.append(svg("path", { d: box ? clip(d, box) : d, class: cls })); };
+    add(layer.dummy, "ly-dummy");
+    add(layer.d, `ly-${layer.id}`);
+    add(layer.nmos, "nmos");
+    add(layer.pmos, "pmos");
+    add(layer.vias, "vias");
+    root.append(g);
+    return g;
+  });
+  return { root, layers };
+}
+
+// Names written inside the wires, as name, x, y, vertical.
+export function wireNames(labels) {
+  const g = svg("g", { class: "names" });
+  for (const [name, x, y, vertical] of labels) {
+    const t = svg("text", { x, y, "text-anchor": "middle", "dominant-baseline": "central" });
+    if (vertical) t.setAttribute("transform", `rotate(-90 ${x} ${y})`);
+    t.textContent = name;
+    g.append(t);
+  }
+  return g;
+}
+
+// The pointer's position in layout units, and how many pixels one unit takes.
+export function locate(root, e) {
+  const m = root.getScreenCTM();
+  const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+  return { x, y, scale: m.a };
+}
+
+export const outline = (rects) => rects.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join("");
+export const grow = ([x, y, w, h], m) => [x - m, y - m, w + 2 * m, h + 2 * m];
+
+// The whole layout, which can be panned and zoomed in the page or expanded.
+function buildViewer(host, data) {
+  const { root, layers } = drawLayout(data, "SRAM layout");
+  root.setAttribute("role", "group");
+  const full = grow([0, 0, data.w, data.h], 60);
+  const shade = svg("path", { class: "shade", "fill-rule": "evenodd" });
+  const names = wireNames(Object.keys(BLOCKS).flatMap((id) => data.labels[id]));
+  const plan = svg("g", { class: "plan" });
+  const trace = svg("path", { class: "trace" });
+  root.append(shade, dim(data), plan, trace, names);
+
+  const { blocks } = data;
+  for (const [id, [x, y, width, height]] of Object.entries(blocks)) {
+    const [label, section] = BLOCKS[id];
+    const link = svg("a", { href: `${host.dataset.page || ""}#${section}`, class: `pick ${KIND[id]}`, "data-part": id });
+    link.append(svg("rect", { x: x + 15, y: y + 15, width: width - 30, height: height - 30 }));
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    const t = svg("text", { x: cx, y: cy, "text-anchor": "middle", "dominant-baseline": "central" });
+    if (height > width) t.setAttribute("transform", `rotate(-90 ${cx} ${cy})`);
+    t.textContent = label;
+    link.append(t);
+    plan.append(link);
+  }
+
+  let chosen = null;
+  let overlay = true;
+  let pinned = null;
+
+  // Dim everything outside a block, or nothing.
+  function choose(id) {
+    chosen = id;
+    shade.setAttribute("d", id ? outline([grow(full, data.w), blocks[id]]) : "");
+  }
+
+  const shown = new Set(data.layers.map((l) => l.id));
+  const toggles = el("span", { className: "layers" });
+  data.layers.forEach((layer, i) => {
+    const b = button(layer.name, () => {
+      const on = !shown.has(layer.id);
+      b.setAttribute("aria-pressed", on);
+      layers[i].style.display = on ? "" : "none";
+      shown[on ? "add" : "delete"](layer.id);
+    });
+    b.setAttribute("aria-pressed", true);
+    b.prepend(el("span", { className: `key ly-${layer.id}` }));
+    toggles.append(b);
+  });
+
+  // The page and the expanded view each have a button for the block labels.
+  const labels = host.querySelector('[data-action="labels"]');
+  const readout = host.querySelector("output");
+  const toggleLabels = () => {
+    overlay = !overlay;
+    for (const b of [labels, labelsToo]) b.setAttribute("aria-pressed", overlay);
+    viewer.refresh();
+  };
+  labels.addEventListener("click", toggleLabels);
+  const labelsToo = button("labels", toggleLabels);
+  labelsToo.setAttribute("aria-pressed", true);
+  toggles.append(labelsToo);
+
+  const body = el("div", { className: "body" }, el("div", { className: "flowchart-bar" }, toggles));
+  const viewer = createViewer({
+    host,
+    root,
+    full,
+    minWidth: 300,
+    title: "SRAM layout",
+    label: "Expanded SRAM layout",
+    body,
+    // The blocks fade out to show the wiring, and the wires get names once there is room.
+    onView: ({ zoom, unit }) => {
+      root.classList.toggle("whole", overlay && !chosen && zoom < 1.6);
+      plan.style.opacity = clamp((1.8 - zoom) / 0.7, 0, 1);
+      names.style.display = unit < 2.4 ? "" : "none";
+    },
+    onReset: () => choose(null),
+    onExpand: () => body.append(readout),
+    onClose: () => labels.before(readout),
+    canZoomAt: (e) => !e.target.closest("[data-part]"),
+  });
+
+  function light(name) {
+    const on = name || pinned;
+    root.classList.toggle("tracing", Boolean(pinned) && !name);
+    trace.setAttribute("d", on ? netPath(data, on) : "");
+    readout.textContent = on ? describeInFull(on) : "";
+  }
+
+  function pin(name) {
+    pinned = pinned === name ? null : name;
+    light(null);
+  }
+
+  function probe(e) {
+    const p = locate(root, e);
+    return netAt(data, p.x, p.y, 2 / p.scale, (code) => shown.has(LAYER_OF[code]))[0];
+  }
+
+  root.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse" && !viewer.pressed && !root.classList.contains("whole")) light(probe(e));
+  });
+  root.addEventListener("pointerleave", () => light(null));
+  // In the page the blocks are links. Expanded, they zoom in.
+  root.addEventListener("click", (e) => {
+    const block = e.target.closest("[data-part]");
+    const moved = viewer.dragged && e.detail;
+    const expanded = viewer.dialog.open;
+    if (block && (moved || expanded)) e.preventDefault();
+    if (moved || (block && !expanded)) return;
+    if (block) {
+      choose(block.dataset.part);
+      viewer.show(grow(blocks[chosen], 60));
+      root.focus({ preventScroll: true });
+    } else if (!root.classList.contains("whole")) {
+      pin(probe(e));
+    }
+  });
+
+  host.querySelector("img").replaceWith(root);
+  viewer.showAll();
+}
+
+export const layout = fetch("/data/sram-layout.json")
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))));
+
+const viewer = document.getElementById("sram-viewer");
+layout.then((data) => buildViewer(viewer, data)).catch((error) => {
+  console.error(error);
+  // The image stays in place.
+  viewer.querySelector("img + .flowchart-bar")?.remove();
+});

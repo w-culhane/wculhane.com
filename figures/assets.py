@@ -80,9 +80,9 @@ def sram_blocks(layout: dict) -> dict:
 
 
 def sram_data() -> dict:
-    """The SRAM layout as sram.js reads it: shapes are SVG paths, and nets are flat lists of layer, x, y, width, height."""
+    """The SRAM layout as sram-layout.js reads it: shapes are SVG paths, and nets are flat lists of layer, x, y, width, height."""
     layout = json.loads((Path(__file__).parent / "sram/layout.json").read_text(encoding="utf-8"))
-    order = ["bpr", "contact", "gate", "m0", "m1", "m2", "m3"]  # LAYER_OF in sram.js
+    order = ["bpr", "contact", "gate", "m0", "m1", "m2", "m3"]  # LAYER_OF in sram-layout.js
     for layer in layout["layers"]:
         for key in layer.keys() - {"id", "name"}:
             layer[key] = "".join(f"M{x} {y}h{w}v{h}h-{w}z" for x, y, w, h in layer[key])
@@ -97,7 +97,7 @@ def sram_data() -> dict:
 
 
 def sram_picture(layout: dict) -> str:
-    """The SRAM layout with its blocks labeled, which sram.js replaces with one that can be zoomed."""
+    """The SRAM layout with its blocks labeled, which sram-layout.js replaces with one that can be zoomed."""
     css = (SRC / "css/figures.css").read_text(encoding="utf-8")
     colors = dict(re.findall(r"^(?:\.layer )?\.(ly-\S+|nmos|pmos|writes|reads|both) \{ (?:fill|--kind): (#\w+);", css, re.M))
     width, height = layout["w"], layout["h"]

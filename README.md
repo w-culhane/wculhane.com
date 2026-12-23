@@ -12,6 +12,8 @@ Pushing to `tonic` deploys the site to GitHub Pages.
   - `css/style.css` is on every page. `styles = ["viewer", "figures"]` in a page's frontmatter
     adds `css/viewer.css` and then `css/figures.css`. The build adds the ones for tables of
     contents and course flowcharts.
+  - `js/` has a script for each figure or page. The ones loaded with `type="module"` share
+    `dom.js` and `viewer.js`, the pan and zoom viewer for the layouts.
 - `figures/`: what the build makes figures from. `<!-- figure:cnn/rtl/timing -->` in a page
   is replaced with the `.svg` or `.html` of that name, or the output of `render()` in the `.py`.
   `assets.py` makes image and data files that pages load.
