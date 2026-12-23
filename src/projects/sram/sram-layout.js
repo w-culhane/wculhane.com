@@ -74,10 +74,10 @@ function describeInFull(name) {
 }
 
 // Nets are stored flat, as layer, x, y, width, height.
-function netPath(data, name) {
+function netPath(data, name, visible) {
   const n = data.nets[name];
   let d = "";
-  for (let i = 0; i < n.length; i += 5) d += `M${n[i + 1]} ${n[i + 2]}h${n[i + 3]}v${n[i + 4]}h${-n[i + 3]}z`;
+  for (let i = 0; i < n.length; i += 5) if (visible(n[i])) d += `M${n[i + 1]} ${n[i + 2]}h${n[i + 3]}v${n[i + 4]}h${-n[i + 3]}z`;
   return d;
 }
 
@@ -198,6 +198,7 @@ function buildViewer(host, data) {
   }
 
   const shown = new Set(data.layers.map((l) => l.id));
+  const visible = (code) => shown.has(LAYER_OF[code]);
   const toggles = el("span", { className: "layers" });
   data.layers.forEach((layer, i) => {
     const b = button(layer.name, () => {
@@ -206,6 +207,7 @@ function buildViewer(host, data) {
       layers[i].style.display = on ? "" : "none";
       shown[on ? "add" : "delete"](layer.id);
       nameLayers.forEach((id, n) => { if (id === layer.id) names.children[n].style.display = on ? "" : "none"; });
+      light(null);
     });
     b.setAttribute("aria-pressed", true);
     b.prepend(el("span", { className: `key ly-${layer.id}` }));
@@ -248,9 +250,10 @@ function buildViewer(host, data) {
 
   function light(name) {
     const on = name || pinned;
-    root.classList.toggle("tracing", Boolean(pinned) && !name);
-    trace.setAttribute("d", on ? netPath(data, on) : "");
-    readout.textContent = on ? describeInFull(on) : "";
+    const d = on ? netPath(data, on, visible) : "";
+    root.classList.toggle("tracing", Boolean(pinned && d) && !name);
+    trace.setAttribute("d", d);
+    readout.textContent = on ? `${describeInFull(on)}${d ? "" : " (on hidden layers)"}` : "";
   }
 
   function pin(name) {
@@ -260,7 +263,7 @@ function buildViewer(host, data) {
 
   function probe(e) {
     const p = locate(root, e);
-    return netAt(data, p.x, p.y, 2 / p.scale, (code) => shown.has(LAYER_OF[code]))[0];
+    return netAt(data, p.x, p.y, 2 / p.scale, visible)[0];
   }
 
   root.addEventListener("pointermove", (e) => {
