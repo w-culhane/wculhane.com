@@ -21,7 +21,7 @@ LABEL = (
 
 
 def render() -> str:
-    photo = Image.open(SRC / "img/cnn-input-full.webp").convert("L").resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+    photo = Image.open(SRC / "media/cnn-input-full.webp").convert("L").resize((SIZE, SIZE), Image.Resampling.LANCZOS)
     photo = ImageOps.autocontrast(photo, cutoff=(2, 1))
     image = [[1 + photo.getpixel((x, y)) // 32 for x in range(SIZE)] for y in range(SIZE)]
     middle, right = LEFT + SIZE * PITCH / 2, LEFT + SIZE * PITCH - 1

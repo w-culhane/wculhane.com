@@ -124,7 +124,7 @@ def build_site(
             )
             rendered_body = expand_resume_placeholders(rendered_body, doc_dir)
             rendered_body = expand_sram_placeholders(rendered_body)
-            rendered_body = expand_video_placeholders(rendered_body, src_dir / "img")
+            rendered_body = expand_video_placeholders(rendered_body, src_dir / "media")
             rendered_body = expand_figure_placeholders(rendered_body, figure_dir, figure_inputs)
             rendered_body = expand_player_placeholders(rendered_body)
 

@@ -106,7 +106,7 @@
                   ./scripts/cnn/tb.sv
                 ];
               }
-            }/simulate.py ${coursework}/asic_fpga/project/srcs ${./src/img/cnn-input-full.webp} "$out"
+            }/simulate.py ${coursework}/asic_fpga/project/srcs ${./src/media/cnn-input-full.webp} "$out"
           '';
 
       buildScripts = nixpkgs.lib.fileset.toSource {

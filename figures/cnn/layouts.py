@@ -30,7 +30,7 @@ def render() -> str:
     height = HEADER + max(layout["h"] for layout in layouts.values())
     out = [
         f'<svg class="chip" viewBox="0 0 {width} {height}" style="aspect-ratio:{width}/{height}" role="img" aria-label="{LABEL}">',
-        f'<image href="/img/cnn-layouts.webp" width="{width}" height="{height}"/>',
+        f'<image href="/media/cnn-layouts.webp" width="{width}" height="{height}"/>',
     ]
     labels, left = [], 0
     for version, layout in layouts.items():

@@ -139,13 +139,13 @@ def sram_picture(layout: dict) -> str:
 
 
 def files() -> dict[str, bytes]:
-    photo = Image.open(SRC / "img/cnn-input-full.webp").convert("L")
+    photo = Image.open(SRC / "media/cnn-input-full.webp").convert("L")
     sram = sram_data()
     return {
-        "img/cnn-input.webp": webp(photo.resize((720, 720), Image.Resampling.LANCZOS), 80),
-        "img/cnn-output.webp": webp(convolve(photo), 88),
-        "img/cnn-layouts.webp": webp(layouts()),
-        "img/sram-layout.svg": sram_picture(sram).encode(),
+        "media/cnn-input.webp": webp(photo.resize((720, 720), Image.Resampling.LANCZOS), 80),
+        "media/cnn-output.webp": webp(convolve(photo), 88),
+        "media/cnn-layouts.webp": webp(layouts()),
+        "media/sram-layout.svg": sram_picture(sram).encode(),
         "data/cnn-steps.json": (SIM / "cnn-steps.json").read_bytes(),
         "data/sram-layout.json": json.dumps(sram, separators=(",", ":")).encode(),
     }
