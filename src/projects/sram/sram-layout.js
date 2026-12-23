@@ -158,7 +158,17 @@ function buildViewer(host, data) {
   root.setAttribute("role", "group");
   const full = grow([0, 0, data.w, data.h], 60);
   const shade = svg("path", { class: "shade", "fill-rule": "evenodd" });
-  const names = wireNames(Object.keys(BLOCKS).flatMap((id) => data.labels[id]));
+  const labeled = Object.keys(BLOCKS).flatMap((id) => data.labels[id]);
+  const names = wireNames(labeled);
+  // Each name goes with the top layer of its wire at that point.
+  const nameLayers = labeled.map(([name, x, y]) => {
+    const n = data.nets[name];
+    let top = -1;
+    for (let i = 0; i < n.length; i += 5) {
+      if (x >= n[i + 1] && x <= n[i + 1] + n[i + 3] && y >= n[i + 2] && y <= n[i + 2] + n[i + 4]) top = Math.max(top, n[i]);
+    }
+    return LAYER_OF[top];
+  });
   const plan = svg("g", { class: "plan" });
   const trace = svg("path", { class: "trace" });
   root.append(shade, dim(data), plan, trace, names);
@@ -195,6 +205,7 @@ function buildViewer(host, data) {
       b.setAttribute("aria-pressed", on);
       layers[i].style.display = on ? "" : "none";
       shown[on ? "add" : "delete"](layer.id);
+      nameLayers.forEach((id, n) => { if (id === layer.id) names.children[n].style.display = on ? "" : "none"; });
     });
     b.setAttribute("aria-pressed", true);
     b.prepend(el("span", { className: `key ly-${layer.id}` }));
