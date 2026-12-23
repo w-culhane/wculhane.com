@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import runpy
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,7 +10,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup
 
 from .courses import COURSES_PLACEHOLDER_RE, expand_courses_placeholders
-from .figures import expand_figure_placeholders, expand_player_placeholders
+from .figures import call_plugin, expand_figure_placeholders, expand_player_placeholders
 from .page import (
     alias_output_rel,
     create_markdown,
@@ -42,6 +41,36 @@ class Page:
     aliases: tuple[str, ...] = ()
 
 
+AssetCache = dict[Path, tuple[tuple[tuple[str, int, int], ...], dict[str, bytes]]]
+
+
+def _assets_fingerprint(
+    assets_script: Path, inputs: dict[str, Path]
+) -> tuple[tuple[str, int, int], ...]:
+    """Snapshot files that an assets.py script can depend on for dev-server caching."""
+    files: list[Path] = [
+        p
+        for p in sorted(assets_script.parent.rglob("*"))
+        if p.is_file() and "__pycache__" not in p.parts
+    ]
+    # Non-code/non-doc assets in the project's directory (e.g. source photos)
+    for p in sorted(assets_script.parents[1].iterdir()):
+        if p.is_file() and p.suffix.lower() not in (".md", ".css", ".js"):
+            files.append(p)
+    for root in inputs.values():
+        if root.is_dir():
+            files.extend(p for p in sorted(root.rglob("*")) if p.is_file())
+
+    entries: list[tuple[str, int, int]] = []
+    for path in files:
+        try:
+            st = path.stat()
+        except FileNotFoundError:
+            continue
+        entries.append((str(path), st.st_mtime_ns, st.st_size))
+    return tuple(entries)
+
+
 def build_site(
     src_dir: Path,
     template_dir: Path,
@@ -49,9 +78,11 @@ def build_site(
     doc_dir: Path | None = None,
     font_dir: Path | None = None,
     sim_dir: Path | None = None,
+    inputs: dict[str, Path] | None = None,
     base_url: str = DEFAULT_BASE_URL,
     site_title: str = DEFAULT_SITE_TITLE,
     live_reload: bool = False,
+    asset_cache: AssetCache | None = None,
 ) -> list[Page]:
     if not src_dir.is_dir():
         raise FileNotFoundError(f"Source directory not found: {src_dir}")
@@ -68,7 +99,9 @@ def build_site(
         keep_trailing_newline=True,
     )
     md = create_markdown()
-    figure_inputs = {"SIM": sim_dir}
+    figure_inputs: dict[str, Path] = dict(inputs or {})
+    if sim_dir is not None and "sim" not in figure_inputs:
+        figure_inputs["sim"] = sim_dir
     fonts = [name for name in PRELOAD_FONTS if font_dir and (font_dir / name).is_file()]
 
     if dst_dir.exists():
@@ -186,7 +219,18 @@ def build_site(
     # These go next to the page that the _figures folder belongs to.
     for assets in sorted(src_dir.rglob("_figures/assets.py")):
         page_dir = assets.parents[1].relative_to(src_dir)
-        for name, data in runpy.run_path(str(assets), figure_inputs)["files"]().items():
+        generated: dict[str, bytes]
+        if asset_cache is not None:
+            fingerprint = _assets_fingerprint(assets, figure_inputs)
+            cached = asset_cache.get(assets)
+            if cached is not None and cached[0] == fingerprint:
+                generated = cached[1]
+            else:
+                generated = call_plugin(assets, "files", figure_inputs)
+                asset_cache[assets] = (fingerprint, generated)
+        else:
+            generated = call_plugin(assets, "files", figure_inputs)
+        for name, data in generated.items():
             claim_output(page_dir / name, str(assets.relative_to(src_dir))).write_bytes(data)
 
     if doc_dir is not None:

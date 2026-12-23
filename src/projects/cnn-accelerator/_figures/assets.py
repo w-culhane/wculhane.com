@@ -66,7 +66,9 @@ def layouts(meta: dict) -> Image.Image:
     return image
 
 
-def files() -> dict[str, bytes]:
+def files(inputs: dict[str, Path]) -> dict[str, bytes]:
+    if "sim" not in inputs:
+        raise ValueError("CNN assets require the 'sim' input directory")
     meta = load_meta()
     photo = Image.open(HERE.parent / "cnn-input-full.webp").convert("L")
     return {
@@ -74,5 +76,5 @@ def files() -> dict[str, bytes]:
         "cnn-input.webp": webp(photo.resize((720, 720), Image.Resampling.LANCZOS), 80),
         "cnn-output.webp": webp(convolve(photo), 88),
         "cnn-layouts.webp": webp(layouts(meta)),
-        "cnn-steps.json": (SIM / "cnn-steps.json").read_bytes(),
+        "cnn-steps.json": (inputs["sim"] / "cnn-steps.json").read_bytes(),
     }

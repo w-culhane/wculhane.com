@@ -11,6 +11,20 @@ from .check import check_site
 from .serve import serve_site
 
 
+def _parse_inputs(raw_inputs: list[str], sim_dir: Path | None) -> dict[str, Path]:
+    inputs: dict[str, Path] = {}
+    for item in raw_inputs:
+        if "=" not in item:
+            raise SystemExit(f"Invalid --input value (expected NAME=PATH): {item!r}")
+        key, value = item.split("=", 1)
+        if not key:
+            raise SystemExit(f"Invalid --input value (empty name): {item!r}")
+        inputs[key] = Path(value)
+    if sim_dir is not None and "sim" not in inputs:
+        inputs["sim"] = sim_dir
+    return inputs
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="sitegen", description="Build, check, or serve wculhane.com")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -19,7 +33,15 @@ def main(argv: list[str] | None = None) -> int:
     p_build.add_argument("--src", type=Path, default=Path("src"))
     p_build.add_argument("--doc-dir", type=Path, default=None)
     p_build.add_argument("--font-dir", type=Path, default=None)
-    p_build.add_argument("--sim-dir", type=Path, required=True)
+    p_build.add_argument("--sim-dir", type=Path, default=None)
+    p_build.add_argument(
+        "--input",
+        dest="inputs",
+        action="append",
+        default=[],
+        metavar="NAME=PATH",
+        help="Named input directory exposed to figure and asset scripts",
+    )
     p_build.add_argument("--template-dir", type=Path, default=Path("templates"))
     p_build.add_argument("--dst", type=Path, required=True)
     p_build.add_argument("--base-url", default=DEFAULT_BASE_URL)
@@ -39,7 +61,15 @@ def main(argv: list[str] | None = None) -> int:
     p_serve.add_argument("--src", type=Path, default=Path("src"))
     p_serve.add_argument("--doc-dir", type=Path, default=None)
     p_serve.add_argument("--font-dir", type=Path, default=None)
-    p_serve.add_argument("--sim-dir", type=Path, required=True)
+    p_serve.add_argument("--sim-dir", type=Path, default=None)
+    p_serve.add_argument(
+        "--input",
+        dest="inputs",
+        action="append",
+        default=[],
+        metavar="NAME=PATH",
+        help="Named input directory exposed to figure and asset scripts",
+    )
     p_serve.add_argument("--template-dir", type=Path, default=Path("templates"))
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8000)
@@ -55,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
             dst_dir=args.dst,
             doc_dir=args.doc_dir,
             font_dir=args.font_dir,
-            sim_dir=args.sim_dir,
+            inputs=_parse_inputs(args.inputs, args.sim_dir),
             base_url=args.base_url,
             site_title=args.site_title,
         )
@@ -85,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
             site_title=args.site_title,
             doc_dir=args.doc_dir,
             font_dir=args.font_dir,
-            sim_dir=args.sim_dir,
+            inputs=_parse_inputs(args.inputs, args.sim_dir),
         )
 
     return 2

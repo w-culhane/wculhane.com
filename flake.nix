@@ -144,7 +144,7 @@
                   --src ${pkgs.lib.cleanSource ./src} \
                   --doc-dir ${docs} \
                   --font-dir ${fonts} \
-                  --sim-dir ${simulation} \
+                  --input sim=${simulation} \
                   --template-dir ${./templates} \
                   --dst "$out" \
                   --base-url "${siteBaseUrl}" \
@@ -202,7 +202,7 @@
               exec python3 -m sitegen serve \
                 --doc-dir ${docs} \
                 --font-dir ${fonts} \
-                --sim-dir ${simulation} \
+                --input sim=${simulation} \
                 --base-url "${siteBaseUrl}" \
                 --site-title "${siteTitle}" \
                 "$@"

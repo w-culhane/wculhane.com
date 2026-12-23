@@ -21,9 +21,12 @@ def render_video(name: str, media_dir: Path, caption: str, label: str) -> str:
     # The poster has to be the same size as the video, so the page doesn't move when it loads.
     with Image.open(media_dir / f"{name}.webp") as poster:
         width, height = poster.size
+    esc_name = html.escape(name, quote=True)
+    esc_label = html.escape(label, quote=True)
+    esc_caption = html.escape(caption, quote=False)
     return f"""<figure>
-  <video src="/media/{name}.mp4" poster="/media/{name}.webp" width="{width}" height="{height}" controls muted loop playsinline preload="none" aria-label="{html.escape(label, quote=True)}"></video>
-  <figcaption>{caption}</figcaption>
+  <video src="/media/{esc_name}.mp4" poster="/media/{esc_name}.webp" width="{width}" height="{height}" controls muted loop playsinline preload="none" aria-label="{esc_label}"></video>
+  <figcaption>{esc_caption}</figcaption>
 </figure>"""
 
 

@@ -23,14 +23,19 @@ def _load_build_site() -> Any:
 
 
 def _snapshot_inputs(
-    src_dir: Path, template_dir: Path, doc_dir: Path | None = None
+    src_dir: Path,
+    template_dir: Path,
+    doc_dir: Path | None = None,
+    font_dir: Path | None = None,
+    inputs: dict[str, Path] | None = None,
 ) -> dict[str, tuple[int, int]]:
     snap: dict[str, tuple[int, int]] = {}
     for path in CODE_DIR.glob("*.py"):
         if path.is_file():
             st = path.stat()
             snap[str(path)] = (st.st_mtime_ns, st.st_size)
-    for root_dir in (src_dir, template_dir, doc_dir):
+    roots: list[Path | None] = [src_dir, template_dir, doc_dir, font_dir, *(inputs or {}).values()]
+    for root_dir in roots:
         if root_dir is None or not root_dir.is_dir():
             continue
         for p in sorted(root_dir.rglob("*")):
@@ -56,13 +61,21 @@ def serve_site(
     doc_dir: Path | None = None,
     font_dir: Path | None = None,
     sim_dir: Path | None = None,
+    inputs: dict[str, Path] | None = None,
 ) -> int:
+    figure_inputs: dict[str, Path] = dict(inputs or {})
+    if sim_dir is not None and "sim" not in figure_inputs:
+        figure_inputs["sim"] = sim_dir
+
     with tempfile.TemporaryDirectory(prefix="wculhane-site-") as tmp_root_str:
         tmp_root = Path(tmp_root_str)
         lock = threading.Lock()
         state: dict[str, Any] = {"gen": 0, "root": tmp_root / "build-0"}
+        asset_cache: dict[Path, Any] = {}
 
-        def rebuild(reason: str) -> None:
+        def rebuild(reason: str, clear_cache: bool = False) -> None:
+            if clear_cache:
+                asset_cache.clear()
             next_gen = state["gen"] + 1
             next_root = tmp_root / f"build-{next_gen}"
             try:
@@ -72,10 +85,11 @@ def serve_site(
                     dst_dir=next_root,
                     doc_dir=doc_dir,
                     font_dir=font_dir,
-                    sim_dir=sim_dir,
+                    inputs=figure_inputs,
                     base_url=base_url,
                     site_title=site_title,
                     live_reload=True,
+                    asset_cache=asset_cache,
                 )
             except Exception as exc:
                 print(f"[build error] ({reason}): {exc}", file=sys.stderr, flush=True)
@@ -99,9 +113,9 @@ def serve_site(
         stop_event = threading.Event()
 
         def watch_loop() -> None:
-            last_snap = _snapshot_inputs(src_dir, template_dir, doc_dir)
+            last_snap = _snapshot_inputs(src_dir, template_dir, doc_dir, font_dir, figure_inputs)
             while not stop_event.wait(0.3):
-                current_snap = _snapshot_inputs(src_dir, template_dir, doc_dir)
+                current_snap = _snapshot_inputs(src_dir, template_dir, doc_dir, font_dir, figure_inputs)
                 if current_snap != last_snap:
                     changed = sorted(
                         (set(current_snap) ^ set(last_snap))
@@ -112,10 +126,11 @@ def serve_site(
                         }
                     )
                     last_snap = current_snap
+                    code_changed = any(Path(c).parent == CODE_DIR for c in changed)
                     summary = ", ".join(Path(c).name for c in changed[:3])
                     if len(changed) > 3:
                         summary += f" (+{len(changed) - 3} more)"
-                    rebuild(f"changed: {summary}")
+                    rebuild(f"changed: {summary}", clear_cache=code_changed)
 
         watcher = threading.Thread(target=watch_loop, daemon=True)
         watcher.start()

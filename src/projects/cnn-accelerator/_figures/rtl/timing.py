@@ -6,6 +6,7 @@ against it.
 """
 
 import csv
+from pathlib import Path
 
 LEFT, CYCLE, LENGTH = 80, 5.06, 64
 GROUPS = range(-3, 4)  # groups of eight columns; group 0 starts at cycle 0
@@ -27,8 +28,10 @@ LABEL = (
 )
 
 
-def render() -> str:
-    with (SIM / "timing.csv").open(encoding="utf-8") as file:
+def render(inputs: dict[str, Path]) -> str:
+    if "sim" not in inputs:
+        raise ValueError("RTL timing figure requires the 'sim' input directory")
+    with (inputs["sim"] / "timing.csv").open(encoding="utf-8") as file:
         cycles = list(csv.DictReader(file))
     ticks = range(0, LENGTH + 1, 16)
     out = ['<path d="' + "".join(f"M{LEFT + CYCLE * c:g} 20V170" for c in ticks) + '" class="grid"/>']

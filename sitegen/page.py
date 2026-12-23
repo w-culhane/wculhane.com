@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import re
 import shlex
 import tomllib
@@ -62,7 +63,7 @@ def create_markdown() -> MarkdownIt:
 
 def expand_heading_dates(rendered_html: str) -> str:
     return re.sub(
-        r"<h[1-6]\b.*</h[1-6]>",
+        r"<h([1-6])\b[^>]*>.*?</h\1>",
         lambda m: HEADING_DATE_RE.sub(r' <span class="date">\1</span>', m[0]),
         rendered_html,
     )
@@ -106,14 +107,17 @@ def render_toc(rendered_html: str) -> str:
     depth = 0
     for level_str, anchor, inner in headings:
         level = int(level_str)
-        label = re.sub(r"<[^>]+>", "", inner).strip()
+        label = html.unescape(re.sub(r"<[^>]+>", "", inner)).strip()
         if level > depth + 1:
             raise ValueError(f"Table of contents: h{level} '{label}' skips a level")
         if level > depth:
             parts.append("<ul>")
         else:
             parts.append("</li>" + "</ul></li>" * (depth - level))
-        parts.append(f'\n    <li><a href="#{anchor}">{label}</a>')
+        parts.append(
+            f'\n    <li><a href="#{html.escape(anchor, quote=True)}">'
+            f"{html.escape(label, quote=False)}</a>"
+        )
         depth = level
     parts.append("</li></ul>" * depth)
     return f'  <nav class="toc" aria-label="On this page">{"".join(parts)}</nav>\n'
