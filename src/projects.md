@@ -43,17 +43,16 @@ SystemVerilog, and then a year later in SystemC for HLS. The RTL version process
 
 ### LC-3 processor verification {Fall 2026}
 
-A UVM environment for a pipelined LC-3 processor, built with the UVM Framework by a
-team of five for a verification course. Each of the six stages has a
-scoreboard and reference model, and two more scoreboards check instruction
-fetches and data memory accesses. The regression covers all 12 implemented
-opcodes and 37,448 operand encodings. Among the bugs we found, the controller
-doesn't always wait for a slow instruction fetch, so the previous instruction
-can run twice.
+A testbench for a pipelined LC-3 processor, built with the UVM Framework by a team of
+five for a verification course. Each of the six stages has a scoreboard that compares it
+to a reference model provided by the course, and two more check instruction fetches and
+data memory accesses. The tests cover all 12 implemented opcodes and 37,448 operand
+encodings.
 
-I set up the environment structure and the coverage and test plan flow, fixed
-scoreboard timing in several stages, and sped up the regression by splitting
-the operand sweep into parallel jobs.
+I set up the environment and the coverage and test plan flow, and wrote checks for the
+controller based on the design spec. These found two bugs, including one where the
+controller doesn't always wait for a slow instruction fetch, so the previous instruction
+can run twice and the next one can be skipped.
 
 ## Software
 
