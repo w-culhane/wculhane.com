@@ -147,31 +147,36 @@ const all = (root, query) => [...root.querySelectorAll(query)];
     const [rows, read, view, end] = ["rows", "read", "window", "end"].map((name) => host.querySelector(`[data-k="${name}"]`));
     const loads = all(host, ".load");
     const shifts = all(host, ".shift");
-    const SIZE = 32;
-    const PIXEL = 4;
-    const TOP = 22;
+    const SIZE = Number(svg.dataset.size);
+    const RAM_X = Number(svg.dataset.ramX);
+    const TOP = Number(svg.dataset.ramY);
+    const PIXEL = Number(svg.dataset.pixel);
+    const WINDOW = Number(svg.dataset.window);
+    const STRIDE = Number(svg.dataset.stride);
+    const STEPS = (SIZE - STRIDE) / STRIDE;
+    const BAND_ROWS = Array.from({ length: WINDOW }, (_, n) => n);
     // Each step has the note to show, the first row of the band, the row that the RAM reads,
     // the row in each of the seven registers, and how far the band has shifted.
     const steps = [];
     // The last band has one row that is past the bottom of the image.
     const inside = (row) => (row < SIZE ? row : null);
     const bandLoads = (first, from, note) => {
-      for (let i = from; i < 7; i += 1) {
-        const at = (n) => (n >= 0 && n < 5 ? inside(first + n) : null);
-        steps.push([note, first, at(i), [at(i - 1), at(i - 2), ...[0, 1, 2, 3, 4].map((n) => (n < i - 2 ? inside(first + n) : null))], 0, false]);
+      for (let i = from; i < WINDOW + 2; i += 1) {
+        const at = (n) => (n >= 0 && n < WINDOW ? inside(first + n) : null);
+        steps.push([note, first, at(i), [at(i - 1), at(i - 2), ...BAND_ROWS.map((n) => (n < i - 2 ? inside(first + n) : null))], 0, false]);
       }
     };
-    for (let first = 0; first < 30; first += 2) {
+    for (let first = 0; first < SIZE - STRIDE; first += STRIDE) {
       // The explanations are for the first band and the start of the second.
       const explain = first === 0;
       if (explain) bandLoads(0, 0, 0);
-      else bandLoads(first, 2, first === 2 ? 3 : 4);
-      for (let i = 0; i < 15; i += 1) {
+      else bandLoads(first, 2, first === STRIDE ? 3 : 4);
+      for (let i = 0; i < STEPS; i += 1) {
         // The first two rows of the next band are read during the last two windows.
-        const early = i >= 13 && first < 28;
-        const note = explain ? (early ? 2 : 1) : (first === 2 && i === 0 ? 3 : 4);
-        const inBand = [0, 1, 2, 3, 4].map((n) => inside(first + n));
-        steps.push([note, first, early ? inside(first + i - 11) : null, [early && i === 14 ? first + 2 : null, null, ...inBand], 2 * i, true]);
+        const early = i >= STEPS - 2 && first < SIZE - 2 * STRIDE;
+        const note = explain ? (early ? 2 : 1) : (first === STRIDE && i === 0 ? 3 : 4);
+        const inBand = BAND_ROWS.map((n) => inside(first + n));
+        steps.push([note, first, early ? inside(first + STRIDE + (i - (STEPS - 2))) : null, [early && i === STEPS - 1 ? first + STRIDE : null, null, ...inBand], STRIDE * i, true]);
       }
     }
     // The rest of the image goes by faster, since it only repeats.
@@ -184,64 +189,76 @@ const all = (root, query) => [...root.querySelectorAll(query)];
         cell.setAttribute("class", level ? `pl p${level}` : "pl");
       });
       rows.setAttribute("y", TOP + PIXEL * first);
-      rows.setAttribute("height", PIXEL * Math.min(5, SIZE - first));
+      rows.setAttribute("height", PIXEL * Math.min(WINDOW, SIZE - first));
       read.setAttribute("visibility", reading === null ? "hidden" : "visible");
       if (reading !== null) read.setAttribute("y", TOP + PIXEL * reading);
       [view, end].forEach((box) => box.setAttribute("visibility", computing ? "visible" : "hidden"));
       [reading, held[0], held[1]].forEach((row, i) => loads[i].classList.toggle("on", row !== null));
       shifts.forEach((arrow) => arrow.classList.toggle("on", computing));
-      view.setAttribute("x", 4 + PIXEL * shift);
+      view.setAttribute("x", RAM_X + PIXEL * shift);
       view.setAttribute("y", TOP + PIXEL * first);
-      view.setAttribute("width", PIXEL * Math.min(5, SIZE - shift));
-      view.setAttribute("height", PIXEL * Math.min(5, SIZE - first));
+      view.setAttribute("width", PIXEL * Math.min(WINDOW, SIZE - shift));
+      view.setAttribute("height", PIXEL * Math.min(WINDOW, SIZE - first));
     }, (at) => steps[at][0]);
   }
   const imageBuffer = document.getElementById("cnn-band");
   if (imageBuffer) band(imageBuffer);
 
   function outputBuffer(host) {
+    const svg = host.querySelector("svg");
     const stages = all(host, "[data-p]");
     const bytes = all(host, ".byte");
     const [fill, store, send] = all(host, ".move");
-    const WORDS = 30;
-    const SENDING = 315; // cycles to compute a kernel
+    const ROWS = Number(svg.dataset.rows);
+    const COLUMNS = Number(svg.dataset.columns);
+    const STAGES = Number(svg.dataset.stages);
+    const WORDS = Number(svg.dataset.words);
+    const FIRST_BAND = Number(svg.dataset.firstBand);
+    const BAND = Number(svg.dataset.band);
+    const WORD_BYTES = Number(svg.dataset.wordBytes);
+    const DRAIN = STAGES - 1;
+    const WORDS_PER_ROW = Math.ceil(COLUMNS / WORD_BYTES);
+    const HAS_ZERO_PAD = COLUMNS % WORD_BYTES !== 0;
+    const isEndOfWord = (col) => col === COLUMNS - 1 || (col + 1) % WORD_BYTES === 0;
     // The row and column that enter the pipeline in each cycle. Loading a band takes five
     // cycles, or seven for the first one.
-    const issued = Array(7).fill(null);
-    for (let row = 0; row < 15; row += 1) {
-      if (row > 0) issued.push(...Array(5).fill(null));
-      for (let column = 0; column < 15; column += 1) issued.push([row, column]);
+    const issued = Array(FIRST_BAND).fill(null);
+    for (let row = 0; row < ROWS; row += 1) {
+      if (row > 0) issued.push(...Array(BAND).fill(null));
+      for (let column = 0; column < COLUMNS; column += 1) issued.push([row, column]);
     }
+    const SENDING = issued.length + DRAIN; // cycles to compute a kernel
     player(host, (at) => (at < 50 || at >= SENDING ? 180 : 45), (at) => {
       stages.forEach((stage, i) => {
         const result = issued[at - i];
         stage.setAttribute("class", result ? `stage on r${result[0] % 2}` : "stage");
         stage.querySelector("text").textContent = result ? result[1] : "";
       });
-      const last = issued[at - 13];
-      const done = issued.slice(0, Math.max(0, at - 13)).filter(Boolean).at(-1);
+      const last = issued[at - DRAIN];
+      const done = issued.slice(0, Math.max(0, at - DRAIN)).filter(Boolean).at(-1);
       const [row, column] = done || [0, -1];
-      const words = 2 * row + (column >= 7) + (column === 14);
-      const partial = column === 7 || column === 14 ? 0 : (column + 1) % 8;
+      const words = WORDS_PER_ROW * row + Math.floor((column + 1) / WORD_BYTES) + (column === COLUMNS - 1 && HAS_ZERO_PAD ? 1 : 0);
+      const partial = isEndOfWord(column) ? 0 : (column + 1) % WORD_BYTES;
       const sent = Math.max(0, at - SENDING);
       fill.classList.toggle("on", Boolean(last));
-      store.classList.toggle("on", Boolean(last) && (last[1] === 7 || last[1] === 14));
+      store.classList.toggle("on", Boolean(last) && isEndOfWord(last[1]));
       send.classList.toggle("on", at >= SENDING && sent < WORDS);
       bytes.forEach((byte, i) => {
-        const slot = Math.floor(i / 8);
+        const slot = Math.floor(i / WORD_BYTES);
+        const idx = i % WORD_BYTES;
         let state = "";
         if (slot < WORDS) {
           const word = slot - WORDS + words + sent;
-          if (word >= 0 && word < words) state = word % 2 && i % 8 === 0 ? " zero" : ` r${Math.floor(word / 2) % 2}`;
-        } else if (i % 8 < partial) {
-          state = ` r${Math.floor(words / 2) % 2}`;
+          if (word >= 0 && word < words) state = word % WORDS_PER_ROW && idx === 0 && HAS_ZERO_PAD ? " zero" : ` r${Math.floor(word / WORDS_PER_ROW) % 2}`;
+        } else if (idx < partial) {
+          state = ` r${Math.floor(words / WORDS_PER_ROW) % 2}`;
         }
         byte.setAttribute("class", `byte${state}`);
       });
     }, (at) => {
       if (at >= SENDING) return 3;
-      if (at >= SENDING - 13) return 2;
-      return at < 7 ? 0 : 1;
+      if (at >= SENDING - DRAIN) return 2;
+      return at < FIRST_BAND ? 0 : 1;
     });
   }
   const output = document.getElementById("cnn-output");

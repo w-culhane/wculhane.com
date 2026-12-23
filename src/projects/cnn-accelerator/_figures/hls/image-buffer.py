@@ -10,6 +10,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 SIZE = 32
+WINDOW, STRIDE = 5, 2
 RAM, RAM_Y, PIXEL = 4, 22, 4  # position of the image, and the size of its pixels
 LEFT, PITCH, CELL = 164, 8.5, 7.5  # registers
 FIRST, SECOND, BAND = 22, 46, 82  # y of the two registers and the band
@@ -27,7 +28,7 @@ def render() -> str:
     photo = ImageOps.autocontrast(photo, cutoff=(2, 1))
     image = [[1 + photo.getpixel((x, y)) // 32 for x in range(SIZE)] for y in range(SIZE)]
     middle, right = LEFT + SIZE * PITCH / 2, LEFT + SIZE * PITCH - 1
-    side, bottom = 5 * PITCH + 1, BAND + 5 * PITCH
+    side, bottom = WINDOW * PITCH + 1, BAND + WINDOW * PITCH
 
     def arrow(name: str, on: bool, x: float, y: float, dx: float, dy: float) -> str:
         """An arrow that lights up while pixels move along it."""
@@ -48,16 +49,16 @@ def render() -> str:
             for y, row in enumerate(image) for x, value in enumerate(row) if value == level
         )
         out.append(f'<path d="{pixels}" class="pl p{level}"/>')
-    window = f'width="{5 * PIXEL}" height="{5 * PIXEL}" class="now" data-k="window" visibility="hidden"'
+    window = f'width="{WINDOW * PIXEL}" height="{WINDOW * PIXEL}" class="now" data-k="window" visibility="hidden"'
     out += [
-        f'<rect x="{RAM}" y="{RAM_Y}" width="{SIZE * PIXEL}" height="{5 * PIXEL}" class="five" data-k="rows"/>',
+        f'<rect x="{RAM}" y="{RAM_Y}" width="{SIZE * PIXEL}" height="{WINDOW * PIXEL}" class="five" data-k="rows"/>',
         f'<rect x="{RAM}" y="{RAM_Y + READING * PIXEL}" width="{SIZE * PIXEL}" height="{PIXEL}" class="outp" data-k="read" visibility="visible"/>',
         f'<rect x="{RAM}" y="{RAM_Y}" {window}/>',
         arrow("load", True, RAM + SIZE * PIXEL + 5, FIRST + CELL / 2, LEFT - RAM - SIZE * PIXEL - 10, 0),
         arrow("load", True, middle, FIRST + CELL + 3, 0, SECOND - FIRST - CELL - 6),
         arrow("load", True, middle, SECOND + CELL + 3, 0, BAND - SECOND - CELL - 6),
     ]
-    for line, y in enumerate([FIRST, SECOND, *(BAND + row * PITCH for row in range(5))]):
+    for line, y in enumerate([FIRST, SECOND, *(BAND + row * PITCH for row in range(WINDOW))]):
         for x in range(SIZE):
             state = f"pl p{image[HELD[line]][x]}" if line < len(HELD) else "pl"
             out.append(f'<rect x="{LEFT + x * PITCH:g}" y="{y:g}" width="{CELL}" height="{CELL}" class="{state}"/>')
@@ -71,6 +72,8 @@ def render() -> str:
     ]
     levels = "".join(str(value) for row in image for value in row)
     return (
-        f'<svg class="fig" viewBox="0 0 440 {bottom + 48:g}" role="img" aria-label="{LABEL}" data-image="{levels}">\n'
+        f'<svg class="fig" viewBox="0 0 440 {bottom + 48:g}" role="img" aria-label="{LABEL}" '
+        f'data-size="{SIZE}" data-ram-x="{RAM}" data-ram-y="{RAM_Y}" data-pixel="{PIXEL}" '
+        f'data-window="{WINDOW}" data-stride="{STRIDE}" data-image="{levels}">\n'
         + "\n".join(out) + "\n</svg>\n"
     )

@@ -6,7 +6,7 @@ machine in Accelerator.h for one kernel, and starts in the state drawn here.
 
 STEP = 169  # counted from 0, as in the script
 ROWS, COLUMNS, STAGES, WORDS = 15, 15, 14, 30
-FIRST_BAND, BAND = 7, 5  # cycles to load the first band, and the others
+FIRST_BAND, BAND, WORD_BYTES = 7, 5, 8  # cycles to load the first band, the others, and bytes per word
 GROUPS = [("multiply and add", 6), ("ReLU", 2), ("pool", 4), ("format", 2)]
 STAGE, STAGE_Y = 30.8, 24  # width and position of the stages
 LEFT, TOP, PITCH_X, PITCH_Y = 68, 78, 11, 10  # buffer
@@ -50,24 +50,29 @@ def render() -> str:
     words = 2 * row + (column >= 7) + (column == 14)
     partial = 0 if column in (7, 14) else (column + 1) % 8
     last = working[-1]
-    middle = TOP + 4 * PITCH_Y
+    middle = TOP + (WORD_BYTES // 2) * PITCH_Y
     out += [
         arrow(bool(last), WORD + 5, STAGE_Y + 32, 0, 1, TOP - STAGE_Y - 35),
         arrow(bool(last) and last[1] in (7, 14), WORD - 2, middle, -1, 0, 13),
         arrow(False, LEFT - 3, middle, -1, 0, 16),
         f'<rect x="4" y="{middle - 20}" width="42" height="40" rx="3" class="ext"/>',
         f'<text x="25" y="{middle + 4}" class="strong" text-anchor="middle">DMA</text>',
-        f'<text x="{LEFT + WORDS * PITCH_X / 2:g}" y="{TOP + 8 * PITCH_Y + 16}" class="strong" text-anchor="middle">output buffer</text>',
-        f'<text x="{WORD + 5}" y="{TOP + 8 * PITCH_Y + 16}" class="muted" text-anchor="middle">word</text>',
+        f'<text x="{LEFT + WORDS * PITCH_X / 2:g}" y="{TOP + WORD_BYTES * PITCH_Y + 16}" class="strong" text-anchor="middle">output buffer</text>',
+        f'<text x="{WORD + 5}" y="{TOP + WORD_BYTES * PITCH_Y + 16}" class="muted" text-anchor="middle">word</text>',
     ]
     for slot in range(WORDS + 1):
         # New words enter at the right, so the ones that arrived first are further to the left.
         word = slot - WORDS + words
         row = word // 2 if slot < WORDS else words // 2
-        for byte in range(8):
+        for byte in range(WORD_BYTES):
             full = word >= 0 if slot < WORDS else byte < partial
             zero = slot < WORDS and word % 2 and byte == 0
             state = "" if not full else " zero" if zero else f" r{row % 2}"
             x = LEFT + slot * PITCH_X if slot < WORDS else WORD
             out.append(f'<rect x="{x}" y="{TOP + byte * PITCH_Y}" width="{PITCH_X - 1}" height="{PITCH_Y - 1}" class="byte{state}"/>')
-    return f'<svg class="fig" viewBox="0 0 440 {TOP + 8 * PITCH_Y + 22}" role="img" aria-label="{LABEL}">\n' + "\n".join(out) + "\n</svg>\n"
+    return (
+        f'<svg class="fig" viewBox="0 0 440 {TOP + WORD_BYTES * PITCH_Y + 22}" role="img" aria-label="{LABEL}" '
+        f'data-rows="{ROWS}" data-columns="{COLUMNS}" data-stages="{STAGES}" data-words="{WORDS}" '
+        f'data-first-band="{FIRST_BAND}" data-band="{BAND}" data-word-bytes="{WORD_BYTES}">\n'
+        + "\n".join(out) + "\n</svg>\n"
+    )
