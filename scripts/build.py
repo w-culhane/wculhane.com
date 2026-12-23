@@ -181,6 +181,32 @@ def extract_first_h1(rendered_html: str) -> str:
     return parser.text
 
 
+TOC_HEADING_RE = re.compile(r'<h([123])\b[^>]*?\bid="([^"]+)"[^>]*>(.*?)</h\1>', re.DOTALL)
+
+
+def render_toc(rendered_html: str) -> str:
+    """List the h1, h2, and h3 headings of a page, nested by level."""
+    headings = TOC_HEADING_RE.findall(rendered_html)
+    if not headings or headings[0][0] != "1":
+        raise ValueError("Table of contents: page must start with an h1")
+
+    parts: list[str] = []
+    depth = 0
+    for level_str, anchor, inner in headings:
+        level = int(level_str)
+        label = re.sub(r"<[^>]+>", "", inner).strip()
+        if level > depth + 1:
+            raise ValueError(f"Table of contents: h{level} '{label}' skips a level")
+        if level > depth:
+            parts.append("<ul>")
+        else:
+            parts.append("</li>" + "</ul></li>" * (depth - level))
+        parts.append(f'\n    <li><a href="#{anchor}">{label}</a>')
+        depth = level
+    parts.append("</li></ul>" * depth)
+    return f'  <nav class="toc" aria-label="On this page">{"".join(parts)}</nav>\n'
+
+
 def should_skip(rel_path: Path) -> bool:
     for part in rel_path.parts:
         if part.startswith(".") and part != ".well-known":
@@ -851,12 +877,17 @@ def build_site(
                 head_extra_lines.append(
                     '  <script src="/js/flowchart.js" defer onerror="document.documentElement.classList.remove(\'js\')"></script>'
                 )
+            toc = ""
+            if frontmatter.get("toc", False):
+                toc = render_toc(rendered_body)
+                head_extra_lines.append('  <script src="/js/toc.js" defer></script>')
             head_extra = "\n".join(head_extra_lines) + ("\n" if head_extra_lines else "")
 
             document = (
                 template_str.replace("{{title}}", html.escape(full_title))
                 .replace("{{head_meta}}", head_meta)
                 .replace("{{head_extra}}", head_extra)
+                .replace("{{toc}}", toc)
                 .replace("{{content}}", rendered_body)
             )
             if not noindex:

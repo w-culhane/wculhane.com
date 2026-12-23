@@ -127,6 +127,39 @@ nav a[aria-current="page"] {
     text-underline-offset: 0.2em;
 }
 
+.toc { display: none; }
+@media screen and (min-width: 80em) {
+    /* In the space to the left of the text, which is 42em wide and centered */
+    .toc {
+        display: block;
+        position: fixed;
+        top: 5rem;
+        right: calc(50% + 21em + 0.75rem);
+        width: min(17.5em, 50vw - 21em - 1.75rem);
+        max-height: calc(100vh - 7rem);
+        overflow-y: auto;
+    }
+    .toc ul { margin: 0; padding: 0 0 0 2ch; list-style: none; }
+    .toc > ul { font-size: 0.82em; }
+    .toc ul ul { margin-top: 0.3em; }
+    .toc ul ul ul { margin-bottom: 0.8em; }
+    .toc li + li { margin-top: 0.3em; }
+    .toc a:not(:hover, :focus-visible) { color: var(--muted); text-decoration: none; }
+    .toc a[aria-current]:not(:hover, :focus-visible) { color: var(--accent); }
+    .toc a[aria-current]::before {
+        /* Drawn instead of typed, since fonts place arrows at different heights. It is as
+           tall as a capital letter and sits on the baseline, which centers it on the text. */
+        content: "";
+        display: inline-block;
+        width: 1.4ch;
+        height: 0.7em;
+        height: 1cap;
+        margin: 0 0.6ch 0 -2ch;
+        background: var(--accent);
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='M0 5h11M7 1l4 4-4 4' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+}
+
 h1,
 h2,
 h3 {
