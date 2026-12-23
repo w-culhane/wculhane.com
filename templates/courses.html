@@ -1,0 +1,153 @@
+{# A course flowchart, and tables of the same courses. sitegen/courses.py makes the values. #}
+
+{% macro fill(group) -%}
+  --fc-bg-light:{{ group.color }};--fc-bg-dark:{{ group.dark_color }};
+{%- endmacro %}
+
+{% macro line(group) -%}
+  {% if group.line_color %}--fc-line-light:{{ group.line_color }};--fc-line-dark:{{ group.dark_line_color }};{% endif %}
+{%- endmacro %}
+
+{% macro swatch(group) -%}
+  <span class="fc-swatch" style="{{ fill(group) }}{{ line(group) }}" aria-hidden="true"></span>
+{%- endmacro %}
+
+{% macro span(x0, x1) -%}
+  --x:{{ x0 }}px;--w:{{ (x1 - x0) | round(1) }}px;
+{%- endmacro %}
+
+{# Every other column is shaded. #}
+{% macro bands(kind, columns) %}
+  {% for x0, x1 in columns[1::2] %}
+      <div class="fc-band fc-band--{{ kind }}" style="{{ span(x0, x1) }}"></div>
+  {% endfor %}
+{% endmacro %}
+
+{% macro line_types() %}
+  {% for kind, label in line_kinds %}
+      <span class="fc-legend-item">
+        <svg class="fc-legend-line fc-legend-line--{{ kind }}" viewBox="0 0 36 8" width="36" height="8" aria-hidden="true"><path d="M0 4H29"/><polygon points="28,1 36,4 28,7"/></svg>
+        {{- label -}}
+      </span>
+  {% endfor %}
+{% endmacro %}
+
+<figure class="flowchart flowchart--html" data-flowchart="html" data-chart="{{ name }}" data-title="{{ title }}"
+  data-svg="{{ svg_url }}" data-pdf="{{ pdf_url }}" data-source="{{ source_url }}"
+  data-width="{{ width }}" data-height="{{ height }}" data-focus="{{ focus }}">
+  <div class="flowchart-stage flowchart-stage--{{ name }}" style="aspect-ratio:{{ width }}/{{ height }};" tabindex="0" role="region"
+    aria-label="{{ title }}. Drag to pan, double-click or use Ctrl+scroll to zoom.">
+    <div class="flowchart-scene" style="--scene-w:{{ width }}px;--scene-h:{{ height }}px;--fc-scale:1;">
+      {{ bands("term", terms | map(attribute="column") | list) }}
+      {{ bands("year", years.values() | list) }}
+
+      <svg class="flowchart-edges" viewBox="0 0 {{ width }} {{ height }}" width="{{ width }}" height="{{ height }}" aria-hidden="true">
+        {% for edge in edges %}
+        <g class="fc-edge-group" style="{{ line(edge.from_group) }}"
+          data-from="{{ edge.from }}" data-from-group="{{ edge.from_group.name }}"
+          data-to="{{ edge.to }}" data-to-group="{{ edge.to_group.name }}">
+          <path class="fc-edge{% if edge.is_coreq %} fc-edge--coreq{% endif %}" d="{{ edge.d }}"/>
+          {% if edge.arrow %}
+          <polygon class="fc-arrow" points="{{ edge.arrow }}"/>
+          {% endif %}
+        </g>
+        {% endfor %}
+        {% for junction in junctions %}
+        <circle class="fc-edge-group fc-junction" style="{{ line(junction.from_group) }}"
+          data-from="{{ junction.from }}" data-from-group="{{ junction.from_group.name }}" data-to-group="{{ junction.group }}"
+          cx="{{ junction.x }}" cy="{{ junction.y }}" r="3"/>
+        {% endfor %}
+      </svg>
+
+      {% for course in courses %}
+      <div class="fc-card" style="--x:{{ course.x }}px;--y:{{ course.y }}px;--w:{{ course.w }}px;--h:{{ course.h }}px;{{ fill(groups[course.group]) }}"
+        data-course="{{ course.id }}" data-group="{{ course.group }}" data-summary="{{ course.summary }}" title="{{ course.summary }}">
+        <div class="fc-card-head">
+          {% if course.href %}
+          <a class="fc-code" href="{{ course.href }}">{{ course.code }}</a>
+          {% else %}
+          <span class="fc-code">{{ course.code }}</span>
+          {% endif %}
+          <span class="fc-instr">{{ course.instructor_label }}</span>
+          <span class="fc-cr">{{ course.credits }}</span>
+        </div>
+        <div class="fc-card-title">{% for line in course.title_lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>
+      </div>
+      {% endfor %}
+
+      <div class="fc-axis">
+        {% for term in terms %}
+        <div class="fc-term" style="--x:{{ term.header.x }}px;--w:{{ term.header.w }}px;">
+          <div class="fc-term-name">{{ term.name }}</div>
+          <div class="fc-term-cr">{{ term.credits }} credits</div>
+        </div>
+        {% endfor %}
+        {% for year, (x0, x1) in years.items() %}
+        <div class="fc-year" style="{{ span(x0, x1) }}">{{ year }}</div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="flowchart-status" aria-live="polite"></div>
+  </div>
+
+  {# For the expanded view #}
+  <template class="flowchart-legend-template"><div class="flowchart-legend">
+    <div class="fc-legend-key">
+      <span class="fc-legend-card" aria-hidden="true">
+        <span class="fc-legend-card-head">
+          <span class="fc-legend-card-code">Code</span>
+          <span class="fc-legend-card-instr">Instructor</span>
+          <span class="fc-legend-card-cr">Cr</span>
+        </span>
+        <span class="fc-legend-card-title">Title</span>
+      </span>
+      <span class="fc-legend-arrows">
+        {{ line_types() }}
+      </span>
+    </div>
+    <div class="fc-legend-groups">
+      {% for group in groups.values() %}
+      <button type="button" class="fc-legend-group" data-group="{{ group.name }}" aria-pressed="false">
+        {{ swatch(group) }}
+        <span>{{ group.name }}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div></template>
+
+  <figcaption class="flowchart-bar">
+    <span class="flowchart-controls">
+      <button type="button" class="flowchart-btn" data-action="expand">expand</button>
+    </span>
+    {# Inline, a key is only needed to tell the two line types apart. #}
+    {% if has_coreqs %}
+    <span class="flowchart-key">
+      {{ line_types() }}
+    </span>
+    {% endif %}
+    <span class="flowchart-links"><a href="{{ pdf_url }}">PDF</a> &middot; <a href="{{ source_url }}">SRC</a></span>
+  </figcaption>
+</figure>
+
+<div class="course-groups" data-course-groups data-chart="{{ name }}">
+  {% for group in groups.values() if group.courses %}
+  <details class="course-group" data-group="{{ group.name }}">
+    <summary>
+      {{ swatch(group) }}
+      <span class="course-group-title">{{ group.name }}</span>
+    </summary>
+    <table>
+      <thead><tr><th>Code</th><th>Course</th><th>Cr</th></tr></thead>
+      <tbody>
+        {% for course in group.courses %}
+        <tr data-course="{{ course.id }}">
+          <td>{% if course.href %}<a href="{{ course.href }}">{{ course.code }}</a>{% else %}{{ course.code }}{% endif %}</td>
+          <td>{{ course.title }}</td>
+          <td>{{ course.credits }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endfor %}
+</div>

@@ -28,7 +28,8 @@ Pushing to `tonic` deploys the site to GitHub Pages.
     of its anchor.
 - `sitegen/`: the code that builds the site. It also fills in the other placeholders: `courses:`
   (with settings in the page's frontmatter), `resume:`, `player:`, and `video:`.
-- `templates/`: the HTML around each page
+- `templates/`: the HTML around each page (`base.html`), and the Jinja template for the course
+  flowcharts and tables (`courses.html`)
 
 The resume, the course flowcharts, and the RTL of the CNN accelerator come from other repositories,
 through `flake.nix`. The build simulates the RTL with `simulate.py` to get the data

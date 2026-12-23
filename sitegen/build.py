@@ -8,6 +8,8 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
 from .courses import COURSES_PLACEHOLDER_RE, expand_courses_placeholders
 from .figures import expand_figure_placeholders, expand_player_placeholders
 from .page import (
@@ -68,7 +70,7 @@ class Page:
 
 def build_site(
     src_dir: Path,
-    template_path: Path,
+    template_dir: Path,
     dst_dir: Path,
     doc_dir: Path | None = None,
     font_dir: Path | None = None,
@@ -79,11 +81,18 @@ def build_site(
 ) -> list[Page]:
     if not src_dir.is_dir():
         raise FileNotFoundError(f"Source directory not found: {src_dir}")
-    if not template_path.is_file():
-        raise FileNotFoundError(f"Template file not found: {template_path}")
+    if not template_dir.is_dir():
+        raise FileNotFoundError(f"Template directory not found: {template_dir}")
 
     base_url = base_url.rstrip("/")
-    template_str = template_path.read_text(encoding="utf-8")
+    template_str = (template_dir / "base.html").read_text(encoding="utf-8")
+    templates = Environment(
+        loader=FileSystemLoader(template_dir),
+        autoescape=True,
+        undefined=StrictUndefined,
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
     md = create_markdown()
     figure_inputs = {"SIM": sim_dir}
 
@@ -118,7 +127,7 @@ def build_site(
             rendered_body = expand_heading_dates(md.render(body_md).rstrip())
             has_courses = bool(COURSES_PLACEHOLDER_RE.search(rendered_body))
             rendered_body = expand_courses_placeholders(
-                rendered_body, frontmatter.get("courses", {}), doc_dir
+                rendered_body, frontmatter.get("courses", {}), doc_dir, templates
             )
             rendered_body = expand_resume_placeholders(rendered_body, doc_dir)
             rendered_body = expand_video_placeholders(rendered_body, src_dir / "media")

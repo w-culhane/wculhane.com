@@ -118,6 +118,7 @@
       pythonEnvFor =
         pkgs:
         pkgs.python3.withPackages (ps: [
+          ps.jinja2
           ps.markdown-it-py
           ps.mdit-py-plugins
           ps.numpy
@@ -144,7 +145,7 @@
                   --doc-dir ${docs} \
                   --font-dir ${fonts} \
                   --sim-dir ${simulation} \
-                  --template ${./templates/base.html} \
+                  --template-dir ${./templates} \
                   --dst "$out" \
                   --base-url "${siteBaseUrl}" \
                   --site-title "${siteTitle}"

@@ -23,14 +23,14 @@ def _load_build_site() -> Any:
 
 
 def _snapshot_inputs(
-    src_dir: Path, template_path: Path, doc_dir: Path | None = None
+    src_dir: Path, template_dir: Path, doc_dir: Path | None = None
 ) -> dict[str, tuple[int, int]]:
     snap: dict[str, tuple[int, int]] = {}
-    for path in (template_path, *CODE_DIR.glob("*.py")):
+    for path in CODE_DIR.glob("*.py"):
         if path.is_file():
             st = path.stat()
             snap[str(path)] = (st.st_mtime_ns, st.st_size)
-    for root_dir in (src_dir, doc_dir):
+    for root_dir in (src_dir, template_dir, doc_dir):
         if root_dir is None or not root_dir.is_dir():
             continue
         for p in sorted(root_dir.rglob("*")):
@@ -48,7 +48,7 @@ def _snapshot_inputs(
 
 def serve_site(
     src_dir: Path,
-    template_path: Path,
+    template_dir: Path,
     host: str,
     port: int,
     base_url: str,
@@ -68,7 +68,7 @@ def serve_site(
             try:
                 pages = _load_build_site()(
                     src_dir=src_dir,
-                    template_path=template_path,
+                    template_dir=template_dir,
                     dst_dir=next_root,
                     doc_dir=doc_dir,
                     font_dir=font_dir,
@@ -99,9 +99,9 @@ def serve_site(
         stop_event = threading.Event()
 
         def watch_loop() -> None:
-            last_snap = _snapshot_inputs(src_dir, template_path, doc_dir)
+            last_snap = _snapshot_inputs(src_dir, template_dir, doc_dir)
             while not stop_event.wait(0.3):
-                current_snap = _snapshot_inputs(src_dir, template_path, doc_dir)
+                current_snap = _snapshot_inputs(src_dir, template_dir, doc_dir)
                 if current_snap != last_snap:
                     changed = sorted(
                         (set(current_snap) ^ set(last_snap))
@@ -168,7 +168,7 @@ def serve_site(
 
         server = ReusableThreadingHTTPServer((host, port), DevHandler)
         print(
-            f"Serving http://{host}:{port} (watching {src_dir} and {template_path}, Ctrl-C to stop)",
+            f"Serving http://{host}:{port} (watching {src_dir} and {template_dir}, Ctrl-C to stop)",
             flush=True,
         )
         try:

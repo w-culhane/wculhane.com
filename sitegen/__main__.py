@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     p_build.add_argument("--doc-dir", type=Path, default=None)
     p_build.add_argument("--font-dir", type=Path, default=None)
     p_build.add_argument("--sim-dir", type=Path, required=True)
-    p_build.add_argument("--template", type=Path, default=Path("templates/base.html"))
+    p_build.add_argument("--template-dir", type=Path, default=Path("templates"))
     p_build.add_argument("--dst", type=Path, required=True)
     p_build.add_argument("--base-url", default=DEFAULT_BASE_URL)
     p_build.add_argument("--site-title", default=DEFAULT_SITE_TITLE)
@@ -40,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     p_serve.add_argument("--doc-dir", type=Path, default=None)
     p_serve.add_argument("--font-dir", type=Path, default=None)
     p_serve.add_argument("--sim-dir", type=Path, required=True)
-    p_serve.add_argument("--template", type=Path, default=Path("templates/base.html"))
+    p_serve.add_argument("--template-dir", type=Path, default=Path("templates"))
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8000)
     p_serve.add_argument("--base-url", default=DEFAULT_BASE_URL)
@@ -51,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "build":
         pages = build_site(
             src_dir=args.src,
-            template_path=args.template,
+            template_dir=args.template_dir,
             dst_dir=args.dst,
             doc_dir=args.doc_dir,
             font_dir=args.font_dir,
@@ -78,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "serve":
         return serve_site(
             src_dir=args.src,
-            template_path=args.template,
+            template_dir=args.template_dir,
             host=args.host,
             port=args.port,
             base_url=args.base_url,
