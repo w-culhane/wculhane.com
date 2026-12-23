@@ -12,6 +12,23 @@ from pathlib import Path
 from typing import Any
 
 CODE_DIR = Path(__file__).parent
+NIX_STORE = Path("/nix/store")
+
+
+def _is_nix_store_path(path: Path) -> bool:
+    try:
+        return path.resolve().is_relative_to(NIX_STORE)
+    except OSError:
+        return False
+
+
+def _rotate_build_root(state: dict[str, Any], next_gen: int, next_root: Path) -> Path | None:
+    """Swap in next_root while retaining the previous generation for one extra cycle."""
+    retire: Path | None = state["prev"]
+    state["prev"] = state["root"] if state["gen"] > 0 else None
+    state["gen"] = next_gen
+    state["root"] = next_root
+    return retire
 
 
 def _load_build_site() -> Any:
@@ -32,13 +49,14 @@ def _snapshot_inputs(
     inputs: dict[str, Path] | None = None,
 ) -> dict[str, tuple[int, int]]:
     snap: dict[str, tuple[int, int]] = {}
-    for path in CODE_DIR.glob("*.py"):
-        if path.is_file():
-            st = path.stat()
-            snap[str(path)] = (st.st_mtime_ns, st.st_size)
+    if not _is_nix_store_path(CODE_DIR):
+        for path in CODE_DIR.glob("*.py"):
+            if path.is_file():
+                st = path.stat()
+                snap[str(path)] = (st.st_mtime_ns, st.st_size)
     roots: list[Path | None] = [src_dir, template_dir, doc_dir, font_dir, *(inputs or {}).values()]
     for root_dir in roots:
-        if root_dir is None or not root_dir.is_dir():
+        if root_dir is None or not root_dir.is_dir() or _is_nix_store_path(root_dir):
             continue
         for p in sorted(root_dir.rglob("*")):
             if p.is_file():
@@ -69,7 +87,7 @@ def serve_site(
     with tempfile.TemporaryDirectory(prefix="wculhane-site-") as tmp_root_str:
         tmp_root = Path(tmp_root_str)
         lock = threading.Lock()
-        state: dict[str, Any] = {"gen": 0, "root": tmp_root / "build-0"}
+        state: dict[str, Any] = {"gen": 0, "root": tmp_root / "build-0", "prev": None}
         asset_cache: dict[Path, Any] = {}
 
         def rebuild(reason: str, clear_cache: bool = False) -> None:
@@ -96,12 +114,10 @@ def serve_site(
                 return
 
             with lock:
-                old_root: Path = state["root"]
-                state["gen"] = next_gen
-                state["root"] = next_root
+                retire = _rotate_build_root(state, next_gen, next_root)
 
-            if old_root.exists():
-                shutil.rmtree(old_root, ignore_errors=True)
+            if retire is not None and retire.exists():
+                shutil.rmtree(retire, ignore_errors=True)
             print(
                 f"[built #{next_gen}] {len(pages)} page(s) ({reason})",
                 flush=True,
