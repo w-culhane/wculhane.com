@@ -418,7 +418,7 @@ kernels and a full kernel's worth of results in registers.
 <aside class="sram-side" id="cnn-hls-map" aria-label="Current block">
 <!-- figure:cnn/hls/map -->
 </aside>
-<script src="/js/cnn.js" defer></script>
+<script type="module" src="/js/cnn.js"></script>
 <script src="/js/cnn-steps.js" defer></script>
-<script src="/js/cnn-layouts.js" defer></script>
+<script type="module" src="/js/cnn-layouts.js"></script>
 <script src="/js/cnn-map.js" defer></script>

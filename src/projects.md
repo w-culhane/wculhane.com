@@ -93,5 +93,5 @@ which drives the three axes over Modbus, and most of the
   <figcaption>Picking two colonies (stabilized, no sound).</figcaption>
 </figure>
 
-<script src="/js/sram.js" defer></script>
-<script src="/js/cnn.js" defer></script>
+<script type="module" src="/js/sram.js"></script>
+<script type="module" src="/js/cnn.js"></script>

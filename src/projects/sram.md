@@ -280,4 +280,4 @@ single decoder to work.
 
 Sense amplifiers could also be added to improve read speed.
 
-<script src="/js/sram.js" defer></script>
+<script type="module" src="/js/sram.js"></script>
