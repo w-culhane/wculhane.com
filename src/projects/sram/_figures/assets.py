@@ -25,8 +25,19 @@ def load_raw_layout() -> dict:
 
 
 @functools.lru_cache(maxsize=1)
+def load_final_layout() -> dict:
+    # gds.py makes this file.
+    return json.loads((HERE / "layout-final.json").read_text(encoding="utf-8"))
+
+
+@functools.lru_cache(maxsize=1)
 def get_circuit_boxes() -> dict[str, dict[str, list[int]]]:
-    return circuit_boxes(load_raw_layout(), load_meta())
+    return circuit_boxes(load_raw_layout(), load_meta()["circuits"])
+
+
+@functools.lru_cache(maxsize=1)
+def get_final_circuit_boxes() -> dict[str, dict[str, list[int]]]:
+    return circuit_boxes(load_final_layout(), load_meta()["finalCircuits"])
 
 
 def bounds(boxes: list[list[int]]) -> tuple[int, int, int, int]:
@@ -51,10 +62,10 @@ def _round_half_up(value: float) -> int:
     return math.floor(value + 0.5)
 
 
-def circuit_boxes(layout: dict, meta: dict) -> dict[str, dict[str, list[int]]]:
+def circuit_boxes(layout: dict, specs: dict) -> dict[str, dict[str, list[int]]]:
     """Compute each circuit's highlight region and framed SVG viewBox."""
     result: dict[str, dict[str, list[int]]] = {}
-    for part, spec in meta["circuits"].items():
+    for part, spec in specs.items():
         if part == "cell":
             circuit: tuple[int, int, int, int] = tuple(layout["cells"][0][0])
         elif part == "matrix":
@@ -72,13 +83,13 @@ def circuit_boxes(layout: dict, meta: dict) -> dict[str, dict[str, list[int]]]:
             circuit = grow(bounds(near), 45)
 
         x, y, w, h = grow(circuit, 40)
-        ratio = w / h if part == "matrix" else 1.8
+        ratio = w / h if part == "matrix" else spec.get("ratio", 1.8)
         width = max(w, h * ratio)
         height = width / ratio
-        box = [
-            _round_half_up(v)
-            for v in (x + (w - width) / 2, y + (h - height) / 2, width, height)
-        ]
+        left = x + (w - width) / 2
+        if spec.get("inside"):
+            left = min(left, layout["w"] + 40 - width)
+        box = [_round_half_up(v) for v in (left, y + (h - height) / 2, width, height)]
         result[part] = {"circuit": list(circuit), "box": box}
     return result
 
@@ -102,11 +113,9 @@ def sram_blocks(layout: dict) -> dict:
     }
 
 
-def sram_data(meta: dict) -> dict:
-    """The SRAM layout as sram-layout.js reads it: shapes are SVG paths, and nets are flat lists of layer, x, y, width, height."""
-    raw = load_raw_layout()
-    order = meta["layerOrder"]
-    layers = [
+def layer_paths(layers: list[dict]) -> list[dict]:
+    """The layers with their shapes as SVG paths."""
+    return [
         {
             ("d" if key == "shapes" else key): (
                 value
@@ -115,9 +124,13 @@ def sram_data(meta: dict) -> dict:
             )
             for key, value in layer.items()
         }
-        for layer in raw["layers"]
+        for layer in layers
     ]
-    circuits = get_circuit_boxes() if meta is load_meta() else circuit_boxes(raw, meta)
+
+
+def layout_data(raw: dict, meta: dict) -> dict:
+    """A layout as sram-layout.js reads it: shapes are SVG paths, and nets are flat lists of layer, x, y, width, height."""
+    order = meta["layerOrder"]
     devs = {
         part: {name: [v for box in boxes for v in box] for name, boxes in devices.items()}
         for part, devices in raw["devs"].items()
@@ -126,13 +139,20 @@ def sram_data(meta: dict) -> dict:
         net: [n for layer, boxes in shapes.items() for box in boxes for n in (order.index(layer), *box)]
         for net, shapes in raw["nets"].items()
     }
+    return {**raw, "layers": layer_paths(raw["layers"]), "devs": devs, "nets": nets}
+
+
+def sram_data(meta: dict) -> dict:
+    raw = load_raw_layout()
+    return {**layout_data(raw, meta), "circuits": get_circuit_boxes(), "blocks": sram_blocks(raw)}
+
+
+def final_data(meta: dict) -> dict:
+    blocks = {name: spec["box"] for name, spec in meta["finalBlocks"].items()}
     return {
-        **raw,
-        "layers": layers,
-        "circuits": circuits,
-        "devs": devs,
-        "nets": nets,
-        "blocks": sram_blocks(raw),
+        **layout_data(load_final_layout(), meta),
+        "circuits": get_final_circuit_boxes(),
+        "blocks": blocks,
     }
 
 
@@ -156,16 +176,23 @@ def sram_palette_css(meta: dict) -> str:
 def sram_meta_js(meta: dict) -> str:
     """Shared SRAM block, layer, and circuit metadata generated from meta.json."""
     layer_order = meta["layerOrder"]
-    kind = {name: spec["kind"] for name, spec in meta["blocks"].items()}
-    blocks = {name: [spec["label"], spec["section"]] for name, spec in meta["blocks"].items()}
-    heights = {name: spec["height"] for name, spec in meta["circuits"].items()}
-    hidden = {name: spec["hide"] for name, spec in meta["circuits"].items() if "hide" in spec}
+    kind = {name: spec["kind"] for name, spec in (meta["blocks"] | meta["finalBlocks"]).items()}
+    blocks, final_blocks = (
+        {name: [spec["label"], spec["section"]] for name, spec in meta[key].items()} for key in ("blocks", "finalBlocks")
+    )
+    heights = {name: spec["height"] for name, spec in (meta["circuits"] | meta["finalCircuits"]).items()}
+    hidden = {
+        name: spec["hide"]
+        for name, spec in (meta["circuits"] | meta["finalCircuits"]).items()
+        if "hide" in spec
+    }
     return (
         "// Generated from _figures/meta.json\n"
         f"export const LAYER_OF = {json.dumps(layer_order)};\n"
         f"export const GATE = {layer_order.index('gate')};\n"
         f"export const KIND = {json.dumps(kind)};\n"
         f"export const BLOCKS = {json.dumps(blocks)};\n"
+        f"export const FINAL_BLOCKS = {json.dumps(final_blocks)};\n"
         f"export const CIRCUIT_HEIGHT = {json.dumps(heights)};\n"
         f"export const HIDDEN_LAYERS = {json.dumps(hidden)};\n"
     )
@@ -187,8 +214,8 @@ def font_face(font: Path, text: str) -> str:
     )
 
 
-def sram_picture(layout: dict, meta: dict, font: Path | None = None) -> str:
-    """The SRAM layout with its blocks labeled, which sram-layout.js replaces with one that can be zoomed.
+def sram_picture(layout: dict, blocks: list[dict], meta: dict, font: Path | None = None) -> str:
+    """An SRAM layout with its blocks labeled. sram-layout.js replaces it with one that can be zoomed.
 
     An image can't use the page's fonts, so it has its own copy. Otherwise the labels would move
     when it is replaced.
@@ -198,11 +225,12 @@ def sram_picture(layout: dict, meta: dict, font: Path | None = None) -> str:
         **meta["colors"]["devices"],
         **meta["colors"]["kinds"],
     }
-    width, height = layout["w"], layout["h"]
+    x, y, width, height = grow([0, 0, layout["w"], layout["h"]], 60)
     out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -60 {width + 120} {height + 120}" width="1344" height="570">',
-        font_face(font, "".join(spec["label"] for spec in meta["blocks"].values())) if font else "",
-        '<rect x="-60" y="-60" width="100%" height="100%"/><g stroke="#000" stroke-width="9" paint-order="stroke">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {width} {height}" '
+        f'width="1344" height="{round(1344 * height / width)}">',
+        font_face(font, "".join(block["label"] for block in blocks)) if font else "",
+        f'<rect x="{x}" y="{y}" width="100%" height="100%"/><g stroke="#000" stroke-width="9" paint-order="stroke">',
     ]
     for layer in layout["layers"]:
         for key in ("dummy", "d", "nmos", "pmos", "vias"):
@@ -216,14 +244,14 @@ def sram_picture(layout: dict, meta: dict, font: Path | None = None) -> str:
         "</g><g font-family=\"'Iosevka Curly Slab', ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace\" "
         'font-size="235" text-anchor="middle" fill="#fff">'
     )
-    for block, spec in meta["blocks"].items():
-        left, top, w, h = layout["blocks"][block]
-        x, y, color = left + w / 2, top + h / 2, colors[spec["kind"]]
+    for block in blocks:
+        left, top, w, h = block["box"]
+        x, y, color = left + w / 2, top + h / 2, colors[block["kind"]]
         turn = f' transform="rotate(-90 {x} {y})"' if h > w else ""
         out.append(
             f'<rect x="{left + 15}" y="{top + 15}" width="{w - 30}" height="{h - 30}" fill="{color}" '
             f'fill-opacity=".8" stroke="{color}" stroke-width="22"/><text x="{x}" y="{y}" dominant-baseline="central" '
-            f'stroke="#000" stroke-width="60" stroke-linejoin="round" paint-order="stroke"{turn}>{spec["label"]}</text>'
+            f'stroke="#000" stroke-width="60" stroke-linejoin="round" paint-order="stroke"{turn}>{block["label"]}</text>'
         )
     return "".join([*out, "</g></svg>\n"])
 
@@ -233,9 +261,14 @@ def files(inputs: dict[str, Path]) -> dict[str, bytes]:
     fonts = inputs.get("fonts")
     font = fonts / "iosevka-curly-slab-regular.woff2" if fonts else None
     sram = sram_data(meta)
+    blocks = [{**spec, "box": sram["blocks"][name]} for name, spec in meta["blocks"].items()]
+    final = final_data(meta)
+    final_blocks = [{**spec, "box": final["blocks"][name]} for name, spec in meta["finalBlocks"].items()]
     return {
         "sram-palette.css": sram_palette_css(meta).encode(),
         "sram-meta.js": sram_meta_js(meta).encode(),
-        "sram-layout.svg": sram_picture(sram, meta, font).encode(),
+        "sram-layout.svg": sram_picture(sram, blocks, meta, font).encode(),
+        "sram-layout-final.svg": sram_picture(final, final_blocks, meta, font).encode(),
         "sram-layout.json": json.dumps(sram, separators=(",", ":")).encode(),
+        "sram-layout-final.json": json.dumps(final, separators=(",", ":")).encode(),
     }

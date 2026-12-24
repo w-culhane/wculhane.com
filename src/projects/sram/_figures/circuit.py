@@ -16,13 +16,15 @@ TYPES_KEY = (
 def render(part: str, caption: str, load_plugin: Callable[[Path], dict[str, Any]]) -> str:
     """The caption can contain HTML."""
     assets = load_plugin(HERE / "assets.py")
-    circuits = assets["load_meta"]()["circuits"]
+    meta = assets["load_meta"]()
+    final = part in meta["finalCircuits"]
+    circuits = meta["finalCircuits" if final else "circuits"]
     if part not in circuits:
         raise ValueError(f"Unknown SRAM circuit: {part!r}")
     spec = circuits[part]
-    boxes = assets["get_circuit_boxes"]()
+    boxes = assets["get_final_circuit_boxes" if final else "get_circuit_boxes"]()
     chip = " ".join(str(v) for v in boxes[part]["box"])
-    return f"""<figure class="viz circuit" data-part="{part}">
+    return f"""<figure class="viz circuit" data-part="{part}"{' data-layout="final"' if final else ""}>
 <div class="linked">
 <svg class="chip" viewBox="{chip}"></svg>
 <svg class="fig schematic" viewBox="0 0 500 {spec['height']}"></svg>

@@ -1,0 +1,22 @@
+<svg class="fig timing" viewBox="0 0 480 350" role="img" aria-label="Simulated waveforms. A 0 is written over a 1 and read back on the next cycle. The steps are listed below.">
+<text x="182.6" y="12" class="strong" text-anchor="middle">write a 0</text>
+<text x="345.0" y="12" class="strong" text-anchor="middle">read it back</text>
+<g class="stage-band" data-blocks="row_decoder_write full_write_col_decoder_power"><rect x="117.5" y="18" width="64.9" height="298"/><text x="150.0" y="32" text-anchor="middle">1</text></g>
+<g class="stage-band" data-blocks="row_decoder_write full_write_col_decoder_power access"><rect x="182.4" y="18" width="65.2" height="298"/><text x="215.0" y="32" text-anchor="middle">2</text></g>
+<g class="stage-band" data-blocks="row_decoder_read"><rect x="247.6" y="18" width="64.9" height="298"/><text x="280.0" y="32" text-anchor="middle">3</text></g>
+<g class="stage-band" data-blocks="row_decoder_read access full_read_col_decoder"><rect x="312.4" y="18" width="65.2" height="298"/><text x="345.0" y="32" text-anchor="middle">4</text></g>
+<g class="stage-band" data-blocks="sense_amp"><rect x="377.6" y="18" width="64.9" height="298"/><text x="410.0" y="32" text-anchor="middle">5</text></g>
+<path d="M88 64H472" class="grid"/><text x="80" y="57" text-anchor="end">clock</text><path d="M88.0 63.9L99.1 64.0L103.5 64.4L105.7 63.9L107.9 62.2L116.8 53.6L122.0 49.4L127.2 46.1L132.3 44.2L136.8 43.3L143.4 42.7L168.5 41.8L170.0 42.0L171.5 42.8L182.6 53.1L186.3 56.0L189.9 58.2L192.9 59.5L199.6 61.8L204.7 63.0L209.2 63.6L229.1 64.0L233.5 64.4L235.0 64.2L237.2 62.9L246.1 54.3L251.3 50.0L255.7 47.0L260.1 44.8L264.6 43.7L271.9 42.8L298.5 41.8L300.0 42.0L301.5 42.8L311.1 51.9L317.0 56.5L321.4 58.9L327.4 61.1L333.3 62.7L338.4 63.5L364.3 64.3L365.8 63.9L367.2 62.9L376.1 54.3L382.0 49.4L386.5 46.5L390.1 44.8L394.6 43.7L402.0 42.8L428.6 41.8L430.0 42.0L431.5 42.8L442.6 53.1L446.3 56.0L450.0 58.2L453.7 59.8L461.1 62.2L466.2 63.2L471.4 63.7" class="trace-clk"/>
+<path d="M88 99H472" class="grid"/><text x="80" y="92" text-anchor="end">WWL</text><path d="M88.0 99.0L165.6 99.0L179.6 99.3L184.8 99.0L192.2 97.6L198.1 95.3L204.7 91.3L219.5 80.6L223.2 78.7L226.1 77.9L230.6 77.4L236.5 77.2L288.9 77.0L303.7 76.7L306.7 77.0L308.9 77.7L331.0 90.9L337.7 94.3L343.6 96.4L350.3 97.7L359.1 98.5L372.4 98.8L471.4 99.0" class="trace-w"/>
+<path d="M88 134H472" class="grid"/><text x="80" y="127" text-anchor="end">WBL</text><path d="M88.0 112.0L161.9 111.9L169.3 112.3L177.4 113.9L207.7 122.4L220.2 125.4L232.8 126.8L257.2 128.1L274.9 131.5L284.5 132.7L289.7 133.0L295.6 132.6L325.9 127.6L369.5 117.5L380.5 115.3L390.1 113.9L401.2 112.9L416.0 112.3L471.4 112.0" class="trace-w"/>
+<path d="M88 169H472" class="grid"/><text x="80" y="162" text-anchor="end">stored bit</text><path d="M88.0 147.0L217.3 147.0L239.4 151.5L247.6 153.9L252.7 156.6L255.0 158.5L260.1 164.0L262.3 165.4L264.6 166.4L270.5 167.3L283.0 168.2L293.4 168.5L307.4 167.4L317.7 167.0L323.7 167.3L333.3 168.7L339.9 169.0L471.4 169.0" class="trace-q"/>
+<path d="M88 204H472" class="grid"/><text x="80" y="197" text-anchor="end">RWL</text><path d="M88.0 204.0L296.3 204.0L307.4 204.3L309.6 204.0L312.6 202.9L314.8 201.7L316.3 200.4L320.0 195.1L325.9 183.5L326.6 182.7L328.1 182.1L432.3 181.8L435.2 182.1L436.7 182.9L437.4 183.7L438.9 186.1L444.8 198.4L446.3 200.6L448.5 202.5L450.7 203.4L453.7 203.8L471.4 204.0" class="trace-r"/>
+<path d="M88 239H472" class="grid"/><text x="80" y="232" text-anchor="end">RBLn</text><path d="M88.0 216.7L118.3 216.8L130.8 217.2L182.6 217.0L197.3 216.6L249.0 216.6L263.1 217.1L323.7 216.8L337.7 217.6L385.7 218.0L393.1 217.3L399.0 217.1L441.1 217.1L455.9 216.5L471.4 216.5" class="trace-r"/>
+<path d="M88 274H472" class="grid"/><text x="80" y="267" text-anchor="end">RBL</text><path d="M88.0 273.4L212.8 274.1L288.9 273.9L345.1 274.1L413.0 273.9L471.4 274.1" class="trace-r"/>
+<path d="M88 309H472" class="grid"/><text x="80" y="302" text-anchor="end">DR</text><path d="M88.0 309.1L150.8 308.8L207.7 309.2L280.8 308.8L337.7 309.2L410.1 308.8L471.4 309.2" class="trace-r"/>
+<text x="117.5" y="330" class="muted" text-anchor="middle">0</text>
+<text x="191.4" y="330" class="muted" text-anchor="middle">25</text>
+<text x="265.3" y="330" class="muted" text-anchor="middle">50</text>
+<text x="339.2" y="330" class="muted" text-anchor="middle">75</text>
+<text x="413.0" y="330" class="muted" text-anchor="middle">100</text>
+<text x="280.0" y="345" class="muted" text-anchor="middle">ps</text></svg>

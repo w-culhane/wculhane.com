@@ -31,6 +31,14 @@
     "full_read_col_decoder": { "label": "read columns", "section": "read-column-decoder", "kind": "reads" },
     "dflipflop": { "label": "flip-flops", "section": "output-flip-flops", "kind": "reads" }
   },
+  "finalBlocks": {
+    "cell": { "label": "bit cells", "section": "bit-cell-matrix", "kind": "both", "box": [613, 885, 6545, 1694] },
+    "row_decoder_write": { "label": "write row decoder", "section": "static-decoders", "kind": "writes", "box": [613, 0, 6545, 885] },
+    "row_decoder_read": { "label": "read row decoder", "section": "static-decoders", "kind": "reads", "box": [613, 2579, 6545, 593] },
+    "full_write_col_decoder_power": { "label": "write columns", "section": "write-drivers", "kind": "writes", "box": [0, 0, 613, 3172] },
+    "full_read_col_decoder": { "label": "read columns", "section": "bit-line-inverters", "kind": "reads", "box": [7158, 885, 441, 1694] },
+    "sense_amp": { "label": "sense amps", "section": "sense-amplifiers", "kind": "reads", "box": [7599, 0, 492, 3172] }
+  },
   "circuits": {
     "cell": { "height": 266, "types": true },
     "matrix": { "height": 276, "types": false },
@@ -40,5 +48,12 @@
     "dflipflop": { "height": 190, "types": false },
     "latch": { "height": 382, "types": true, "hide": ["m2"] },
     "inverter": { "height": 150, "types": true, "hide": ["m2"] }
+  },
+  "finalCircuits": {
+    "nand_decoder": { "height": 280, "types": true },
+    "sense_amp": { "height": 326, "types": true, "ratio": 1.1, "inside": true },
+    "nor_latch": { "height": 186, "types": true, "inside": true },
+    "write_driver": { "height": 186, "types": true },
+    "read_path": { "height": 226, "types": true, "focus": ["PRE", "INV", "MUX0"] }
   }
 }

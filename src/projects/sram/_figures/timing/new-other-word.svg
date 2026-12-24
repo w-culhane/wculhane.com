@@ -1,0 +1,17 @@
+<svg class="fig timing" viewBox="0 0 480 210" role="img" aria-label="Simulated waveforms. The other word on the row is written, and then a 1 is written to this cell. The steps are listed below.">
+<text x="185.5" y="12" class="strong" text-anchor="middle">write next to it</text>
+<text x="319.6" y="12" class="strong" text-anchor="middle">write a 1</text>
+<g class="stage-band" data-blocks="row_decoder_write full_write_col_decoder_power"><rect x="118.5" y="18" width="66.9" height="158"/><text x="151.9" y="32" text-anchor="middle">1</text></g>
+<g class="stage-band" data-blocks="row_decoder_write access"><rect x="185.4" y="18" width="67.2" height="158"/><text x="219.0" y="32" text-anchor="middle">2</text></g>
+<g class="stage-band" data-blocks="full_write_col_decoder_power"><rect x="252.6" y="18" width="66.9" height="158"/><text x="286.0" y="32" text-anchor="middle">3</text></g>
+<g class="stage-band" data-blocks="full_write_col_decoder_power access"><rect x="319.5" y="18" width="67.2" height="158"/><text x="353.1" y="32" text-anchor="middle">4</text></g>
+<path d="M88 64H472" class="grid"/><text x="80" y="57" text-anchor="end">clock</text><path d="M88.0 63.9L99.4 64.0L104.0 64.4L106.3 63.9L108.6 62.2L117.7 53.6L123.0 49.4L128.4 46.2L133.7 44.2L138.3 43.3L145.1 42.7L171.0 41.8L172.6 42.0L174.1 42.8L185.5 53.1L189.3 56.0L193.1 58.2L196.2 59.5L203.0 61.8L208.4 63.0L213.7 63.6L233.5 64.0L238.1 64.4L239.6 64.2L241.9 62.9L251.0 54.3L256.4 50.0L261.0 47.0L265.5 44.8L270.1 43.7L277.7 42.8L305.1 41.8L306.7 42.0L308.2 42.8L318.9 52.5L322.7 55.4L326.5 57.8L329.5 59.2L335.6 61.4L344.8 63.3L353.1 63.8L373.7 64.2L376.0 62.9L384.4 55.0L390.5 50.0L395.1 47.0L399.6 44.8L404.2 43.7L411.8 42.8L439.2 41.8L440.8 42.0L442.3 42.8L452.2 51.9L459.1 56.9L463.6 59.2L471.2 61.8" class="trace-clk"/>
+<path d="M88 99H472" class="grid"/><text x="80" y="92" text-anchor="end">WWL</text><path d="M88.0 99.0L165.7 99.0L182.5 99.3L189.3 98.8L197.0 97.1L203.0 94.5L209.1 90.7L222.1 81.5L226.7 79.0L231.2 77.7L238.9 77.2L425.5 77.0L446.1 76.7L448.4 77.0L450.7 77.9L471.2 89.6" class="trace-w"/>
+<path d="M88 134H472" class="grid"/><text x="80" y="127" text-anchor="end">WBLn</text><path d="M88.0 112.0L294.5 112.1L302.1 113.3L329.5 120.5L346.3 123.9L363.1 126.0L387.4 127.8L406.5 131.5L415.6 132.6L424.0 133.0L430.9 132.8L437.0 131.6L459.1 124.9L471.2 120.3" class="trace-w"/>
+<path d="M88 169H472" class="grid"/><text x="80" y="162" text-anchor="end">stored bit</text><path d="M88.0 169.0L203.0 168.9L211.4 168.2L227.4 165.1L235.8 164.3L333.3 164.1L368.4 163.4L377.5 162.3L380.6 161.4L382.9 160.3L386.7 157.4L394.3 148.7L395.8 147.8L397.3 147.4L402.7 147.1L440.0 146.9L471.2 147.2" class="trace-q"/>
+<text x="118.5" y="190" class="muted" text-anchor="middle">0</text>
+<text x="194.7" y="190" class="muted" text-anchor="middle">25</text>
+<text x="270.9" y="190" class="muted" text-anchor="middle">50</text>
+<text x="347.0" y="190" class="muted" text-anchor="middle">75</text>
+<text x="423.2" y="190" class="muted" text-anchor="middle">100</text>
+<text x="280.0" y="205" class="muted" text-anchor="middle">ps</text></svg>
