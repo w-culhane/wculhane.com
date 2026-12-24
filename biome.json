@@ -1,11 +1,14 @@
 {
   "files": {
-    "includes": ["src/**/*.js"]
+    "includes": ["src/**/*.js", "tests/**/*.mjs"]
   },
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
+      "correctness": {
+        "noUndeclaredVariables": "error"
+      },
       "suspicious": {
         "useIterableCallbackReturn": "off"
       }

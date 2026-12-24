@@ -1,0 +1,55 @@
+// Node ESM loader hook for testing frontend CNN accelerator modules without changing production imports.
+import { register } from "node:module";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const rootUrl = pathToFileURL(`${path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")}/`).href;
+const hooks = `
+  import fs from "node:fs";
+  import path from "node:path";
+  import { fileURLToPath, pathToFileURL } from "node:url";
+
+  const rootDir = fileURLToPath(${JSON.stringify(rootUrl)});
+  const figuresDir = path.join(rootDir, "src/projects/cnn-accelerator/_figures");
+  const COLORS_URL = "virtual:cnn-colors.js";
+  const FILES_URL = "virtual:cnn-files.js"; // without the hashes that assets.py puts in the names
+
+  export async function resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith("/js/")) {
+      return { url: pathToFileURL(path.join(rootDir, "src", specifier)).href, shortCircuit: true };
+    }
+    if (
+      (specifier === "./cnn-colors.js" && context.parentURL?.includes("/src/projects/cnn-accelerator/")) ||
+      (specifier === "../src/projects/cnn-accelerator/cnn-colors.js" && context.parentURL?.includes("/tests/"))
+    ) {
+      return { url: COLORS_URL, shortCircuit: true };
+    }
+    if (specifier === "./cnn-files.js" && context.parentURL?.includes("/src/projects/cnn-accelerator/")) return { url: FILES_URL, shortCircuit: true };
+    return nextResolve(specifier, context);
+  }
+
+  export async function load(url, context, nextLoad) {
+    if (url === COLORS_URL) {
+      const meta = JSON.parse(fs.readFileSync(path.join(figuresDir, "meta.json"), "utf8"));
+      const rtlLayout = JSON.parse(fs.readFileSync(path.join(figuresDir, "rtl/layout.json"), "utf8"));
+      const parts = Object.fromEntries(
+        rtlLayout.parts.map((part) => [part.name, meta.colors[part.name.replace(/\\W+/g, "-")]])
+      );
+      parts["image RAM"] = meta.colors["image-RAM"];
+      const colors = { parts, stages: meta.stages, gates: meta.gates, blocks: meta.blocks, layers: meta.layers };
+      return {
+        format: "module",
+        source: \`export const COLORS = \${JSON.stringify(colors)};\\n\`,
+        shortCircuit: true,
+      };
+    }
+    if (url === FILES_URL) {
+      const names = ["cnn-cells.json", "cnn-adders.json", "cnn-states.json", "cnn-rtl.bin", "cnn-hls.bin"];
+      const files = Object.fromEntries(names.map((name) => [name, "/projects/cnn-accelerator/" + name]));
+      return { format: "module", source: \`export const FILES = \${JSON.stringify(files)};\\n\`, shortCircuit: true };
+    }
+    return nextLoad(url, context);
+  }
+`;
+
+register(`data:text/javascript,${encodeURIComponent(hooks)}`);

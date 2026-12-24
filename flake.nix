@@ -53,6 +53,9 @@
         "fonts/iosevka-curly-slab-regular.woff2"
         "fonts/iosevka-curly-slab-bold.woff2"
         "projects/cnn-accelerator/cnn-steps.json"
+        "projects/cnn-accelerator/cnn-colors.js"
+        "projects/cnn-accelerator/cnn-files.js"
+        "projects/cnn-accelerator/nangate-license.txt"
       ];
 
       docsFor =
@@ -122,6 +125,9 @@
         fileset = nixpkgs.lib.fileset.unions [
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "py") ./tests)
           ./templates
+          ./src/projects/cnn-accelerator/_figures
+          ./src/projects/cnn-accelerator/nangate-license.txt
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "py") ./src/projects/cnn-accelerator/_simulation)
         ];
       };
 
@@ -130,6 +136,29 @@
         fileset = nixpkgs.lib.fileset.unions [
           ./biome.json
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src)
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "mjs") ./tests)
+        ];
+      };
+
+      jsTestSources = nixpkgs.lib.fileset.toSource {
+        root = ./.;
+        fileset = nixpkgs.lib.fileset.unions [
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "mjs") ./tests)
+          ./src/js/dom.js
+          ./src/js/viewer.js
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src/projects/cnn-accelerator)
+          ./src/projects/cnn-accelerator/_figures/meta.json
+          ./src/projects/cnn-accelerator/_figures/cells.json
+          ./src/projects/cnn-accelerator/_figures/adders.json
+          ./src/projects/cnn-accelerator/_figures/states.json
+          ./src/projects/cnn-accelerator/_figures/rtl/layout.json
+          ./src/projects/cnn-accelerator/_figures/rtl/gates.bin
+          ./src/projects/cnn-accelerator/_figures/rtl/convolver-stages.svg
+          ./src/projects/cnn-accelerator/_figures/rtl/state-machines.html
+          ./src/projects/cnn-accelerator/_figures/hls/layout.json
+          ./src/projects/cnn-accelerator/_figures/hls/gates.bin
+          ./src/projects/cnn-accelerator/_figures/hls/convolver-stages.svg
+          ./src/projects/cnn-accelerator/_figures/hls/state-machine.html
         ];
       };
 
@@ -236,6 +265,17 @@
                 touch "$out"
               '';
 
+          js-unit =
+            pkgs.runCommand "wculhane-js-unit-tests"
+              {
+                nativeBuildInputs = [ pkgs.nodejs ];
+              }
+              ''
+                cd ${jsTestSources}
+                node --import ./tests/js_loader.mjs --test tests/test_*.mjs
+                touch "$out"
+              '';
+
           py =
             pkgs.runCommand "wculhane-py-lint"
               {
@@ -292,6 +332,7 @@
               pythonEnv
               pkgs.biome
               pkgs.nixfmt
+              pkgs.nodejs
               pkgs.ruff
             ];
           };
