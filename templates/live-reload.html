@@ -1,16 +1,15 @@
 <script>
 (() => {
-  let gen = null;
+  // Which build this page is from. A server that was started again never uses the same one.
+  const build = {{ live_reload | tojson }};
   async function poll() {
     try {
       const res = await fetch("/__reload", { cache: "no-store" });
       if (res.ok) {
-        const next = await res.text();
-        if (gen !== null && next !== gen) {
+        if ((await res.text()) !== build) {
           location.reload();
           return;
         }
-        gen = next;
       }
     } catch (_) {}
     setTimeout(poll, 400);

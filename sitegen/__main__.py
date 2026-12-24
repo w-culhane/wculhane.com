@@ -66,6 +66,14 @@ def main(argv: list[str] | None = None) -> int:
         metavar="NAME=PATH",
         help="Named input directory exposed to figure and asset scripts",
     )
+    p_serve.add_argument(
+        "--package",
+        dest="packages",
+        action="append",
+        default=[],
+        metavar="NAME=FOLDER",
+        help="Build this package of the flake again when its folder changes, and use it as the input NAME",
+    )
     p_serve.add_argument("--template-dir", type=Path, default=Path("templates"))
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8000)
@@ -112,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
             doc_dir=args.doc_dir,
             font_dir=args.font_dir,
             inputs=_parse_inputs(args.inputs),
+            packages=_parse_inputs(args.packages),
         )
 
     return 2

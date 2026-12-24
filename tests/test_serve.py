@@ -6,7 +6,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from sitegen.serve import _is_nix_store_path, _rotate_build_root, _snapshot_inputs
+from sitegen.serve import (
+    _is_nix_store_path,
+    _rotate_build_root,
+    _snapshot_inputs,
+    _snapshot_package,
+)
 
 
 class TestServe(unittest.TestCase):
@@ -46,6 +51,17 @@ class TestServe(unittest.TestCase):
             self.assertIn(str(template), snap)
             self.assertFalse(any(".hidden" in k or "__pycache__" in k for k in snap))
             self.assertFalse(any(k.startswith("/nix/store/") for k in snap))
+
+    def test_snapshot_package_skips_what_cargo_builds(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("src/lib.rs", "target/release/lib.d", ".cache/x"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("x", encoding="utf-8")
+            before = _snapshot_package(root)
+            self.assertEqual(list(before), [str(root / "src/lib.rs")])
+            (root / "src/lib.rs").write_text("xy", encoding="utf-8")
+            self.assertNotEqual(_snapshot_package(root), before)
 
 
 if __name__ == "__main__":

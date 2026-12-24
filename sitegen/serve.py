@@ -5,9 +5,11 @@ from __future__ import annotations
 import http.server
 import importlib
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +43,21 @@ def _load_build_site() -> Any:
     return importlib.import_module(f"{__package__}.build").build_site
 
 
+def _build_package(name: str) -> Path | None:
+    """Build a package of the flake in the current directory, and return where it is."""
+    print(f"[building {name}]", flush=True)
+    command = ["nix", "build", "--no-link", "--print-out-paths", f".#{name}"]
+    try:
+        result = subprocess.run(command, stdout=subprocess.PIPE, text=True, check=False)
+    except OSError as exc:
+        print(f"[build error] ({name}): {exc}", file=sys.stderr, flush=True)
+        return None
+    if result.returncode != 0:
+        print(f"[build error] ({name}): the last one that worked is still used", file=sys.stderr, flush=True)
+        return None
+    return Path(result.stdout.strip())
+
+
 def _snapshot_inputs(
     src_dir: Path,
     template_dir: Path,
@@ -71,6 +88,20 @@ def _snapshot_inputs(
     return snap
 
 
+def _snapshot_package(folder: Path) -> dict[str, tuple[int, int]]:
+    """The same for the source of a package, without what Cargo builds in it"""
+    snap = {}
+    for root, folders, files in folder.walk():
+        folders[:] = [name for name in folders if name != "target" and not name.startswith(".")]
+        for name in files:
+            try:
+                st = (root / name).stat()
+            except FileNotFoundError:
+                continue
+            snap[str(root / name)] = (st.st_mtime_ns, st.st_size)
+    return snap
+
+
 def serve_site(
     src_dir: Path,
     template_dir: Path,
@@ -81,12 +112,15 @@ def serve_site(
     doc_dir: Path | None = None,
     font_dir: Path | None = None,
     inputs: dict[str, Path] | None = None,
+    packages: dict[str, Path] | None = None,
 ) -> int:
+    """Serve the site. `packages` has the folders of inputs that are built again when those change."""
     figure_inputs: dict[str, Path] = dict(inputs or {})
 
     with tempfile.TemporaryDirectory(prefix="wculhane-site-") as tmp_root_str:
         tmp_root = Path(tmp_root_str)
         lock = threading.Lock()
+        session = uuid.uuid4().hex
         state: dict[str, Any] = {"gen": 0, "root": tmp_root / "build-0", "prev": None}
         asset_cache: dict[Path, Any] = {}
 
@@ -105,7 +139,7 @@ def serve_site(
                     inputs=figure_inputs,
                     base_url=base_url,
                     site_title=site_title,
-                    live_reload=True,
+                    live_reload=f"{session}-{next_gen}",
                     asset_cache=asset_cache,
                 )
             except Exception as exc:
@@ -129,7 +163,16 @@ def serve_site(
 
         def watch_loop() -> None:
             last_snap = _snapshot_inputs(src_dir, template_dir, doc_dir, font_dir, figure_inputs)
+            sources = {name: _snapshot_package(folder) for name, folder in (packages or {}).items()}
             while not stop_event.wait(0.3):
+                for name, folder in (packages or {}).items():
+                    now = _snapshot_package(folder)
+                    if now != sources[name]:
+                        sources[name] = now
+                        built = _build_package(name)
+                        if built is not None and built != figure_inputs.get(name):
+                            figure_inputs[name] = built
+                            rebuild(f"built {name}", clear_cache=True)
                 current_snap = _snapshot_inputs(src_dir, template_dir, doc_dir, font_dir, figure_inputs)
                 if current_snap != last_snap:
                     changed = sorted(
@@ -179,7 +222,7 @@ def serve_site(
             def do_GET(self) -> None:
                 if self.path == "/__reload":
                     with lock:
-                        payload = str(state["gen"]).encode("ascii")
+                        payload = f"{session}-{state['gen']}".encode("ascii")
                     self.send_response(200)
                     self.send_header("Content-Type", "text/plain; charset=utf-8")
                     self.send_header("Content-Length", str(len(payload)))
@@ -195,6 +238,7 @@ def serve_site(
 
         class ReusableThreadingHTTPServer(http.server.ThreadingHTTPServer):
             allow_reuse_address = True
+            request_queue_size = 128  # pages load dozens of files at once, and 5 made some take seconds
 
         server = ReusableThreadingHTTPServer((host, port), DevHandler)
         print(

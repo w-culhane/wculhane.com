@@ -110,7 +110,7 @@ def build_site(
     inputs: dict[str, Path] | None = None,
     base_url: str = DEFAULT_BASE_URL,
     site_title: str = DEFAULT_SITE_TITLE,
-    live_reload: bool = False,
+    live_reload: str | None = None,
     asset_cache: AssetCache | None = None,
 ) -> list[Page]:
     if not src_dir.is_dir():
