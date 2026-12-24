@@ -416,6 +416,14 @@ describe("cnn-gates.js, cnn-gates-view.js, and cnn-layout-model.js helpers", () 
       cellsIn(chip, chip.x[cell], chip.y[cell], chip.x[cell] + kindOf(chip, cell).width, chip.y[cell] + 1.4, (c) => inBox.push(c));
       assert.ok(inBox.includes(cell));
       assert.equal(cellAt(chip, cx, cy), cell);
+      // Every wire is in the squares that it goes through, by its layer.
+      const { code, x, y, length } = chip.wire;
+      for (let i = 0; i < code.length; i += 997) {
+        const [across, down] = code[i] & 1 ? [0, length[i]] : [length[i], 0];
+        for (const bin of bins(chip, x[i], y[i], x[i] + across, y[i] + down)) {
+          for (const layer of [1, 2, 3, 4]) assert.equal(chip.wiresIn(bin, layer).includes(i), layer === Math.min(code[i] >> 1, 4));
+        }
+      }
     }
   });
 

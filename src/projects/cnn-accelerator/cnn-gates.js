@@ -164,15 +164,9 @@ function unpack(bytes, kinds) {
   }
   chip.pinsOf = index(count, pins, (add) => { for (let i = 0; i < pins; i += 1) add(chip.pinCell[i], i); });
   chip.across = Math.ceil(chip.size[0] / BIN);
-  chip.wiresIn = index(chip.across * Math.ceil(chip.size[1] / BIN), 0, (add) => {
-    for (let i = 0; i < wires; i += 1) {
-      const vertical = chip.wire.code[i] & 1;
-      const [a, b, long] = [chip.wire.x[i], chip.wire.y[i], chip.wire.length[i]];
-      for (const bin of bins(chip, a, b, a + (vertical ? 0 : long), b + (vertical ? long : 0))) add(bin, i);
-    }
-  });
+  chip.wiresIn = wireIndex(chip);
   chip.viasIn = index(chip.across * Math.ceil(chip.size[1] / BIN), vias, (add) => {
-    for (let i = 0; i < vias; i += 1) add(bins(chip, chip.via.x[i], chip.via.y[i], chip.via.x[i], chip.via.y[i])[0], i);
+    for (let i = 0; i < vias; i += 1) add(binAt(chip.via.y[i], chip.size[1]) * chip.across + binAt(chip.via.x[i], chip.size[0]), i);
   });
   return chip;
 }
@@ -188,12 +182,42 @@ function index(keys, total, each) {
   return (key) => items.subarray(first[key], first[key + 1]);
 }
 
+// The wires in each square that are on Metal 1, 2, 3, or everything above that as 4. This is like index(),
+// but without a function call for each wire, which takes over twice as long.
+function wireIndex({ wire: { code, x, y, length }, size, across }) {
+  const first = new Int32Array(4 * across * Math.ceil(size[1] / BIN) + 1);
+  let items = null;
+  let filled = null;
+  for (const isCounting of [true, false]) {
+    for (let i = 0; i < code.length; i += 1) {
+      const vertical = code[i] & 1;
+      const layer = Math.min(code[i] >> 1, 4) - 1;
+      const [left, top] = [binAt(x[i], size[0]), binAt(y[i], size[1])];
+      const right = vertical ? left : binAt(x[i] + length[i], size[0]);
+      const bottom = vertical ? binAt(y[i] + length[i], size[1]) : top;
+      for (let row = top; row <= bottom; row += 1) {
+        for (let column = left; column <= right; column += 1) {
+          const key = 4 * (row * across + column) + layer;
+          if (isCounting) first[key + 1] += 1;
+          else items[filled[key]++] = i;
+        }
+      }
+    }
+    if (!isCounting) break;
+    for (let key = 1; key < first.length; key += 1) first[key] += first[key - 1];
+    items = new Int32Array(first.at(-1));
+    filled = first.slice();
+  }
+  return (bin, layer) => items.subarray(first[4 * bin + layer - 1], first[4 * bin + layer]);
+}
+
+const binAt = (value, size) => Math.min(Math.ceil(size / BIN) - 1, Math.max(0, Math.floor(value / BIN)));
+
 // The squares that a box touches
 export function bins(chip, x1, y1, x2, y2) {
-  const inside = (value, size) => Math.min(Math.ceil(size / BIN) - 1, Math.max(0, Math.floor(value / BIN)));
-  const [left, right] = [inside(x1, chip.size[0]), inside(x2, chip.size[0])];
+  const [left, right] = [binAt(x1, chip.size[0]), binAt(x2, chip.size[0])];
   const list = [];
-  for (let row = inside(y1, chip.size[1]); row <= inside(y2, chip.size[1]); row += 1) {
+  for (let row = binAt(y1, chip.size[1]); row <= binAt(y2, chip.size[1]); row += 1) {
     for (let column = left; column <= right; column += 1) list.push(row * chip.across + column);
   }
   return list;

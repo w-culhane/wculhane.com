@@ -128,15 +128,17 @@ export function createPainter(canvas, library) {
     }
   }
 
-  function eachWire(chip, [x1, y1, x2, y2], each) {
+  function eachWire(chip, box, layers, each) {
     const cache = cacheOf(chip);
     cache.seen ??= new Uint32Array(chip.wire.code.length);
     cache.stamp += 1;
-    for (const bin of bins(chip, x1, y1, x2, y2)) {
-      for (const i of chip.wiresIn(bin)) {
-        if (cache.seen[i] === cache.stamp) continue;
-        cache.seen[i] = cache.stamp;
-        each(i);
+    for (const bin of bins(chip, ...box)) {
+      for (const layer of layers) {
+        for (const i of chip.wiresIn(bin, Number(layer.at(-1)))) {
+          if (cache.seen[i] === cache.stamp) continue;
+          cache.seen[i] = cache.stamp;
+          each(i);
+        }
       }
     }
   }
@@ -263,8 +265,7 @@ export function createPainter(canvas, library) {
     if (!layers.size) return { rest, inside };
     const { wireNet, viaNet } = netsIn(chip);
     const sideOf = (layer, net) => (layer !== "metal1" && own?.[net] ? inside : rest);
-    eachWire(chip, box, (i) => {
-      if (!layers.has(layerOf(chip.wire.code[i] >> 1))) return;
+    eachWire(chip, box, layers, (i) => {
       const [metal, ...wire] = wireBox(chip, i);
       const layer = layerOf(metal);
       sideOf(layer, wireNet[i]).wires[layer].push(wire);
