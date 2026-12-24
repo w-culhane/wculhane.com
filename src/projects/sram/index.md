@@ -19,8 +19,8 @@ row decoders, and Maya designed the column decoders.
 
 |                      |                                                       |
 | -------------------- | ----------------------------------------------------- |
-| Minimum clock period | 72 ps (13.9 GHz), simulated from the extracted layout |
-| Energy               | 4.16 pJ for the full test sequence                    |
+| Minimum clock period | 68 ps (14.7 GHz), simulated from the extracted layout |
+| Energy               | 3.72 pJ for the full test sequence                    |
 | Supply voltage       | 0.8 V                                                 |
 | Area                 | 4.83 × 2.01 µm                                        |
 | Transistors          | 352 NMOS, 208 PMOS                                    |
@@ -131,7 +131,7 @@ other opens. The inverters in the column decoders use the same transistor sizes.
 
 ## Read and write timing
 
-Both halves of the clock are used, which are 36 ps each at the minimum clock period. For
+Both halves of the clock are used, which are 34 ps each at the minimum clock period. For
 a write, the bit lines are set up while the clock is high, and the word line turns on
 when it goes low. For a read, the word line turns on while the clock is high, the cell
 drives the bit line when it goes low, and the output changes on the next rising edge.
@@ -203,20 +203,20 @@ The ports are independent, so a read and a write can happen in the same cycle.
 5. **Clock high.** DR falls to the new value.
 
 </div>
-<figcaption>Simulated from the extracted layout. Every signal swings between 0 and 0.8 V.</figcaption>
+<figcaption>Simulated from the extracted layout at its minimum clock period of 68 ps. Every signal swings between 0 and 0.8 V.</figcaption>
 </figure>
 
 | Delay                        | Measured from | Time     |
 | ---------------------------- | ------------- | -------- |
 | Write word line rises        | falling edge  | 11–12 ps |
-| Cell flips                   | falling edge  | 37–38 ps |
-| Read word line rises         | rising edge   | 13–14 ps |
+| Cell flips                   | falling edge  | 39–40 ps |
+| Read word line rises         | rising edge   | 13 ps    |
 | Read bit line falls          | falling edge  | 8 ps     |
 | Inverted read bit line rises | falling edge  | 24 ps    |
 | Output changes               | rising edge   | 16–20 ps |
 
 These were measured from the simulations above at half the supply voltage. The cell
-takes slightly longer to flip than the 36 ps that the clock is low, but the write still
+takes slightly longer to flip than the 34 ps that the clock is low, but the write still
 works since the write word line stays on for about 23 ps after the clock rises.
 
 ## Next steps

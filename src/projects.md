@@ -23,7 +23,7 @@ scripts = [
 An SRAM with one read port and one write port, designed by a team of three for a VLSI
 course. We took it from transistor-level schematics through layout,
 DRC/LVS, and parasitic extraction in FreePDK3, a predictive 3 nm process. It uses 8T
-bit cells for read stability and reaches a minimum clock period of 72 ps in simulation
+bit cells for read stability and reaches a minimum clock period of 68 ps in simulation
 without sense amplifiers.
 
 I designed the bit cell, matrix, and flip-flops, and did most of the integration and
