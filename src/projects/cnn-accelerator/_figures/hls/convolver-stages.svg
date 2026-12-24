@@ -1,0 +1,107 @@
+<svg class="fig stages" viewBox="0 0 300 264" role="group" aria-label="Datapath of one convolver, from the multipliers at the top to the leaky ReLU at the bottom">
+<defs><marker id="ah-tree" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<text x="179.25" y="11" text-anchor="middle" class="muted small">band × current kernel</text>
+<path d="M68.625 17H289.875" class="wire"/>
+<path d="M68.625 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M83.375 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M98.125 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M112.875 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M127.625 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M142.375 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M157.125 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M171.875 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M186.625 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M201.375 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M216.125 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M230.875 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M245.625 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M260.375 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M275.125 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M289.875 17V24" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M68.625 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M83.375 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M98.125 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M112.875 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M127.625 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M142.375 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M157.125 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M171.875 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M186.625 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M201.375 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M216.125 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M230.875 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M245.625 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M260.375 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M275.125 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M289.875 44V60" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M76 80V96" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M105.5 80V96" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M135 80V96" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M164.5 80V96" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M194 80V96" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M223.5 80V96" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M253 80V96" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M282.5 80V96" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M90.75 116V132" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M149.75 116V132" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M208.75 116V132" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M267.75 116V132" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M120.25 152V168" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M238.25 152V168" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M179.25 188V204" class="wire" marker-end="url(#ah-tree)"/>
+<path d="M179.25 224V240" class="wire" marker-end="url(#ah-tree)"/>
+<text x="58" y="38" text-anchor="end" class="muted small">multipliers</text>
+<g class="part number" data-stage="multiplier" data-lane="0" role="button" tabindex="0" aria-label="Multiplier 1"><rect x="62" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M63 42H74.25"/><text x="68.625" y="38" text-anchor="middle">1</text></g>
+<g class="part number" data-stage="multiplier" data-lane="1" role="button" tabindex="0" aria-label="Multiplier 2"><rect x="76.75" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M77.75 42H89"/><text x="83.375" y="38" text-anchor="middle">2</text></g>
+<g class="part number" data-stage="multiplier" data-lane="2" role="button" tabindex="0" aria-label="Multiplier 3"><rect x="91.5" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M92.5 42H103.75"/><text x="98.125" y="38" text-anchor="middle">3</text></g>
+<g class="part number" data-stage="multiplier" data-lane="3" role="button" tabindex="0" aria-label="Multiplier 4"><rect x="106.25" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M107.25 42H118.5"/><text x="112.875" y="38" text-anchor="middle">4</text></g>
+<g class="part number" data-stage="multiplier" data-lane="4" role="button" tabindex="0" aria-label="Multiplier 5"><rect x="121" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M122 42H133.25"/><text x="127.625" y="38" text-anchor="middle">5</text></g>
+<g class="part number" data-stage="multiplier" data-lane="5" role="button" tabindex="0" aria-label="Multiplier 6"><rect x="135.75" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M136.75 42H148"/><text x="142.375" y="38" text-anchor="middle">6</text></g>
+<g class="part number" data-stage="multiplier" data-lane="6" role="button" tabindex="0" aria-label="Multiplier 7"><rect x="150.5" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M151.5 42H162.75"/><text x="157.125" y="38" text-anchor="middle">7</text></g>
+<g class="part number" data-stage="multiplier" data-lane="7" role="button" tabindex="0" aria-label="Multiplier 8"><rect x="165.25" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M166.25 42H177.5"/><text x="171.875" y="38" text-anchor="middle">8</text></g>
+<g class="part number" data-stage="multiplier" data-lane="8" role="button" tabindex="0" aria-label="Multiplier 9"><rect x="180" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M181 42H192.25"/><text x="186.625" y="38" text-anchor="middle">9</text></g>
+<g class="part number" data-stage="multiplier" data-lane="9" role="button" tabindex="0" aria-label="Multiplier 10"><rect x="194.75" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M195.75 42H207"/><text x="201.375" y="38" text-anchor="middle">10</text></g>
+<g class="part number" data-stage="multiplier" data-lane="10" role="button" tabindex="0" aria-label="Multiplier 11"><rect x="209.5" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M210.5 42H221.75"/><text x="216.125" y="38" text-anchor="middle">11</text></g>
+<g class="part number" data-stage="multiplier" data-lane="11" role="button" tabindex="0" aria-label="Multiplier 12"><rect x="224.25" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M225.25 42H236.5"/><text x="230.875" y="38" text-anchor="middle">12</text></g>
+<g class="part number" data-stage="multiplier" data-lane="12" role="button" tabindex="0" aria-label="Multiplier 13"><rect x="239" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M240 42H251.25"/><text x="245.625" y="38" text-anchor="middle">13</text></g>
+<g class="part number" data-stage="multiplier" data-lane="13" role="button" tabindex="0" aria-label="Multiplier 14"><rect x="253.75" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M254.75 42H266"/><text x="260.375" y="38" text-anchor="middle">14</text></g>
+<g class="part number" data-stage="multiplier" data-lane="14" role="button" tabindex="0" aria-label="Multiplier 15"><rect x="268.5" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M269.5 42H280.75"/><text x="275.125" y="38" text-anchor="middle">15</text></g>
+<g class="part number" data-stage="multiplier" data-lane="15" role="button" tabindex="0" aria-label="Multiplier 16"><rect x="283.25" y="26" width="13.25" height="18" class="cs-multiplier"/><path class="pipe" d="M284.25 42H295.5"/><text x="289.875" y="38" text-anchor="middle">16</text></g>
+<text x="58" y="74" text-anchor="end" class="muted small">products</text>
+<g class="part number" data-stage="combine" data-lane="0" role="button" tabindex="0" aria-label="Adder of product 1"><rect x="62" y="62" width="13.25" height="18" class="cs-combine"/><text x="68.625" y="74" text-anchor="middle">1</text></g>
+<g class="part number" data-stage="combine" data-lane="1" role="button" tabindex="0" aria-label="Adder of product 2"><rect x="76.75" y="62" width="13.25" height="18" class="cs-combine"/><text x="83.375" y="74" text-anchor="middle">2</text></g>
+<g class="part number" data-stage="combine" data-lane="2" role="button" tabindex="0" aria-label="Adder of product 3"><rect x="91.5" y="62" width="13.25" height="18" class="cs-combine"/><text x="98.125" y="74" text-anchor="middle">3</text></g>
+<g class="part number" data-stage="combine" data-lane="3" role="button" tabindex="0" aria-label="Adder of product 4"><rect x="106.25" y="62" width="13.25" height="18" class="cs-combine"/><text x="112.875" y="74" text-anchor="middle">4</text></g>
+<g class="part number" data-stage="combine" data-lane="4" role="button" tabindex="0" aria-label="Adder of product 5"><rect x="121" y="62" width="13.25" height="18" class="cs-combine"/><text x="127.625" y="74" text-anchor="middle">5</text></g>
+<g class="part number" data-stage="combine" data-lane="5" role="button" tabindex="0" aria-label="Adder of product 6"><rect x="135.75" y="62" width="13.25" height="18" class="cs-combine"/><text x="142.375" y="74" text-anchor="middle">6</text></g>
+<g class="part number" data-stage="combine" data-lane="6" role="button" tabindex="0" aria-label="Adder of product 7"><rect x="150.5" y="62" width="13.25" height="18" class="cs-combine"/><text x="157.125" y="74" text-anchor="middle">7</text></g>
+<g class="part number" data-stage="combine" data-lane="7" role="button" tabindex="0" aria-label="Adder of product 8"><rect x="165.25" y="62" width="13.25" height="18" class="cs-combine"/><text x="171.875" y="74" text-anchor="middle">8</text></g>
+<g class="part number" data-stage="combine" data-lane="8" role="button" tabindex="0" aria-label="Adder of product 9"><rect x="180" y="62" width="13.25" height="18" class="cs-combine"/><text x="186.625" y="74" text-anchor="middle">9</text></g>
+<g class="part number" data-stage="combine" data-lane="9" role="button" tabindex="0" aria-label="Adder of product 10"><rect x="194.75" y="62" width="13.25" height="18" class="cs-combine"/><text x="201.375" y="74" text-anchor="middle">10</text></g>
+<g class="part number" data-stage="combine" data-lane="10" role="button" tabindex="0" aria-label="Adder of product 11"><rect x="209.5" y="62" width="13.25" height="18" class="cs-combine"/><text x="216.125" y="74" text-anchor="middle">11</text></g>
+<g class="part number" data-stage="combine" data-lane="11" role="button" tabindex="0" aria-label="Adder of product 12"><rect x="224.25" y="62" width="13.25" height="18" class="cs-combine"/><text x="230.875" y="74" text-anchor="middle">12</text></g>
+<g class="part number" data-stage="combine" data-lane="12" role="button" tabindex="0" aria-label="Adder of product 13"><rect x="239" y="62" width="13.25" height="18" class="cs-combine"/><text x="245.625" y="74" text-anchor="middle">13</text></g>
+<g class="part number" data-stage="combine" data-lane="13" role="button" tabindex="0" aria-label="Adder of product 14"><rect x="253.75" y="62" width="13.25" height="18" class="cs-combine"/><text x="260.375" y="74" text-anchor="middle">14</text></g>
+<g class="part number" data-stage="combine" data-lane="14" role="button" tabindex="0" aria-label="Adder of product 15"><rect x="268.5" y="62" width="13.25" height="18" class="cs-combine"/><text x="275.125" y="74" text-anchor="middle">15</text></g>
+<g class="part number" data-stage="combine" data-lane="15" role="button" tabindex="0" aria-label="Adder of product 16"><rect x="283.25" y="62" width="13.25" height="18" class="cs-combine"/><text x="289.875" y="74" text-anchor="middle">16</text></g>
+<text x="58" y="110" text-anchor="end" class="muted small">sums of 2</text>
+<g class="part" data-stage="sum2" data-lane="0" role="button" tabindex="0" aria-label="Sum of 2, adder 1"><rect x="62" y="98" width="28" height="18" class="cs-sum2"/><path class="pipe" d="M63 114H89"/><text x="76" y="110" text-anchor="middle">1</text></g>
+<g class="part" data-stage="sum2" data-lane="1" role="button" tabindex="0" aria-label="Sum of 2, adder 2"><rect x="91.5" y="98" width="28" height="18" class="cs-sum2"/><path class="pipe" d="M92.5 114H118.5"/><text x="105.5" y="110" text-anchor="middle">2</text></g>
+<g class="part" data-stage="sum2" data-lane="2" role="button" tabindex="0" aria-label="Sum of 2, adder 3"><rect x="121" y="98" width="28" height="18" class="cs-sum2"/><path class="pipe" d="M122 114H148"/><text x="135" y="110" text-anchor="middle">3</text></g>
+<g class="part" data-stage="sum2" data-lane="3" role="button" tabindex="0" aria-label="Sum of 2, adder 4"><rect x="150.5" y="98" width="28" height="18" class="cs-sum2"/><path class="pipe" d="M151.5 114H177.5"/><text x="164.5" y="110" text-anchor="middle">4</text></g>
+<g class="part" data-stage="sum2" data-lane="4" role="button" tabindex="0" aria-label="Sum of 2, adder 5"><rect x="180" y="98" width="28" height="18" class="cs-sum2"/><path class="pipe" d="M181 114H207"/><text x="194" y="110" text-anchor="middle">5</text></g>
+<g class="part" data-stage="sum2" data-lane="5" role="button" tabindex="0" aria-label="Sum of 2, adder 6"><rect x="209.5" y="98" width="28" height="18" class="cs-sum2"/><path class="pipe" d="M210.5 114H236.5"/><text x="223.5" y="110" text-anchor="middle">6</text></g>
+<g class="part" data-stage="sum2" data-lane="6" role="button" tabindex="0" aria-label="Sum of 2, adder 7"><rect x="239" y="98" width="28" height="18" class="cs-sum2"/><path class="pipe" d="M240 114H266"/><text x="253" y="110" text-anchor="middle">7</text></g>
+<g class="part" data-stage="sum2" data-lane="7" role="button" tabindex="0" aria-label="Sum of 2, adder 8"><rect x="268.5" y="98" width="28" height="18" class="cs-sum2"/><path class="pipe" d="M269.5 114H295.5"/><text x="282.5" y="110" text-anchor="middle">8</text></g>
+<text x="58" y="146" text-anchor="end" class="muted small">sums of 4</text>
+<g class="part" data-stage="sum4" data-lane="0" role="button" tabindex="0" aria-label="Sum of 4, adder 1"><rect x="62" y="134" width="57.5" height="18" class="cs-sum4"/><path class="pipe" d="M63 150H118.5"/><text x="90.75" y="146" text-anchor="middle">1</text></g>
+<g class="part" data-stage="sum4" data-lane="1" role="button" tabindex="0" aria-label="Sum of 4, adder 2"><rect x="121" y="134" width="57.5" height="18" class="cs-sum4"/><path class="pipe" d="M122 150H177.5"/><text x="149.75" y="146" text-anchor="middle">2</text></g>
+<g class="part" data-stage="sum4" data-lane="2" role="button" tabindex="0" aria-label="Sum of 4, adder 3"><rect x="180" y="134" width="57.5" height="18" class="cs-sum4"/><path class="pipe" d="M181 150H236.5"/><text x="208.75" y="146" text-anchor="middle">3</text></g>
+<g class="part" data-stage="sum4" data-lane="3" role="button" tabindex="0" aria-label="Sum of 4, adder 4"><rect x="239" y="134" width="57.5" height="18" class="cs-sum4"/><path class="pipe" d="M240 150H295.5"/><text x="267.75" y="146" text-anchor="middle">4</text></g>
+<text x="58" y="182" text-anchor="end" class="muted small">sums of 8</text>
+<g class="part" data-stage="sum8" data-lane="0" role="button" tabindex="0" aria-label="Sum of 8, adder 1"><rect x="62" y="170" width="116.5" height="18" class="cs-sum8"/><path class="pipe" d="M63 186H177.5"/><text x="120.25" y="182" text-anchor="middle">1</text></g>
+<g class="part" data-stage="sum8" data-lane="1" role="button" tabindex="0" aria-label="Sum of 8, adder 2"><rect x="180" y="170" width="116.5" height="18" class="cs-sum8"/><path class="pipe" d="M181 186H295.5"/><text x="238.25" y="182" text-anchor="middle">2</text></g>
+<text x="58" y="218" text-anchor="end" class="muted small">sum of 16</text>
+<g class="part" data-stage="sum16" role="button" tabindex="0" aria-label="Sum of 16"><rect x="62" y="206" width="234.5" height="18" class="cs-sum16"/><path class="pipe" d="M63 222H295.5"/><text x="179.25" y="218" text-anchor="middle">+</text></g>
+<g class="part" data-stage="relu" role="button" tabindex="0" aria-label="Leaky ReLU"><rect x="153.25" y="242" width="52" height="18" class="cs-relu"/><path class="pipe" d="M154.25 258H204.25"/><text x="179.25" y="254" text-anchor="middle">ReLU</text></g>
+</svg>

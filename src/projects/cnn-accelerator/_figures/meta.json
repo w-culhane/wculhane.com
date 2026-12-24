@@ -8,8 +8,58 @@
     "convolvers": "#00a888",
     "image-rows": "#338ced",
     "output": "#c9982a",
-    "kernels-and-control": "#b665d6",
+    "kernels": "#b665d6",
+    "control": "#9ccc3c",
     "ReLU-and-pool": "#e76624",
-    "clock": "#dde4ec"
-  }
+    "clock": "#dde4ec",
+    "image-RAM": "#46536a"
+  },
+  "stages": {
+    "pixels": "#338ced",
+    "multiplier": "#00a888",
+    "product": "#c9982a",
+    "adder": "#e76624",
+    "total": "#f0a070",
+    "relu": "#b665d6",
+    "result": "#d6a3ea",
+    "control": "#8b96a3",
+    "combine": "#c9982a",
+    "sum2": "#e76624",
+    "sum4": "#f0a070",
+    "sum8": "#b665d6",
+    "sum16": "#d6a3ea"
+  },
+  "gates": {
+    "register": "#c9982a",
+    "adder": "#6ff0d4",
+    "xor": "#00b894",
+    "logic": "#007a63",
+    "buffer": "#004d3f"
+  },
+  "layers": {
+    "nmos": "#35c48d",
+    "pmos": "#ff8ac6",
+    "nmos-diffusion": "#24795a",
+    "pmos-diffusion": "#8f3d6c",
+    "poly": "#d0563f",
+    "metal1": "#3f96f0",
+    "metal2": "#c07be0",
+    "metal3": "#eef2f6",
+    "metal4": "#e3ae3b",
+    "power": "#5f7391"
+  },
+  "blocks": [
+    "#00a888",
+    "#338ced",
+    "#c9982a",
+    "#b665d6",
+    "#e76624",
+    "#6ff0d4",
+    "#d6a3ea",
+    "#f0a070",
+    "#9ccc3c",
+    "#ef5a8a",
+    "#f2e06b",
+    "#8f9bff"
+  ]
 }

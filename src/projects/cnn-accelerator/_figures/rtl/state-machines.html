@@ -24,7 +24,7 @@
 <div class="states">
 <div class="state">
 <p class="name">AWAIT_START</p>
-<p>Wait for the start signal.</p>
+<p>Waits for the start signal.</p>
 <dl>
 <dt>Exit condition</dt><dd>Start signal received<code>start_r</code></dd>
 <dt>Cycles</dt><dd>until started</dd>
@@ -32,7 +32,7 @@
 </div>
 <div class="state">
 <p class="name">READ_KERNEL</p>
-<p>Read the 16 kernel values.</p>
+<p>Reads the 16 kernel values.</p>
 <svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="6" height="6" class="in"/><rect x="163" y="1" width="6" height="6" class="in"/><rect x="170" y="1" width="6" height="6" class="in"/><rect x="177" y="1" width="6" height="6" class="in"/><rect x="156" y="8" width="6" height="6" class="in"/><rect x="163" y="8" width="6" height="6" class="in"/><rect x="170" y="8" width="6" height="6" class="in"/><rect x="177" y="8" width="6" height="6" class="in"/><rect x="156" y="15" width="6" height="6" class="in"/><rect x="163" y="15" width="6" height="6" class="in"/><rect x="170" y="15" width="6" height="6" class="in"/><rect x="177" y="15" width="6" height="6" class="in"/><rect x="156" y="22" width="6" height="6" class="in"/><rect x="163" y="22" width="6" height="6" class="in"/><rect x="170" y="22" width="6" height="6" class="in"/><rect x="177" y="22" width="6" height="6" class="in"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>25 cycles elapsed<code>alignment_count == 6&#x27;d24</code></dd>
@@ -41,7 +41,7 @@
 </div>
 <div class="state">
 <p class="name">READ_FIRST_ROW</p>
-<p>Read the first five rows. Eight columns take 40 cycles.</p>
+<p>Reads the first five rows. Eight columns take 40 cycles.</p>
 <svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="in"/><rect x="156" y="7" width="48" height="4.5" class="in"/><rect x="156" y="13" width="48" height="4.5" class="in"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="in"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>End of the first five rows<code>alignment_count == 6&#x27;d39 &amp;&amp;
@@ -51,7 +51,7 @@ address_count == 12&#x27;h408</code></dd>
 </div>
 <div class="state on">
 <p class="name">READ_MIDDLE_ROW</p>
-<p>Read two new rows at a time. Eight columns take 16 cycles.</p>
+<p>Reads two new rows at a time. Eight columns take 16 cycles.</p>
 <svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="reg"/><rect x="156" y="7" width="48" height="4.5" class="reg"/><rect x="156" y="13" width="48" height="4.5" class="reg"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="in"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>End of row 1022, with one row left<code>alignment_count == 6&#x27;d15 &amp;&amp;
@@ -62,7 +62,7 @@ row_offset == 20&#x27;hff400</code></dd>
 </div>
 <div class="state">
 <p class="name">READ_LAST_ROW</p>
-<p>Read the last row. Eight columns take 8 cycles.</p>
+<p>Reads the last row. Eight columns take 8 cycles.</p>
 <svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="reg"/><rect x="156" y="7" width="48" height="4.5" class="reg"/><rect x="156" y="13" width="48" height="4.5" class="reg"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="reg"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>End of the last row<code>alignment_count == 6&#x27;d7 &amp;&amp;
@@ -72,7 +72,7 @@ address_count == 12&#x27;h408</code></dd>
 </div>
 <div class="state">
 <p class="name">CLEANUP</p>
-<p>Wait for the last pixels to arrive.</p>
+<p>Waits for the last pixels to arrive.</p>
 <dl>
 <dt>Exit condition</dt><dd>9 cycles elapsed<code>alignment_count == 6&#x27;d8</code></dd>
 <dt>Cycles</dt><dd>9 <span>less than 0.1% of the image</span></dd>
@@ -102,7 +102,7 @@ address_count == 12&#x27;h408</code></dd>
 <div class="states">
 <div class="state">
 <p class="name">IDLE</p>
-<p>Wait for the start signal.</p>
+<p>Waits for the start signal.</p>
 <dl>
 <dt>Exit condition</dt><dd>Start signal received<code>start_r == 1&#x27;b1</code></dd>
 <dt>Cycles</dt><dd>until started</dd>
@@ -110,7 +110,7 @@ address_count == 12&#x27;h408</code></dd>
 </div>
 <div class="state">
 <p class="name">FIRST_ROW</p>
-<p>Load all five rows from DRAM.</p>
+<p>Loads all five rows from DRAM.</p>
 <svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="in"/><rect x="156" y="7" width="48" height="4.5" class="in"/><rect x="156" y="13" width="48" height="4.5" class="in"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="in"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>End of the first five rows<code>load_end_of_row == 1&#x27;b1</code></dd>
@@ -119,7 +119,7 @@ address_count == 12&#x27;h408</code></dd>
 </div>
 <div class="state on">
 <p class="name">ACTIVE</p>
-<p>Load three rows from SRAM and two from DRAM.</p>
+<p>Loads three rows from SRAM and two from DRAM.</p>
 <svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="outp"/><rect x="156" y="7" width="48" height="4.5" class="outp"/><rect x="156" y="13" width="48" height="4.5" class="outp"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="in"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>End of a pass, with one row left<code>load_row == &#x27;d509 &amp;&amp;
@@ -129,7 +129,7 @@ load_end_of_row == 1&#x27;b1</code></dd>
 </div>
 <div class="state">
 <p class="name">LAST_ROW</p>
-<p>Load three rows from SRAM and the last one from DRAM.</p>
+<p>Loads three rows from SRAM and the last one from DRAM.</p>
 <svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="outp"/><rect x="156" y="7" width="48" height="4.5" class="outp"/><rect x="156" y="13" width="48" height="4.5" class="outp"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="reg"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>End of the last row<code>load_end_of_row == 1&#x27;b1</code></dd>
@@ -138,7 +138,7 @@ load_end_of_row == 1&#x27;b1</code></dd>
 </div>
 <div class="state">
 <p class="name">WAIT_FOR_RESULT</p>
-<p>Wait for the last results to come out of the pipeline.</p>
+<p>Finishes the last columns, and waits for their results to leave the pipeline.</p>
 <dl>
 <dt>Exit condition</dt><dd>41 cycles elapsed<code>wait_timer == &#x27;d40</code></dd>
 <dt>Cycles</dt><dd>41 <span>less than 0.1% of the image</span></dd>
@@ -164,7 +164,7 @@ load_end_of_row == 1&#x27;b1</code></dd>
 <div class="states">
 <div class="state">
 <p class="name">IDLE</p>
-<p>Wait for pixels from the working buffer.</p>
+<p>Waits for pixels.</p>
 <dl>
 <dt>Exit condition</dt><dd>Row of pixels received<code>in_valid_r_r</code></dd>
 <dt>Cycles</dt><dd>7 <span>in every 16</span></dd>
@@ -172,7 +172,7 @@ load_end_of_row == 1&#x27;b1</code></dd>
 </div>
 <div class="state on">
 <p class="name">RUN</p>
-<p>Add a row of products to the total each cycle.</p>
+<p>Adds a row of products to the total each cycle.</p>
 <svg class="fig pic" viewBox="180 -5 60 40" aria-hidden="true"><path class="comp" d="M182 -3h16v8h-16zM182 6.2h16v8h-16zM182 15.4h16v8h-16zM182 24.6h16v8h-16z"/><path class="times" d="M187.7 -1.3l4.6 4.6m0-4.6l-4.6 4.6M187.7 7.9l4.6 4.6m0-4.6l-4.6 4.6M187.7 17.1l4.6 4.6m0-4.6l-4.6 4.6M187.7 26.3l4.6 4.6m0-4.6l-4.6 4.6"/><path d="M198 15H212" class="wire"/><circle cx="223" cy="15" r="9" class="box"/><text x="223" y="19" class="strong" text-anchor="middle">+</text></svg>
 <dl>
 <dt>Exit condition</dt><dd>Fourth row added<code>acc_count == 3</code></dd>
@@ -181,7 +181,7 @@ load_end_of_row == 1&#x27;b1</code></dd>
 </div>
 <div class="state">
 <p class="name">TRANSITION</p>
-<p>Signal that a result is ready.</p>
+<p>Signals that a result is ready.</p>
 <dl>
 <dt>Exit condition</dt><dd>Always after one cycle, to RUN if there are more pixels and to IDLE otherwise<code>in_valid_r_r</code></dd>
 <dt>Cycles</dt><dd>1 <span>per result</span></dd>
@@ -208,7 +208,7 @@ load_end_of_row == 1&#x27;b1</code></dd>
 <div class="states">
 <div class="state">
 <p class="name">SRAM_IDLE</p>
-<p>Wait for row 5 to start loading.</p>
+<p>Waits for row 5 to start loading.</p>
 <dl>
 <dt>Exit condition</dt><dd>Row 5 started loading<code>start_sram_writer == 1&#x27;b1</code></dd>
 <dt>Cycles</dt><dd>8 <span>in every 16</span></dd>
@@ -216,7 +216,7 @@ load_end_of_row == 1&#x27;b1</code></dd>
 </div>
 <div class="state">
 <p class="name">SRAM_ACTIVE</p>
-<p>Write rows 3 to 5 to SRAM for the next pass, one column per cycle.</p>
+<p>Writes rows 3 to 5 to SRAM for the next pass, one column per cycle.</p>
 <svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="reg"/><rect x="156" y="7" width="48" height="4.5" class="reg"/><rect x="156" y="13" width="48" height="4.5" class="outp"/><rect x="156" y="19" width="48" height="4.5" class="outp"/><rect x="156" y="25" width="48" height="4.5" class="outp"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>All eight columns written<code>load_offset_x == &#x27;d0</code></dd>
@@ -225,7 +225,7 @@ load_end_of_row == 1&#x27;b1</code></dd>
 </div>
 <div class="state">
 <p class="name">IDLE</p>
-<p>Wait for eight pixels to collect in the buffer.</p>
+<p>Waits for eight pixels to collect in the buffer.</p>
 <dl>
 <dt>Exit condition</dt><dd>Eight pixels in the buffer<code>buffer_size &gt;= &#x27;d8</code></dd>
 <dt>Cycles</dt><dd>18 <span>in every 32</span></dd>
@@ -233,7 +233,7 @@ load_end_of_row == 1&#x27;b1</code></dd>
 </div>
 <div class="state on">
 <p class="name">ACTIVE</p>
-<p>Copy eight pixels out of the buffer, send the write command, and then send the pixels.</p>
+<p>Copies eight pixels out of the buffer, sends the write command, and then sends the pixels.</p>
 <svg class="fig pic" viewBox="154 -5 76 40" aria-hidden="true"><rect x="156" y="11" width="8" height="8" class="in"/><rect x="165" y="11" width="8" height="8" class="in"/><rect x="174" y="11" width="8" height="8" class="in"/><rect x="183" y="11" width="8" height="8" class="in"/><rect x="192" y="11" width="8" height="8" class="in"/><rect x="201" y="11" width="8" height="8" class="in"/><rect x="210" y="11" width="8" height="8" class="in"/><rect x="219" y="11" width="8" height="8" class="in"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>Last pixel sent<code>alignment_count == &#x27;d13</code></dd>

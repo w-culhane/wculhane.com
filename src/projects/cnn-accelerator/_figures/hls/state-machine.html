@@ -32,7 +32,7 @@
 <div class="states">
 <div class="state">
 <p class="name">st_cnt</p>
-<p>Wait for the CPU to send the number of images.</p>
+<p>Waits for the CPU to send the number of images.</p>
 <dl>
 <dt>Exit condition</dt><dd>Count received<code>ctrl_in.PopNB(c)</code></dd>
 <dt>Cycles</dt><dd>until started</dd>
@@ -40,7 +40,7 @@
 </div>
 <div class="state">
 <p class="name">st_img</p>
-<p>Receive the image and store it in the RAM, 8 bytes at a time.</p>
+<p>Receives the image and stores it in the RAM, 8 bytes at a time.</p>
 <svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="in"/><rect x="156" y="7" width="48" height="4.5" class="in"/><rect x="156" y="13" width="48" height="4.5" class="in"/><rect x="156" y="19" width="48" height="4.5" class="in"/><rect x="156" y="25" width="48" height="4.5" class="in"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>128 words received<code>r_iw_last</code></dd>
@@ -49,7 +49,7 @@
 </div>
 <div class="state">
 <p class="name">st_ker</p>
-<p>Receive all eight kernels.</p>
+<p>Receives all eight kernels.</p>
 <svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="6" height="6" class="in"/><rect x="163" y="1" width="6" height="6" class="in"/><rect x="170" y="1" width="6" height="6" class="in"/><rect x="177" y="1" width="6" height="6" class="in"/><rect x="156" y="8" width="6" height="6" class="in"/><rect x="163" y="8" width="6" height="6" class="in"/><rect x="170" y="8" width="6" height="6" class="in"/><rect x="177" y="8" width="6" height="6" class="in"/><rect x="156" y="15" width="6" height="6" class="in"/><rect x="163" y="15" width="6" height="6" class="in"/><rect x="170" y="15" width="6" height="6" class="in"/><rect x="177" y="15" width="6" height="6" class="in"/><rect x="156" y="22" width="6" height="6" class="in"/><rect x="163" y="22" width="6" height="6" class="in"/><rect x="170" y="22" width="6" height="6" class="in"/><rect x="177" y="22" width="6" height="6" class="in"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>16 words received. If results from the last image are waiting, continue to st_drain.<code>got &amp;&amp; r_kw_last</code></dd>
@@ -58,7 +58,7 @@
 </div>
 <div class="state">
 <p class="name">st_band</p>
-<p>Read five rows from the RAM into the band.</p>
+<p>Reads five rows from the RAM into the band.</p>
 <svg class="fig pic" viewBox="154 -5 60 40" aria-hidden="true"><rect x="156" y="1" width="48" height="4.5" class="outp"/><rect x="156" y="7" width="48" height="4.5" class="outp"/><rect x="156" y="13" width="48" height="4.5" class="outp"/><rect x="156" y="19" width="48" height="4.5" class="outp"/><rect x="156" y="25" width="48" height="4.5" class="outp"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>Five rows in the band<code>r_bs_last</code></dd>
@@ -67,7 +67,7 @@
 </div>
 <div class="state on">
 <p class="name">st_comp</p>
-<p>Send a 5×5 window into the pipeline and shift the band by two pixels each cycle.</p>
+<p>Sends a 5×5 window into the pipeline and shifts the band by two pixels each cycle.</p>
 <svg class="fig pic" viewBox="180 -5 60 40" aria-hidden="true"><path class="comp" d="M182 -3h16v8h-16zM182 6.2h16v8h-16zM182 15.4h16v8h-16zM182 24.6h16v8h-16z"/><path class="times" d="M187.7 -1.3l4.6 4.6m0-4.6l-4.6 4.6M187.7 7.9l4.6 4.6m0-4.6l-4.6 4.6M187.7 17.1l4.6 4.6m0-4.6l-4.6 4.6M187.7 26.3l4.6 4.6m0-4.6l-4.6 4.6"/><path d="M198 15H212" class="wire"/><circle cx="223" cy="15" r="9" class="box"/><text x="223" y="19" class="strong" text-anchor="middle">+</text></svg>
 <dl>
 <dt>Exit condition</dt><dd>15 windows sent. If there are more rows, return to st_band.<code>r_cs_end</code></dd>
@@ -76,7 +76,7 @@
 </div>
 <div class="state">
 <p class="name">st_fl</p>
-<p>Wait for the last results to leave the pipeline.</p>
+<p>Waits for the last results to leave the pipeline.</p>
 <dl>
 <dt>Exit condition</dt><dd>13 cycles elapsed. If this was the last kernel and there is another image, return to st_img.<code>r_fl_last</code></dd>
 <dt>Cycles</dt><dd>13 <span>per kernel</span></dd>
@@ -84,7 +84,7 @@
 </div>
 <div class="state">
 <p class="name">st_drain</p>
-<p>Send the results to the DMA controller, 8 bytes at a time.</p>
+<p>Sends the results to the DMA controller, 8 bytes at a time.</p>
 <svg class="fig pic" viewBox="154 -5 76 40" aria-hidden="true"><rect x="156" y="11" width="8" height="8" class="in"/><rect x="165" y="11" width="8" height="8" class="in"/><rect x="174" y="11" width="8" height="8" class="in"/><rect x="183" y="11" width="8" height="8" class="in"/><rect x="192" y="11" width="8" height="8" class="in"/><rect x="201" y="11" width="8" height="8" class="in"/><rect x="210" y="11" width="8" height="8" class="in"/><rect x="219" y="11" width="8" height="8" class="in"/></svg>
 <dl>
 <dt>Exit condition</dt><dd>30 words sent. Continue to st_band for the next kernel, or to st_cnt after the last image.<code>r_dw_last</code></dd>
