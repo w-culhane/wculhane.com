@@ -338,8 +338,8 @@ export const makeNode = (tag) => {
       this.open = false;
       this.dispatch("close", { target: this });
     },
-    getContext() {
-      return stubCanvasContext();
+    getContext(type) {
+      return type === "2d" ? stubCanvasContext() : null;
     },
     listeners: {},
     focus() {

@@ -17,8 +17,11 @@ before(async () => {
   ({ library, chips } = await loadTestData());
 });
 
+// There is no WebGL2 here, so these are for the 2D canvas that is used without it.
+const only2d = (make) => (type) => (type === "2d" ? make() : null);
+
 describe("cnn-gates-view.js createPainter()", () => {
-  it("shows metal from the top layer down before transistors, and then only as outlines", () => {
+  it("shows metal from the top layer down before transistors, and then only as outlines, without WebGL2", () => {
     const [drawn, cleared] = [new Set(), new Set()];
     const makeCtx = () => {
       const target = { globalAlpha: 1, globalCompositeOperation: "source-over", measureText: () => ({ width: 0 }) };
@@ -28,9 +31,9 @@ describe("cnn-gates-view.js createPainter()", () => {
       return target;
     };
     const origCreate = globalThis.document.createElement;
-    globalThis.document.createElement = (tag) => Object.assign(origCreate(tag), { getContext: makeCtx });
+    globalThis.document.createElement = (tag) => Object.assign(origCreate(tag), { getContext: only2d(makeCtx) });
     try {
-      const canvas = Object.assign(makeNode("canvas"), { clientWidth: 800, clientHeight: 600, getContext: makeCtx });
+      const canvas = Object.assign(makeNode("canvas"), { clientWidth: 800, clientHeight: 600, getContext: only2d(makeCtx) });
       const painter = createPainter(canvas, library);
       const base = { chip: chips.rtl, left: 0, top: 0, ...lookAt(new Map(), chips.rtl, { version: "rtl" }, "rtl") };
       const layersAt = (scale) => {
@@ -40,10 +43,9 @@ describe("cnn-gates-view.js createPainter()", () => {
         const some = (colors) => ["metal4", "metal3", "metal2", "poly"].filter((layer) => colors.has(COLORS.layers[layer]));
         return [some(drawn), some(cleared)];
       };
-      assert.deepEqual(layersAt(3.5), [[], []]);
-      assert.deepEqual(layersAt(6), [["metal4"], []]);
-      assert.deepEqual(layersAt(9), [["metal4", "metal3"], []]);
-      assert.deepEqual(layersAt(20), [["metal4", "metal3", "metal2"], []]);
+      assert.deepEqual(layersAt(5), [[], []]);
+      assert.deepEqual(layersAt(9), [["metal4"], []]);
+      assert.deepEqual(layersAt(22), [["metal4", "metal3"], []]);
       assert.deepEqual(layersAt(30), [["metal4", "metal3", "metal2", "poly"], []]);
       assert.deepEqual(layersAt(55), [["metal4", "metal3", "metal2", "poly"], ["metal4", "metal3"]]);
       assert.deepEqual(layersAt(100), [["metal4", "metal3", "metal2", "poly"], ["metal4", "metal3", "metal2"]]);
@@ -91,14 +93,14 @@ describe("cnn-gates-view.js createPainter()", () => {
     const origCreate = globalThis.document.createElement;
     globalThis.document.createElement = (tag) => {
       const node = origCreate(tag);
-      if (tag === "canvas") node.getContext = makeCtx;
+      if (tag === "canvas") node.getContext = only2d(makeCtx);
       return node;
     };
     try {
       const canvas = makeNode("canvas");
       canvas.clientWidth = 800;
       canvas.clientHeight = 600;
-      canvas.getContext = makeCtx;
+      canvas.getContext = only2d(makeCtx);
       const painter = createPainter(canvas, library);
       const chip = chips.rtl;
       const look = lookAt(new Map(), chip, { version: "rtl" }, "rtl");
@@ -187,14 +189,14 @@ describe("cnn-gates-view.js createPainter()", () => {
     };
     globalThis.document.createElement = (tag) => {
       const node = origCreate(tag);
-      if (tag === "canvas") node.getContext = makeCtx;
+      if (tag === "canvas") node.getContext = only2d(makeCtx);
       return node;
     };
     try {
       const canvas = makeNode("canvas");
       canvas.clientWidth = 800;
       canvas.clientHeight = 600;
-      canvas.getContext = makeCtx;
+      canvas.getContext = only2d(makeCtx);
       const painter = createPainter(canvas, library);
       const chip = chips.rtl;
       const invCell = Array.from({ length: chip.count }, (_, i) => i).find((i) => kindOf(chip, i).name.startsWith("INV_"));

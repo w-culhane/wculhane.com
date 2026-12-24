@@ -164,11 +164,21 @@ function unpack(bytes, kinds) {
   }
   chip.pinsOf = index(count, pins, (add) => { for (let i = 0; i < pins; i += 1) add(chip.pinCell[i], i); });
   chip.across = Math.ceil(chip.size[0] / BIN);
-  chip.wiresIn = wireIndex(chip);
-  chip.viasIn = index(chip.across * Math.ceil(chip.size[1] / BIN), vias, (add) => {
+  // Only the 2D canvas needs these, so they aren't made until then.
+  chip.wiresIn = lazily(() => wireIndex(chip));
+  chip.viasIn = lazily(() => index(chip.across * Math.ceil(chip.size[1] / BIN), vias, (add) => {
     for (let i = 0; i < vias; i += 1) add(binAt(chip.via.y[i], chip.size[1]) * chip.across + binAt(chip.via.x[i], chip.size[0]), i);
-  });
+  }));
   return chip;
+}
+
+// A function that isn't made until it is called
+function lazily(make) {
+  let made = null;
+  return (...values) => {
+    made ??= make();
+    return made(...values);
+  };
 }
 
 // Lists of numbers for each key, in one array
@@ -282,6 +292,16 @@ export function wireBox({ wire }, i) {
   const long = wire.length[i] + before + (wire.flush[i] & 2 ? 0 : wide / 2);
   const [x, y] = [wire.x[i], wire.y[i]];
   return wire.code[i] & 1 ? [metal, x - wide / 2, y - before, wide, long] : [metal, x - before, y - wide / 2, long, wide];
+}
+
+export const layerOf = (metal) => `metal${Math.min(metal, 4)}`;
+export const isLow = ([, y]) => y > HEIGHT * 500; // where the NMOS transistors and diffusion are
+
+// The net of each wire, via, or pin, from the first one of each net
+export function ownersOf(first) {
+  const nets = new Int32Array(first.at(-1));
+  for (let net = 0; net < first.length - 1; net += 1) nets.fill(net, first[net], first[net + 1]);
+  return nets;
 }
 
 export const isClock = (pin) => CLOCK_PINS.includes(pin);

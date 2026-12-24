@@ -1,25 +1,27 @@
 // Draws the cells and wires of a layout on a canvas over the picture of it. Cells are flat colors
 // from far away, and the metal over them shows up from the top layer down. Closer, they have their
 // transistors and Metal 1, in the style of the SRAM's layout, and the metal above that turns into
-// outlines so that it doesn't cover them.
+// outlines so that it doesn't cover them. WebGL2 does most of this, in cnn-gates-gl.js. Without that, all of
+// it is on the 2D canvas, which has less metal since it is much slower. Names and what is lit always are.
 import { clamp } from "/js/dom.js";
 import { contains, middleOf } from "./cnn-cell.js";
 import { COLORS } from "./cnn-colors.js";
-import { bins, cellsIn, driverOf, HEIGHT, kindOf, sinksOf, wireBox } from "./cnn-gates.js";
+import { bins, cellsIn, driverOf, HEIGHT, isLow, kindOf, layerOf, ownersOf, sinksOf, wireBox } from "./cnn-gates.js";
+import { createGl } from "./cnn-gates-gl.js";
 import { BACKGROUND, EDGED, LIT, mix } from "./cnn-shades.js";
 
 // Pixels per µm where things start to show, and where they are all the way in
 export const EDGES = 12; // pins of the chip
 export const NEAR = 24; // transistors and Metal 1
 const [PINS, DEVICES] = [[EDGES, 18], [NEAR, 40]];
-const SHOW = { power: [3, 6], metal4: [4, 8], metal3: [7, 12], metal2: [10, 16] };
-export const FROM = { metal1: NEAR, ...Object.fromEntries(Object.entries(SHOW).map(([layer, [from]]) => [layer, from])) };
+// The metal over cells, and vias and black edges, which are too small to see before that
+const FULL = { power: [3, 6], metal4: [4, 8], metal3: [7, 12], metal2: [10, 16], fine: 16 };
+const LESS = { power: [3, 6], metal4: [6, 12], metal3: [20, 30], metal2: [24, 40], fine: 40 };
 export const DETAIL = [16, 30]; // the inside of the selected cell
 // Where the layers that cover cells fade to outlines
 const CLEAR = { power: [18, 40], metal4: [40, 60], metal3: [50, 75], metal2: [60, 90] };
 const OVER = 0.6; // how strong wires are over flat cells, which they would mostly hide
 const TINT = 0.1; // what is left inside of the outlines of wires
-const FINE = 16; // where wires have vias and edges, which are too small to see before that
 const DIM = 0.15; // wires that aren't part of what is selected or lit
 const OUTLINES = 4; // where cells have edges
 const EDGE = 0.012; // µm of black around shapes
@@ -31,9 +33,7 @@ export const LAYERS = { nmos: "NMOS", pmos: "PMOS", poly: "poly", metal1: "M1", 
 const ABOVE = ["metal2", "metal3", "metal4"]; // from the lowest
 export const UPPER = [...ABOVE, "power"];
 
-const layerOf = (metal) => `metal${Math.min(metal, 4)}`;
 const fade = (scale, from, to) => clamp((scale - from) / (to - from), 0, 1);
-const isLow = ([, y]) => y > HEIGHT * 500; // where the NMOS transistors and diffusion are
 
 // What a point in a cell is on, from the top layer down, as "net A" or "device 3".
 export function probe(chip, cell, x, y, shown) {
@@ -67,7 +67,29 @@ function cacheOf(chip) {
   return cache;
 }
 
-export function createPainter(canvas, library) {
+// onChange is called when it goes from WebGL2 to the 2D canvas or back, which show layers at different scales.
+export function createPainter(canvas, library, onChange = () => {}) {
+  // Below the other canvas, since one can't have both
+  const below = document.createElement("canvas");
+  let surface = null;
+  let show = LESS;
+  const change = (next) => {
+    surface = next;
+    show = surface ? FULL : LESS;
+    below.style.display = surface ? "" : "none";
+    if (surface && !below.parentNode) canvas.before(below);
+  };
+  change(createGl(below, library));
+  below.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault(); // or it never comes back
+    change(null);
+    onChange();
+  });
+  below.addEventListener("webglcontextrestored", () => {
+    change(createGl(below, library));
+    onChange();
+  });
+
   const context = canvas.getContext("2d");
   const sheet = document.createElement("canvas"); // the detail, before it fades in as a whole
   const font = getComputedStyle(canvas).fontFamily;
@@ -193,7 +215,7 @@ export function createPainter(canvas, library) {
   // what is below. They go together, so that there are no lines where wires overlap.
   function drawAbove(target, { wires, holes }, layer, scale) {
     const clear = fade(scale, ...CLEAR[layer]);
-    if (scale >= FINE) {
+    if (scale >= show.fine) {
       target.fillStyle = "#000";
       fill(target, wires[layer], EDGE);
     }
@@ -256,7 +278,7 @@ export function createPainter(canvas, library) {
 
   // Everything between cells, as the boxes and holes on each layer. The wires that are in some nets
   // are apart from the rest, other than on Metal 1. Only the layers that are asked for have any.
-  function metalIn(chip, box, own, layers, hasVias) {
+  function metalIn(chip, box, own, layers, viaLayers) {
     const empty = () => ({ wires: { metal1: [], metal2: [], metal3: [], metal4: [] }, holes: { metal2: [], metal3: [], metal4: [] } });
     const [rest, inside] = [empty(), empty()];
     rest.wires.metal1 = chip.rails
@@ -270,11 +292,11 @@ export function createPainter(canvas, library) {
       const layer = layerOf(metal);
       sideOf(layer, wireNet[i]).wires[layer].push(wire);
     });
-    if (!hasVias) return { rest, inside };
+    if (!viaLayers.size) return { rest, inside };
     for (const bin of bins(chip, ...box)) {
       for (const i of chip.viasIn(bin)) {
         viaBoxes(chip, i, (layer, hole, place) => {
-          if (layers.has(layer)) sideOf(layer, viaNet[i])[hole ? "holes" : "wires"][layer].push(place);
+          if (viaLayers.has(layer)) sideOf(layer, viaNet[i])[hole ? "holes" : "wires"][layer].push(place);
         });
       }
     }
@@ -284,14 +306,7 @@ export function createPainter(canvas, library) {
   // The net of each wire and via
   function netsIn(chip) {
     const cache = cacheOf(chip);
-    if (!cache.netsIn) {
-      const [wireNet, viaNet] = [new Int32Array(chip.wire.code.length), new Int32Array(chip.via.code.length)];
-      for (let net = 0; net < chip.firstWire.length - 1; net += 1) {
-        wireNet.fill(net, chip.firstWire[net], chip.firstWire[net + 1]);
-        viaNet.fill(net, chip.firstVia[net], chip.firstVia[net + 1]);
-      }
-      cache.netsIn = { wireNet, viaNet };
-    }
+    cache.netsIn ??= { wireNet: ownersOf(chip.firstWire), viaNet: ownersOf(chip.firstVia) };
     return cache.netsIn;
   }
 
@@ -601,6 +616,78 @@ export function createPainter(canvas, library) {
     context.restore();
   }
 
+  // What is below the names and what is lit, with WebGL2
+  function drawGl({ chip, box, scale, ratio, look, hinted, ram, near, above, ...rest }) {
+    const cells = [];
+    if (near || hinted) cellsIn(chip, ...box, (cell) => cells.push(cell));
+    surface.draw(chip, {
+      ...rest, box, look, hinted, cells, near, shown,
+      real: scale * ratio,
+      pixel: ratio,
+      ram: ram && { box: ram.box, color: mix(COLORS.parts["image RAM"], ram.strength) },
+      layers: above.map((layer) => [layer, fade(scale, ...show[layer]), fade(scale, ...CLEAR[layer])]),
+      tint: TINT,
+      edge: scale >= show.fine ? EDGE : 0,
+      line: 1.25,
+      bars: stripesOf(chip),
+    });
+  }
+
+  // The same on the 2D canvas
+  function drawFlat({ chip, box, transform, scale, look: { styles, bright, outside, style }, own, hinted, isGate, ram, near, base, gap, above, outer, inner, power }) {
+    const cells = styles.map(() => []);
+    cellsIn(chip, ...box, (cell) => cells[style[cell]].push(cell));
+    context.fillStyle = BACKGROUND;
+    context.fillRect(0, 0, ...chip.size);
+    if (ram) drawRam(ram.box, ram.strength);
+    const drawCells = (some, color, strength) => {
+      context.fillStyle = color;
+      context.globalAlpha = strength;
+      for (const cell of some) context.fillRect(chip.x[cell] + gap, chip.y[cell] + gap, kindOf(chip, cell).width - 2 * gap, HEIGHT - 2 * gap);
+    };
+    cells.forEach((some, i) => {
+      if (!hinted) {
+        drawCells(some, styles[i], base);
+        return;
+      }
+      drawCells(some.filter((cell) => !hinted(cell)), styles[i], 0.2);
+      drawCells(some.filter(hinted), bright[i], 1 - 0.4 * near);
+    });
+    context.globalAlpha = 1;
+    if (!isGate) {
+      const all = cells.flat();
+      const layers = new Set(near ? ["metal1", ...above] : above);
+      // The ends of vias on Metal 1 fade in with it.
+      const viaLayers = scale >= show.fine ? layers : new Set(near ? ["metal1"] : []);
+      const { rest, inside: ownMetal } = metalIn(chip, box, own, layers, viaLayers);
+      if (near) {
+        drawFaded(transform, near, (target) => {
+          drawDevices(target, chip, all);
+          drawMetal(target, chip, all, rest, ["metal1"]);
+          if (!hinted && !own) return;
+          // Everything but the cells that stand out, with what is between them
+          target.fillStyle = `rgb(0 0 0 / ${hinted ? 0.8 : 0.6})`;
+          target.beginPath();
+          target.rect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+          cells.forEach((some, i) => {
+            for (const cell of some) if (hinted ? hinted(cell) : !outside[i]) target.rect(chip.x[cell], chip.y[cell], kindOf(chip, cell).width, HEIGHT);
+          });
+          target.fill("evenodd");
+        }, Boolean(hinted || own));
+      }
+      for (const [some, strength] of [[rest, outer], ...(own ? [[ownMetal, inner]] : [])]) {
+        for (const layer of above) {
+          drawFaded(transform, strength * fade(scale, ...show[layer]), (target) => drawAbove(target, some, layer, scale), scale > CLEAR[layer][0]);
+        }
+      }
+    }
+    if (!power) return;
+    const { rest, restVias } = stripesOf(chip);
+    drawStripes(chip, box, scale, power.stripes);
+    // The rings around the chip cover the ends of the stripes.
+    drawFaded(transform, power.rings, (target) => drawMetal(target, chip, [], { wires: { power: rest }, holes: { power: restVias } }, ["power"]));
+  }
+
   // Going in, the layers show up from the top: power, the wires over flat cells, and then transistors and
   // Metal 1. The ones on top then turn into outlines in the same order. The wires of what is selected
   // always show, and the rest stay faint around it.
@@ -622,70 +709,33 @@ export function createPainter(canvas, library) {
     if (canvas.height !== Math.round(height * ratio)) canvas.height = Math.round(height * ratio);
     context.resetTransform();
     context.clearRect(0, 0, canvas.width, canvas.height);
+    if (surface) {
+      if (below.width !== canvas.width || below.height !== canvas.height) Object.assign(below, { width: canvas.width, height: canvas.height });
+      below.style.opacity = canvas.style.opacity;
+      surface.clear();
+    }
     const scale = width / w;
     const real = scale * ratio;
-    const [pinned, powered, near, detail] = [PINS, SHOW.power, DEVICES, DETAIL].map((range) => fade(scale, ...range));
+    const [pinned, powered, near, detail] = [PINS, show.power, DEVICES, DETAIL].map((range) => fade(scale, ...range));
     for (const { chip, left, top, styles, bright, outside, style, nets = [], own, few, selected, pick, marked, hinted, ram, pin } of chips) {
       const box = [x - left, y - top, x - left + w, y - top + height / scale];
       if (box[2] < 0 || box[3] < 0 || box[0] > chip.size[0] || box[1] > chip.size[1]) continue;
       const transform = [real, 0, 0, real, -box[0] * real, -box[1] * real];
-      const cells = styles.map(() => []);
-      cellsIn(chip, ...box, (cell) => cells[style[cell]].push(cell));
       const isGate = selected !== undefined;
-
+      const strength = powered * (own || hinted ? 0.4 : 1); // of the power wires
       context.setTransform(...transform);
-      context.fillStyle = BACKGROUND;
-      context.fillRect(0, 0, ...chip.size);
-      if (ram) drawRam(ram.box, ram.strength * (isGate ? 1 - 0.75 * detail : 1));
-      const base = isGate ? 1 - 0.5 * detail : 1 - 0.6 * near - 0.2 * fade(scale, ...CLEAR.metal2);
-      const gap = scale >= OUTLINES ? 0.5 / scale : 0;
-      const drawCells = (some, color, strength) => {
-        context.fillStyle = color;
-        context.globalAlpha = strength;
-        for (const cell of some) context.fillRect(chip.x[cell] + gap, chip.y[cell] + gap, kindOf(chip, cell).width - 2 * gap, HEIGHT - 2 * gap);
-      };
-      cells.forEach((some, i) => {
-        if (!hinted) {
-          drawCells(some, styles[i], base);
-          return;
-        }
-        drawCells(some.filter((cell) => !hinted(cell)), styles[i], 0.2);
-        drawCells(some.filter(hinted), bright[i], 1 - 0.4 * near);
+      (surface ? drawGl : drawFlat)({
+        chip, box, transform, scale, ratio, look: { styles, bright, outside, style }, own: isGate ? null : own, hinted, isGate,
+        ram: ram && { box: ram.box, strength: ram.strength * (isGate ? 1 - 0.75 * detail : 1) },
+        near: isGate ? 0 : near,
+        base: isGate ? 1 - 0.5 * detail : 1 - 0.6 * near - 0.2 * fade(scale, ...CLEAR.metal2),
+        gap: scale >= OUTLINES ? 0.5 / scale : 0,
+        above: isGate ? [] : ABOVE.filter((layer) => shown.has(layer) && fade(scale, ...show[layer])),
+        outer: own || hinted ? DIM : OVER + (1 - OVER) * near,
+        inner: hinted ? DIM : 0.8,
+        power: powered && !isGate && shown.has("power") ? { stripes: strength, rings: powered, clear: fade(scale, ...CLEAR.power) } : null,
       });
-      context.globalAlpha = 1;
-      if (!isGate) {
-        const all = cells.flat();
-        const above = ABOVE.filter((layer) => shown.has(layer) && fade(scale, ...SHOW[layer]));
-        const { rest, inside } = metalIn(chip, box, own, new Set(near ? ["metal1", ...above] : above), scale >= FINE);
-        if (near) {
-          drawFaded(transform, near, (target) => {
-            drawDevices(target, chip, all);
-            drawMetal(target, chip, all, rest, ["metal1"]);
-            if (!hinted && !own) return;
-            // Everything but the cells that stand out, with what is between them
-            target.fillStyle = `rgb(0 0 0 / ${hinted ? 0.8 : 0.6})`;
-            target.beginPath();
-            target.rect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
-            cells.forEach((some, i) => {
-              for (const cell of some) if (hinted ? hinted(cell) : !outside[i]) target.rect(chip.x[cell], chip.y[cell], kindOf(chip, cell).width, HEIGHT);
-            });
-            target.fill("evenodd");
-          }, Boolean(hinted || own));
-        }
-        for (const [some, strength] of [[rest, own || hinted ? DIM : OVER + (1 - OVER) * near], ...(own ? [[inside, hinted ? DIM : 0.8]] : [])]) {
-          for (const layer of above) {
-            drawFaded(transform, strength * fade(scale, ...SHOW[layer]), (target) => drawAbove(target, some, layer, scale), scale > CLEAR[layer][0]);
-          }
-        }
-      }
-      if (powered && !isGate && shown.has("power")) {
-        const { rest, restVias } = stripesOf(chip);
-        const strength = powered * (own || hinted ? 0.4 : 1);
-        drawStripes(chip, box, scale, strength);
-        // The rings around the chip cover the ends of the stripes.
-        drawFaded(transform, powered, (target) => drawMetal(target, chip, [], { wires: { power: rest }, holes: { power: restVias } }, ["power"]));
-        drawPowerNames(chip, box, scale, ratio, strength);
-      }
+      if (powered && !isGate && shown.has("power")) drawPowerNames(chip, box, scale, ratio, strength);
       const lit = nets.filter(([some, color]) => color === LIT && some.length);
       for (const [some, color, amount] of nets) if (color !== LIT) drawNets(chip, some, color, scale, amount);
       if (pin || lit.length) {
@@ -722,5 +772,11 @@ export function createPainter(canvas, library) {
     }
   }
 
-  return { draw, shown, toggle: (layer) => shown[shown.has(layer) ? "delete" : "add"](layer) };
+  return {
+    draw,
+    shown,
+    toggle: (layer) => shown[shown.has(layer) ? "delete" : "add"](layer),
+    // The pixels per µm that each layer shows up from
+    get from() { return { metal1: NEAR, ...Object.fromEntries(UPPER.map((layer) => [layer, show[layer][0]])) }; },
+  };
 }

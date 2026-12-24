@@ -2,7 +2,7 @@ import { clamp, el, svg } from "/js/dom.js";
 import { button, createViewer } from "/js/viewer.js";
 import { COLORS } from "./cnn-colors.js";
 import { cellAt, cellsIn, groupOf, HEIGHT, kindOf, loadAdders, loadChip, loadLibrary, loadStates, pinsOf } from "./cnn-gates.js";
-import { createPainter, DETAIL, EDGES, FROM, LAYERS, NEAR, probe, UPPER } from "./cnn-gates-view.js";
+import { createPainter, DETAIL, EDGES, LAYERS, NEAR, probe, UPPER } from "./cnn-gates-view.js";
 import {
   around,
   branchOf,
@@ -321,7 +321,7 @@ export function build(host) {
     const chip = chipOf();
     const hasOwn = isOpen() && !isGate && !at.trace && (at.part === RAM || (hasOwnWires(chip, at) && Object.values(insideNets(chip, at)).some((nets) => nets.length)));
     for (const [layer, toggle] of toggles) {
-      const isDrawn = scale >= (isGate ? DETAIL[0] : FROM[layer] ?? NEAR) || (hasOwn && layer.startsWith("metal"));
+      const isDrawn = scale >= (isGate ? DETAIL[0] : painter?.from[layer] ?? NEAR) || (hasOwn && layer.startsWith("metal"));
       toggle.disabled = !painter || !isDrawn || (isGate && UPPER.includes(layer));
     }
   }
@@ -394,7 +394,10 @@ export function build(host) {
     const promise = Promise.all([loadLibrary(), loadChip(version), statesOf(version), loadAdders()])
       .then(([library, chip, states, adders]) => {
         initChip(chip, library, states, adders[version]);
-        painter ??= createPainter(canvas, library);
+        painter ??= createPainter(canvas, library, () => {
+          markLayers();
+          repaint();
+        });
         chips[version] = chip;
         failed.delete(version);
       })
