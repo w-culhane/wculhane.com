@@ -13,17 +13,228 @@ figure .pair img {
 
 .cells .cover { fill: none; pointer-events: all; cursor: pointer; shape-rendering: crispEdges; }
 .cells .focus .cover:not(.on) { fill: #000; fill-opacity: 0.75; }
+.cells .cover.clock { pointer-events: none; }
+.cells .focus .cover.clock:not(.on) { fill: none; }
+.cells .focus .cover.clock.on { fill: #dde4ec; }
 .cells .dragging .cover { cursor: inherit; }
 .cells .sharp image { image-rendering: pixelated; }
-.cells .die { stroke: #59636e; stroke-width: 12; pointer-events: none; }
+.cells .die { stroke: #59636e; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
 .cells .chip text { font-size: 200px; pointer-events: none; }
 @media (max-width: 40em) {
     .cells .chip text { font-size: 260px; }
 }
+.cells .chip { position: relative; overflow: hidden; }
+.cells .cover.ram, .cells .focus .cover.ram.on { fill: #46536a; }
+.cells .chip .ram-name { position: absolute; top: 0; left: 0; line-height: 1; white-space: nowrap; color: #fff; pointer-events: none; }
+.cells .chip svg { display: block; width: 100%; height: 100%; }
+.cells .chip canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cells .chip.deep .cover { cursor: pointer; }
+.cells .chip.deep.focus .cover:not(.on) { fill: none; }
+.cells .chip.deep.out .cover, .cells .chip.deep.out { cursor: zoom-out; }
+.cells .chip.dragging, .cells .chip.dragging .cover { cursor: grabbing; }
+/* The colors of the parts mean something else inside one, so the rest turns gray. */
+.cells .outside { pointer-events: none; }
+.cells .outside .gray { fill: #808080; mix-blend-mode: saturation; }
+.cells .outside .shade { fill: #000; fill-opacity: 0.85; }
+.modules.deep .key { visibility: hidden; }
+
+.cells .details { margin: 0.5em 0; font-size: 0.9em; }
+.cells .switcher { display: flex; gap: 0.3em; margin-bottom: 0.6em; }
+.cells .switcher .viewer-btn { flex: 1; text-align: center; }
+.cells .switcher .viewer-btn[aria-pressed="false"] { border-style: solid; color: inherit; }
+.cells .switcher .viewer-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--fg-strong); font-weight: bold; }
+.cells .details p { margin: 0 0 0.6em; }
+.cells .details .path { display: flex; flex-wrap: wrap; gap: 0.3em; align-items: center; margin-bottom: 0.6em; color: var(--muted); }
+.cells .details .name { color: var(--fg-strong); font-weight: bold; outline: none; }
+.cells .details a { display: inline; }
+.cells .details .numbers { color: var(--muted); }
+.cells .details .choices { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3em; }
+.cells .details ul { margin: 0 0 0.6em; padding: 0; list-style: none; }
+.cells .details .key { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.6em; }
+.cells .details li { display: flex; align-items: center; padding: 0.1em 0.3em; }
+.cells .details li .count { margin-left: auto; }
+.cells .details li .area { min-width: 4.5em; text-align: right; }
+.cells .details li.within { padding-left: 1.7em; }
+.cells .details :is(li, .choices) .viewer-btn[aria-pressed="false"] { border-style: solid; color: inherit; }
+.cells .details :is(li, .choices) .viewer-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--fg-strong); }
+.cells .details li:has([aria-pressed="true"]) { background: var(--code-bg); }
+.cells .details .head { color: var(--muted); }
+.cells .details:not(.still) li:not(.head):hover, .cells .details li.hinted { background: var(--code-bg); }
+.cells .details .choices .hinted { border-color: var(--accent); }
+.cells .gates [aria-expanded]::after { content: "+"; margin-left: 0.5em; color: var(--muted); }
+.cells .gates [aria-expanded="true"]::after { content: "−"; }
+.cells .gates .kind { padding-left: 1.7em; }
+.cells .details .gates .inner { flex-wrap: wrap; gap: 0.3em; padding: 0.2em 0.3em 0.5em 1.7em; }
+.cells .details .gates .inner:hover { background: none; }
+.cells .details .gates .inner .viewer-btn { margin: 0; min-width: 2.6em; text-align: center; }
+.cells .details .gates .kind .viewer-btn { overflow-wrap: anywhere; text-align: left; }
+.cells .details:not(.still) .stages .part:hover rect, .fig.stages .part.hinted rect { stroke: var(--fg-strong); }
+.cells .details li .viewer-btn { margin: 0.1em 0; }
+.cells .details code { overflow-wrap: anywhere; }
+.cells .details .choices + .choices { margin-top: -0.2em; }
+.cells .layers { display: flex; flex-wrap: wrap; gap: 0.3em; font-size: 0.9em; }
+.cells .layers .key { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4em; box-shadow: 0 0 0 1px var(--border); }
+.cells .side { container-type: inline-size; }
+.cells .modules.alone { display: none; }
+@container (max-width: 20rem) {
+    .cells .side .modules { font-size: 0.8em; }
+    .cells .side .modules :is(td, th) { min-width: 0; padding-right: 0.2em; }
+}
+@media (max-width: 40em) {
+    .cells .viewer-bar .layers { order: 1; flex-basis: 100%; }
+}
+.cells figcaption a { display: inline; }
+.cells .details .pins { display: grid; grid-template-columns: max-content 1fr; gap: 0.35em 0.8em; margin: 0 0 0.6em; }
+.cells .details .pins dt { color: var(--fg-strong); font-weight: bold; }
+.cells .details .pins dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3em; margin: 0; }
+.schematic { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2em 0.6em; margin-bottom: 0.6em; font-size: 12px; }
+.schematic .part { padding: 0.3em; border: 1px solid var(--border); }
+.schematic .part > div { display: flex; align-items: center; }
+.schematic .part:has(> .on) { border-color: var(--accent); }
+.schematic:has(> .part > .on) > .part:not(:has(> .on)) { opacity: 0.4; }
+.schematic text { fill: var(--fg); }
+.schematic .strong { fill: var(--fg-strong); font-weight: bold; }
+.schematic path { fill: none; stroke-width: 1.2; }
+.schematic svg { max-width: 100%; height: auto; }
+.schematic .wire, .schematic .dot { fill: var(--fg); stroke: none; }
+.schematic .bubble { fill: none; stroke: var(--fg); stroke-width: 1; }
+.schematic .link:is(:hover, :focus-visible, .on) .wire:not(.wide), .schematic .link:not(:hover, :focus-visible, .on) .wide { display: none; }
+.schematic .pmos { stroke: #e0568f; stroke-width: 2; }
+.schematic .nmos { stroke: #24a070; stroke-width: 2; }
+.schematic .link { cursor: pointer; outline: none; }
+.schematic .link .grab { stroke: transparent; stroke-width: 13; pointer-events: stroke; }
+.schematic .link:is(:hover, :focus-visible) :is(.pmos, .nmos, .bubble) { stroke-width: 2.5; }
+.schematic .link:focus-visible text { fill: var(--accent); font-weight: bold; }
+.schematic .link.on :is(.wire, .dot) { fill: var(--accent); }
+.schematic .link.on :is(.pmos, .nmos, .bubble) { stroke: var(--accent); stroke-width: 3; }
+.schematic .link.on text { fill: var(--accent); font-weight: bold; }
+.schematic .adder-flow { display: block; max-width: 100%; height: auto; margin-bottom: 0.45em; }
+.schematic .adder-flow .wire { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+.schematic .adder-flow .wire.wide { stroke: var(--accent); stroke-width: 2.2; }
+.schematic .adder-flow .stage-box { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+.schematic .adder-flow .stage-label { fill: var(--fg-strong); font-size: 9.5px; }
+.schematic .adder-flow .link:is(:hover, :focus-visible, .on) .stage-box { stroke: var(--accent); stroke-width: 1.8; }
+.cells .details .readout { display: block; min-height: 1.4em; margin-bottom: 0.4em; }
+.cells .details .readout.tall { min-height: 2.8em; }
+.cells .details .stages { max-width: 24rem; margin-bottom: 0.6em; }
+.cells .details .path.tall { align-content: flex-start; min-height: 3.8em; }
+.cells .details .grids { display: flex; flex-wrap: wrap; gap: 0.5em 0.9em; margin: 0.5em 0 0.3em; }
+.cells .details .grids span { display: block; color: var(--muted); }
+.cells .details .grid { display: block; max-width: 100%; height: auto; }
+@media (pointer: coarse) {
+  .cells .details .grids > div { max-width: 100%; padding-bottom: 6px; overflow-x: auto; }
+  .cells .details .grid { max-width: none; }
+}
+.cells .details .grid .empty { fill: none; stroke: var(--border); }
+.cells .details .grid .value { fill-opacity: 0.55; stroke: transparent; stroke-width: 2; cursor: pointer; }
+.cells .details:not(.still) .grid .value:hover, .cells .details .grid .hinted { fill-opacity: 1; }
+.cells .details .grid .on { fill-opacity: 1; stroke: var(--fg-strong); }
+.cells .details .grid .value:focus-visible { outline: none; stroke: var(--accent); }
+.cells .details .spot { margin: 0; color: var(--muted); }
+.cells .details .grid text { fill: var(--muted); font-size: 0.8em; }
+.cells .details .grid text.hdr { font-size: 0.7em; }
+.cells .details .about { display: grid; margin-bottom: 0.6em; }
+.cells .details .about > p { grid-area: 1 / 1; margin: 0; visibility: hidden; }
+.cells .details .about > p.on { visibility: visible; }
+.cells .details .trees + .about { min-height: 4lh; }
+.cells .details .states-copy { width: 100%; max-width: 250px; min-width: 0; margin: 0 0 0.4em; }
+.cells .details .states-copy .node { cursor: pointer; outline: none; }
+.cells .details .states-copy .node[aria-pressed="true"] rect { stroke: var(--fg-strong); stroke-width: 2; }
+.cells .details .states-copy .node.none { cursor: default; }
+.cells .details .states-copy .node.none rect { stroke-dasharray: 4 3; }
+.cells .details:not(.still) .states-copy .node:not(.none):hover rect, .states-copy .node:focus-visible rect { stroke: var(--fg-strong); stroke-width: 2; }
+.cells .details .tree { display: block; width: 320px; max-width: 100%; }
+.cells .details .tree text { fill: var(--muted); font-size: 9px; }
+.cells .details .tree rect { cursor: pointer; }
+.cells .details .tree rect.cluster { fill-opacity: 0.85; }
+.cells .details .tree rect[aria-pressed="true"] { stroke: var(--fg-strong); stroke-width: 1.5; }
+.cells .details:not(.still) .tree rect:hover, .cells .details .tree rect:focus-visible { fill: var(--fg-strong); outline: none; }
+.fig.stages .part { cursor: pointer; outline: none; }
+.fig.stages .part rect { stroke: transparent; stroke-width: 2; }
+.fig.stages .part text { fill: #000; }
+.fig.stages .corner { fill: none; stroke: #000; }
+.fig.stages .corner.on { fill: #000; }
+.fig.stages .part.unit rect { fill: var(--code-bg); stroke: var(--border); }
+.fig.stages .part.unit text { fill: var(--fg-strong); }
+.fig.stages .part.bit rect { fill-opacity: 0.55; stroke: transparent; }
+.cells .details:not(.still) .fig.stages .bit:hover rect { fill-opacity: 1; }
+.cells .details .logic { display: block; width: 100%; max-width: 24rem; font-size: 10px; }
+.logic text { fill: var(--fg); }
+.logic .gate text { fill: var(--fg-strong); }
+.logic .gate .pin { font-size: 8px; }
+.logic .body { fill: var(--bg); stroke: var(--fg); stroke-width: 1.2; }
+.logic .root .body { stroke: var(--fg-strong); stroke-width: 1.8; }
+.logic .line { fill: none; stroke: var(--muted); stroke-width: 1; }
+.logic .grab { fill: none; stroke: transparent; stroke-width: 7; pointer-events: stroke; }
+.logic .joint { fill: var(--muted); }
+.logic .name rect { fill: var(--bg); }
+.logic :is(.gate, .name, .net) { outline: none; }
+.logic [role="button"] { cursor: pointer; }
+.cells .details:not(.still) .logic .net:hover .line { stroke: #ffc53d; stroke-width: 1.8; }
+.cells .details:not(.still) .logic .gate:hover .body, .logic .gate:focus-visible .body { stroke: #ffc53d; }
+.cells .details:not(.still) .logic .name[role="button"]:hover text, .logic .name:focus-visible text { fill: #ffc53d; }
+.fig.stages text.small { font-size: 9px; }
+.fig.stages .part.number text { font-size: 9px; }
+.fig.stages .wire.carry { stroke-dasharray: 3 2; }
+.fig.stages .wire.ghost, .fig.stages text.ghost { opacity: 0.7; }
+.fig.stages .frame { fill: var(--code-bg); stroke: var(--border); stroke-width: 1; pointer-events: none; }
+.fig.stages .ghost { opacity: 0.7; pointer-events: none; }
+.fig.stages .ghost rect { fill: var(--bg); stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 2; }
+.fig.stages .ghost text { fill: var(--muted); }
+.fig.stages .part.bit:is(.on, .hinted) rect { fill-opacity: 1; stroke-width: 1.5; }
+.fig.stages .part:is(.bit, [data-flop]).set rect { fill-opacity: 1; }
+.fig.stages .part:is(.bit, [data-flop]).clear rect { fill-opacity: 0.12; }
+.fig.stages .part[data-flop].clear text { fill: var(--muted); opacity: 0.7; }
+.fig.stages .part.none { cursor: default; }
+.fig.stages .part.none rect { stroke-dasharray: 4 3; }
+.fig.stages .part.unit.hinted rect, .cells .details:not(.still) .stages .unit:hover rect { stroke: var(--fg-strong); }
+.fig.stages .part.jump rect { fill: var(--bg); stroke: var(--c, var(--border)); stroke-width: 1.5; }
+.fig.stages .part.jump text { fill: var(--fg-strong); }
+.fig.stages .part.bit.jump rect { fill: var(--c, var(--code-bg)); fill-opacity: 0.22; stroke: transparent; }
+.cells .details:not(.still) .stages .part.jump:hover rect, .fig.stages .part.jump:is(.hinted, :focus-visible) rect { fill: var(--code-bg); stroke: var(--fg-strong); }
+.cells .details:not(.still) .stages .part.bit.jump:hover rect, .fig.stages .part.bit.jump.hinted rect { fill-opacity: 0.8; stroke: var(--fg-strong); }
+.fig.stages .part.hold rect { fill: var(--code-bg); stroke: var(--c, var(--border)); stroke-width: 1.5; stroke-dasharray: 4 2; }
+.fig.stages .part.hold text { fill: var(--fg-strong); }
+.fig.stages .part.hold[aria-pressed="true"] rect { stroke: var(--accent); stroke-width: 2; stroke-dasharray: none; }
+.cells .details:not(.still) .stages .part.hold:hover rect, .fig.stages .part.hold:focus-visible rect { stroke: var(--fg-strong); }
+.fig.stages .part:is(.on, :focus-visible, [aria-pressed="true"]) rect { stroke: var(--fg-strong); }
+.fig.stages .clk { fill: none; stroke: #000; stroke-width: 1.2; stroke-linejoin: miter; opacity: 0.7; pointer-events: none; }
+.fig.stages .pipe { fill: none; stroke: #000; stroke-width: 2; opacity: 0.35; pointer-events: none; }
+.fig.stages .part:is(.jump, .unit, .hold) .clk { stroke: var(--fg-strong); }
+.fig.stages .part:is(.jump, .unit, .hold) .pipe { stroke: var(--fg-strong); opacity: 0.42; }
+.fig.stages .part[data-flop].clear .clk { stroke: var(--muted); opacity: 0.5; }
+@media (min-width: 80em) {
+    /* Beside the layouts, where the maps are in the other sections */
+    #cnn-layouts { position: relative; }
+    #cnn-layouts > .side {
+        position: absolute;
+        top: 0;
+        left: calc(100% + 2.25rem);
+        width: min(21rem, 50vw - 21rem - 2.75rem);
+        margin: 0;
+    }
+}
+@media (min-width: 60em) {
+    .viewer-dialog .body.cells { flex-direction: row; gap: 1em; padding-top: 0.75em; }
+    .viewer-dialog .body.cells .main { flex: 1; min-width: 0; }
+    .viewer-dialog .body.cells .side { flex: 0 0 21rem; }
+}
+.viewer-dialog .cells .main { display: flex; flex: 1; flex-direction: column; min-height: 0; border: 1px solid var(--border); }
+.viewer-dialog .cells .main .chip { flex: 1; min-height: 0; border: 0; }
+.viewer-dialog .cells .main .viewer-bar { justify-content: center; }
+.viewer-dialog .cells .side { overflow: auto; }
+@media (max-width: 59.99em) {
+    .viewer-dialog .cells .side { max-height: 45%; }
+}
 .modules { align-self: flex-start; width: auto; margin: 0.35em 0 0.5em; border-collapse: collapse; font-size: 0.9em; }
 .modules :is(td, th) { padding: 0.15em 0.5em; }
 .modules :is(td + td, th) { padding-left: 1.5em; text-align: right; }
+.modules :is(td, th) { white-space: nowrap; }
+.modules :is(td + td, th):not(:last-child) { min-width: 3.9em; }
+.cells .side .modules :is(td + td, th) { padding-left: 0.6em; }
 .modules button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.modules [data-version] { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 0.25em; }
+.modules [data-version]:hover { color: var(--fg-strong); text-decoration-color: currentcolor; }
 .modules .key { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.6em; }
 .modules [data-part] { cursor: pointer; }
 .modules tr:first-child { color: var(--muted); }
@@ -234,3 +445,12 @@ svg.fig {
 .notes { display: grid; font-size: 0.9em; }
 .notes p { grid-area: 1 / 1; margin: 0; visibility: hidden; }
 .notes .on { visibility: visible; }
+
+.footnote { font-size: 0.85em; }
+
+/* 4ch at the body font size, to line up with the text and tables */
+@media (min-width: 48em) {
+  .footnote { margin-left: calc(4ch / 0.85); }
+}
+
+sup { line-height: 0; }

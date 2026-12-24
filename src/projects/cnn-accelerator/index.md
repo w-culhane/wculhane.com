@@ -101,7 +101,7 @@ that.
 <div class="notes">
 <p>Row 4 comes from DRAM at one byte per cycle. The previous pass already used rows 1 to 3, so the same columns of those come from SRAM.</p>
 <p>Row 5 comes from DRAM. Rows 3 to 5 go into SRAM at the same time, since the next pass also needs them.</p>
-<p>The loading buffer is full, so it passes its contents to the waiting buffer to make room for the next eight columns.</p>
+<p>The load buffer is full, so it passes its contents to the waiting buffer to make room for the next eight columns.</p>
 <p>The working buffer shifts by four columns each time the convolvers finish, and four new columns move in from the waiting buffer.</p>
 <p class="on">The convolvers read two rows per cycle and need four cycles to cover all five rows. Half of them work on the outlined block, and the other half work on the block two columns over.</p>
 <p>The sums of the products go through the leaky ReLU while the convolvers start on the next two results.</p>
@@ -136,13 +136,15 @@ after them reduced the clock period from 7.817 ns to 5.395 ns.
 
 The ReLU and the pooling unit both need to divide by four and round toward zero. They
 use a right shift for this, but shifting a negative number rounds it down instead, so
-they add three to negative numbers before the shift. Small negative numbers would round
+they add three to negative numbers before the shift.<sup><a href="#note-rounding" id="note-rounding-ref" aria-label="Note 1">1</a></sup> Small negative numbers would round
 to zero anyway, so a multiplexer selects zero for them directly.
 
 <figure class="viz">
 <!-- figure:_figures/rtl/relu-pool -->
 <figcaption>Grey boxes are registers.</figcaption>
 </figure>
+
+<p class="footnote" id="note-rounding"><sup><a href="#note-rounding-ref" aria-label="Back to the text">1</a></sup> Synthesis turned this into a carry, which adds one after the shift if either of the dropped bits is 1.</p>
 
 ### DRAM writer
 
@@ -185,18 +187,18 @@ row left to read at the end.
 
 ### Summary
 
-|                   |                 |
-| ----------------- | --------------- |
-| Cycles per image¹ | 1,048,716       |
-| Clock period²     | 5.395 ns        |
-| Time per image    | 5.7 ms          |
-| Multipliers       | 32              |
-| Cell area³        | 42,532 µm²      |
-| SRAM              | 1,024 × 32 bits |
+|                              |                 |
+| ---------------------------- | --------------- |
+| Cycles per image<sup>a</sup> | 1,048,716       |
+| Clock period<sup>b</sup>     | 5.395 ns        |
+| Time per image               | 5.7 ms          |
+| Multipliers                  | 32              |
+| Cell area<sup>c</sup>        | 42,532 µm²      |
+| SRAM                         | 1,024 × 32 bits |
 
-<small>¹ The minimum is 1,048,576.<br>
-² At the slow corner.<br>
-³ Not including SRAM.</small>
+<p class="footnote"><sup>a</sup> The minimum is 1,048,576.<br>
+<sup>b</sup> At the slow corner.<br>
+<sup>c</sup> Not including SRAM.</p>
 
 ## HLS version
 
@@ -267,14 +269,16 @@ takes five cycles.
 
 The accelerator computes all four convolutions for an output pixel at once, which allows
 it to finish one pixel per cycle. Splitting each kernel value into two 4-bit halves
-reduces the size of the multipliers, and the next stage combines the two products.
-Adding the 16 products together takes another four stages, since each stage has at most
-one adder between its registers.
+reduces the size of the multipliers. The next stage combines the two halves of each
+product and adds the products in pairs, and adding those together takes another three
+stages with one adder each.<sup><a href="#note-products" id="note-products-ref" aria-label="Note 1">1</a></sup>
 
 <figure class="viz">
 <!-- figure:_figures/hls/convolver -->
 <figcaption>One of the four convolvers. Horizontal lines are pipeline registers.</figcaption>
 </figure>
+
+<p class="footnote" id="note-products"><sup><a href="#note-products-ref" aria-label="Back to the text">1</a></sup> The SystemC has registers for the products before it adds them in pairs, but Catapult combined those two steps into one stage.</p>
 
 ### ReLU and pooling
 
@@ -318,9 +322,9 @@ which avoids a large multiplexer.
 
 ### State machine
 
-A state machine controls what each iteration of the loop does. Each state has its own
-flip-flop, and so does the end of each counter, which keeps the logic for the next state
-short.
+A state machine controls what each iteration of the loop does. Each state except `st_fl`
+has its own flip-flop, and so does the end of each counter, which keeps the logic for the
+next state short.
 
 <figure class="viz tabs" id="cnn-hls-states">
 <!-- figure:_figures/hls/state-machine -->
@@ -348,37 +352,37 @@ clock period of 1.3 ns at the typical corner and 3.6 ns at the slow corner.
 
 ### Summary
 
-|                        |               |
-| ---------------------- | ------------- |
-| Speedup over software¹ | 263.6×        |
-| Cycles per image       | ~5,850        |
-| Clock period²          | 3.6 ns        |
-| Time per image         | ~21 µs        |
-| Multipliers            | 128 (8×4 bit) |
-| Cell area³             | 111,946 µm²   |
-| Image RAM              | 32 × 256 bits |
+|                                   |               |
+| --------------------------------- | ------------- |
+| Speedup over software<sup>a</sup> | 263.6×        |
+| Cycles per image                  | ~5,850        |
+| Clock period<sup>b</sup>          | 3.6 ns        |
+| Time per image                    | ~21 µs        |
+| Multipliers                       | 128 (8×4 bit) |
+| Cell area<sup>c</sup>             | 111,946 µm²   |
+| Image RAM                         | 32 × 256 bits |
 
-<small>¹ For 11 images at the same clock period.<br>
-² At the slow corner.<br>
-³ Not including the RAM.</small>
+<p class="footnote"><sup>a</sup> For 11 images at the same clock period.<br>
+<sup>b</sup> At the slow corner.<br>
+<sup>c</sup> Not including the RAM.</p>
 
 ## Comparison
 
 Both versions compute the same layer, but the RTL version applies one kernel to a
 1024×1024 image and the HLS version applies eight to a 32×32 image.
 
-|                    | RTL                 | HLS                |
-| ------------------ | ------------------- | ------------------ |
-| Input              | 1024×1024, 1 kernel | 32×32, 8 kernels   |
-| MACs¹ per cycle    | 15.9                | ~18.4              |
-| Clock period²      | 5.395 ns            | 3.6 ns             |
-| Throughput         | 2.9 billion MAC/s   | ~5.1 billion MAC/s |
-| Cell area³         | 42,532 µm²          | 111,946 µm²        |
-| Throughput per mm² | 69 billion MAC/s    | ~46 billion MAC/s  |
+|                            | RTL                 | HLS                |
+| -------------------------- | ------------------- | ------------------ |
+| Input                      | 1024×1024, 1 kernel | 32×32, 8 kernels   |
+| MACs<sup>a</sup> per cycle | 15.9                | ~18.4              |
+| Clock period<sup>b</sup>   | 5.395 ns            | 3.6 ns             |
+| Throughput                 | 2.9 billion MAC/s   | ~5.1 billion MAC/s |
+| Cell area<sup>c</sup>      | 42,532 µm²          | 111,946 µm²        |
+| Throughput per mm²         | 69 billion MAC/s    | ~46 billion MAC/s  |
 
-<small>¹ Multiply-accumulates, on average.<br>
-² From Design Compiler with the NanGate 45 nm library at the slow corner.<br>
-³ Not including SRAM.</small>
+<p class="footnote"><sup>a</sup> Multiply-accumulates, on average.<br>
+<sup>b</sup> From Design Compiler with the NanGate 45 nm library at the slow corner.<br>
+<sup>c</sup> Not including SRAM.</p>
 
 Memory limits both versions, so they complete a similar number of MACs per cycle. The
 HLS version is faster because of its clock, but it is also 2.6× larger, so the RTL
@@ -387,11 +391,14 @@ version makes better use of its area.
 ### Layout
 
 The HLS version spends more of its area on kernels and results, since it keeps all eight
-kernels and a full kernel's worth of results in registers.
+kernels and a full kernel's worth of results in registers. Control takes about the same area in
+both, even though the RTL version has several state machines and the HLS version has one. The
+areas here are about 2% larger than the cell areas above, since placement and routing adds buffers
+for the clock and long wires.
 
-<figure class="viz cells">
+<figure class="viz cells" id="cnn-layouts">
 <!-- figure:_figures/layouts -->
-<figcaption>Both are at the same scale, without SRAM.</figcaption>
+<figcaption>Both are at the same scale, without the SRAM outside of the RTL version. The image RAM in the HLS version is an empty block of about the right size. The standard cells are from the <a href="/projects/cnn-accelerator/nangate-license.txt">NanGate Open Cell Library</a>.</figcaption>
 </figure>
 
 <aside class="map-side" id="cnn-map" aria-label="Current block">

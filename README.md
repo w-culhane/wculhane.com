@@ -17,8 +17,10 @@ Pushing to `tonic` deploys the site to GitHub Pages.
       along with `inputs` (named input directories such as `sim`, and `fonts`) and `load_plugin`
       (to share per-build plugin imports) when declared as parameters.
       `files()` in `assets.py` makes image, palette, metadata, and data files that pages load,
-      which go in the project's folder on the site.
-    - `_simulation/`: scripts that make the data for the CNN accelerator
+      which go in the project's folder on the site. The names of the CNN accelerator's data files
+      have a hash of what is in them, so browsers don't mix old and new ones.
+    - `_simulation/`: scripts that make the data for the CNN accelerator. The build only runs
+      `simulate.py`. The ones for the layouts need files that came from the chip design tools.
   - `css/style.css` is on every page. `styles = ["viewer", "figures"]` in a page's frontmatter
     adds `css/viewer.css` and then `css/figures.css`, which has what the projects' figures share.
     A project's own stylesheet goes after them by its path, as in `"/projects/sram/sram.css"`.

@@ -1,0 +1,272 @@
+// Every cell and wire of the layouts, from the files that extract_gates.py, extract_adders.py, and
+// extract_states.py make. Positions are in µm from the top left corner of the chip.
+
+import { FILES } from "./cnn-files.js"; // where the data is, which the build makes
+
+export const HEIGHT = 1.4; // of a cell
+export const SITE = 0.19; // that the widths of cells are multiples of
+const WIRE = 0.0025; // units of the wires
+const BIN = 8; // size of the squares that wires are sorted into
+const CLOCK_PINS = ["CK", "RN", "SN"];
+
+const loaded = new Map();
+export function resetCache() {
+  loaded.clear();
+}
+function once(name, load) {
+  if (!loaded.has(name)) {
+    const file = fetch(FILES[name])
+      .then((r) => (r.ok ? load(r) : Promise.reject(new Error(`${name}: ${r.status}`))));
+    file.catch(() => loaded.delete(name));
+    loaded.set(name, file);
+  }
+  return loaded.get(name);
+}
+
+export const loadLibrary = () => once("cnn-cells.json", async (r) => {
+  const { cells, vias } = await r.json();
+  const kinds = Object.entries(cells).map(([name, cell]) => ({
+    ...cell,
+    name,
+    width: cell.width / 1000,
+    register: name.startsWith("DFF"),
+    pinNames: [...Object.keys(cell.pins), ...CLOCK_PINS.filter((pin) => !(pin in cell.pins))],
+  }));
+  return { kinds, vias };
+});
+
+export const loadChip = (version) => once(`cnn-${version}.bin`, async (r) => {
+  const [{ kinds }, data] = await Promise.all([
+    loadLibrary(),
+    new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(),
+  ]);
+  return unpack(new Uint8Array(data), kinds);
+});
+
+export const loadAdders = () => once("cnn-adders.json", (r) => r.json());
+
+// What each state of the state machines controls, as { version: { machine: { state: its cells } } }
+export const loadStates = () => once("cnn-states.json", async (r) => {
+  const cellsOf = (steps) => {
+    let cell = 0;
+    return new Set(steps.map((step) => { cell += step; return cell; }));
+  };
+  const each = (object, change) => Object.fromEntries(Object.entries(object).map(([key, value]) => [key, change(value)]));
+  const { gates, ...versions } = await r.json(); // gates is only for the tests
+  return each(versions, (machines) => each(machines, (states) => each(states, cellsOf)));
+});
+
+// The numbers are in the order that pack() in extract_gates.py describes.
+function unpack(bytes, kinds) {
+  const start = 4 + new DataView(bytes.buffer).getUint32(0, true);
+  const header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, start)));
+  const { cells: count, nets, pins, wires, vias, origin, groups, signals } = header;
+  let at = start;
+  const next = () => {
+    let value = 0;
+    let shift = 0;
+    let byte;
+    do {
+      byte = bytes[at++];
+      value |= (byte & 127) << shift;
+      shift += 7;
+    } while (byte > 127);
+    return value;
+  };
+  const signed = () => {
+    const value = next();
+    return value & 1 ? -((value + 1) >> 1) : value >> 1;
+  };
+
+  const chip = {
+    kinds, count, signals, size: header.size, origin,
+    groups: groups.map(([part, block, stage, lane]) => ({ part, block, stage, lane })),
+    ports: header.ports,
+    power: header.power, // the rings and stripes above everything, and the vias on them
+    places: header.places.map(([name, x, y, net]) => ({ name, x, y, net })), // of the pins of the chip
+    ram: new Set(header.ram), // the nets that go to the image RAM
+    rails: Array.from({ length: header.rails }, () => [next() * WIRE, next() * WIRE, next() * WIRE, next() * WIRE]),
+    x: new Float32Array(count),
+    y: new Float32Array(count),
+    kind: new Uint8Array(count),
+    turn: new Uint8Array(count),
+    group: new Uint16Array(count),
+    bit: new Int8Array(count),
+    signal: new Int32Array(count).fill(-1),
+    rows: [0], // the first cell in each row
+    port: new Int32Array(nets),
+    driven: new Uint8Array(nets),
+    firstPin: new Int32Array(nets + 1),
+    firstWire: new Int32Array(nets + 1),
+    firstVia: new Int32Array(nets + 1),
+    pinCell: new Int32Array(pins),
+    pinName: new Uint8Array(pins),
+    pinNet: new Int32Array(pins),
+    wire: { code: new Uint8Array(wires), x: new Float32Array(wires), y: new Float32Array(wires), length: new Float32Array(wires) },
+    via: { code: new Uint8Array(vias), x: new Float32Array(vias), y: new Float32Array(vias) },
+  };
+
+  let site = 0;
+  let registers = 0;
+  for (let i = 0; i < count; i += 1) {
+    const down = next();
+    for (let n = 0; n < down; n += 1) chip.rows.push(i);
+    site = next() + (down ? 0 : site);
+    const type = next();
+    chip.x[i] = origin[0] + site * SITE;
+    chip.y[i] = origin[1] + (chip.rows.length - 1) * HEIGHT;
+    chip.kind[i] = type >> 2;
+    chip.turn[i] = type & 3;
+    chip.group[i] = next();
+    chip.bit[i] = next() - 1;
+    if (kinds[type >> 2].register) chip.signal[i] = registers++;
+  }
+  chip.rows.push(count);
+
+  let cell = 0;
+  let pin = 0;
+  let wire = 0;
+  let via = 0;
+  let x = 0;
+  let y = 0;
+  for (let net = 0; net < nets; net += 1) {
+    const [pinEnd, wireEnd, viaEnd] = [pin + next(), wire + next(), via + next()];
+    chip.port[net] = next() - 1;
+    chip.driven[net] = next();
+    for (; pin < pinEnd; pin += 1) {
+      cell += signed();
+      chip.pinCell[pin] = cell;
+      chip.pinName[pin] = next();
+      chip.pinNet[pin] = net;
+    }
+    for (; wire < wireEnd; wire += 1) {
+      chip.wire.code[wire] = next();
+      x += signed();
+      y += signed();
+      chip.wire.x[wire] = x * WIRE;
+      chip.wire.y[wire] = y * WIRE;
+      chip.wire.length[wire] = next() * WIRE;
+    }
+    for (; via < viaEnd; via += 1) {
+      chip.via.code[via] = next();
+      x += signed();
+      y += signed();
+      chip.via.x[via] = x * WIRE;
+      chip.via.y[via] = y * WIRE;
+    }
+    chip.firstPin[net + 1] = pin;
+    chip.firstWire[net + 1] = wire;
+    chip.firstVia[net + 1] = via;
+  }
+  chip.pinsOf = index(count, pins, (add) => { for (let i = 0; i < pins; i += 1) add(chip.pinCell[i], i); });
+  chip.across = Math.ceil(chip.size[0] / BIN);
+  chip.wiresIn = index(chip.across * Math.ceil(chip.size[1] / BIN), 0, (add) => {
+    for (let i = 0; i < wires; i += 1) {
+      const vertical = chip.wire.code[i] & 1;
+      const [a, b, long] = [chip.wire.x[i], chip.wire.y[i], chip.wire.length[i]];
+      for (const bin of bins(chip, a, b, a + (vertical ? 0 : long), b + (vertical ? long : 0))) add(bin, i);
+    }
+  });
+  chip.viasIn = index(chip.across * Math.ceil(chip.size[1] / BIN), vias, (add) => {
+    for (let i = 0; i < vias; i += 1) add(bins(chip, chip.via.x[i], chip.via.y[i], chip.via.x[i], chip.via.y[i])[0], i);
+  });
+  return chip;
+}
+
+// Lists of numbers for each key, in one array
+function index(keys, total, each) {
+  const first = new Int32Array(keys + 1);
+  each((key) => { first[key + 1] += 1; });
+  for (let i = 0; i < keys; i += 1) first[i + 1] += first[i];
+  const items = new Int32Array(total || first[keys]);
+  const filled = first.slice();
+  each((key, item) => { items[filled[key]++] = item; });
+  return (key) => items.subarray(first[key], first[key + 1]);
+}
+
+// The squares that a box touches
+export function bins(chip, x1, y1, x2, y2) {
+  const inside = (value, size) => Math.min(Math.ceil(size / BIN) - 1, Math.max(0, Math.floor(value / BIN)));
+  const [left, right] = [inside(x1, chip.size[0]), inside(x2, chip.size[0])];
+  const list = [];
+  for (let row = inside(y1, chip.size[1]); row <= inside(y2, chip.size[1]); row += 1) {
+    for (let column = left; column <= right; column += 1) list.push(row * chip.across + column);
+  }
+  return list;
+}
+
+// Call back with each cell that is at least partly in a box. Cells are in order of x in each row.
+export function cellsIn(chip, x1, y1, x2, y2, each) {
+  const rows = chip.rows.length - 1;
+  const last = Math.min(rows - 1, Math.floor((y2 - chip.origin[1]) / HEIGHT));
+  for (let row = Math.max(0, Math.floor((y1 - chip.origin[1]) / HEIGHT)); row <= last; row += 1) {
+    let low = chip.rows[row];
+    let high = chip.rows[row + 1];
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (chip.x[mid] + chip.kinds[chip.kind[mid]].width < x1) low = mid + 1;
+      else high = mid;
+    }
+    for (; low < chip.rows[row + 1] && chip.x[low] <= x2; low += 1) each(low);
+  }
+}
+
+// The cell at a point, or the closest one beside it in a gap
+export function cellAt(chip, x, y) {
+  let best = -1;
+  let least = 1;
+  cellsIn(chip, x - least, y, x + least, y, (cell) => {
+    const away = Math.max(chip.x[cell] - x, x - chip.x[cell] - chip.kinds[chip.kind[cell]].width, 0);
+    if (away < least) [best, least] = [cell, away];
+  });
+  return best;
+}
+
+export const kindOf = (chip, cell) => chip.kinds[chip.kind[cell]];
+export const groupOf = (chip, cell) => chip.groups[chip.group[cell]];
+
+// The cell that drives a net, or -1
+export const driverOf = (chip, net) => (chip.driven[net] ? chip.pinCell[chip.firstPin[net]] : -1);
+
+// The pins of a cell, with their nets
+export function pinsOf(chip, cell) {
+  return Array.from(chip.pinsOf(cell), (pin) => {
+    const net = chip.pinNet[pin];
+    return { name: kindOf(chip, cell).pinNames[chip.pinName[pin]], net, output: chip.driven[net] === 1 && pin === chip.firstPin[net] };
+  }).sort((a, b) => a.output - b.output || (a.name < b.name ? -1 : 1));
+}
+
+// What a net goes to, as cells and the names of their pins
+export function sinksOf(chip, net) {
+  const sinks = [];
+  for (let pin = chip.firstPin[net] + chip.driven[net]; pin < chip.firstPin[net + 1]; pin += 1) {
+    const cell = chip.pinCell[pin];
+    sinks.push({ cell, pin: kindOf(chip, cell).pinNames[chip.pinName[pin]] });
+  }
+  return sinks;
+}
+
+export const isClock = (pin) => CLOCK_PINS.includes(pin);
+
+// Everything between a register and the ones before it. Some signals come from outside.
+export function feeding(chip, register) {
+  const gates = new Set();
+  const registers = new Set();
+  const nets = new Set();
+  let outside = 0;
+  const left = [register];
+  while (left.length) {
+    for (const { name, net, output } of pinsOf(chip, left.pop())) {
+      if (output || nets.has(net) || isClock(name)) continue;
+      nets.add(net);
+      const source = driverOf(chip, net);
+      if (source < 0) outside += 1;
+      else if (kindOf(chip, source).register) registers.add(source);
+      else if (!gates.has(source)) {
+        gates.add(source);
+        left.push(source);
+      }
+    }
+  }
+  return { gates, registers, nets, outside };
+}
