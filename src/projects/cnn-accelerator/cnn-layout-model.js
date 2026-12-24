@@ -914,8 +914,9 @@ export function around(looks, chip, target, [left, top], ramBox) {
   const key = JSON.stringify([scopeOf(target), trace ? selected : null]);
   if (!boxes.has(key)) {
     const cells = [];
+    const { outside, style } = trace ? lookAt(looks, chip, target, target.version) : {};
     for (let cell = 0; cell < chip.count; cell += 1) {
-      if (trace ? isTraced(looks, chip, target, cell) : holds(chip, target, cell)) cells.push(cell);
+      if (trace ? !outside[style[cell]] : holds(chip, target, cell)) cells.push(cell);
     }
     if (!cells.length) return [left - 4, top - 4, chip.size[0] + 8, chip.size[1] + 8];
     const near = clustered(chip, cells);
