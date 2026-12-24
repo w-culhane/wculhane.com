@@ -40,9 +40,9 @@
     gap: 0.35em;
 }
 
-#sram-viewer > .chip,
-#sram-viewer > img { aspect-ratio: 2; }
-#sram-viewer > img { object-fit: contain; background: #000; }
+.viz[id^="sram-viewer"] > .chip,
+.viz[id^="sram-viewer"] > img { aspect-ratio: 2; }
+.viz[id^="sram-viewer"] > img { object-fit: contain; background: #000; }
 
 @media (scripting: none) {
     .circuit,

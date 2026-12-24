@@ -151,7 +151,8 @@ function writeColumn() {
   return s.root;
 }
 
-function readColumn() {
+// The redesign has a latch on AR0.
+function readColumn(ar0 = "AR0") {
   const s = new Schematic(CIRCUIT_HEIGHT.full_read_col_decoder, "Schematic of the read path for output bit 0: precharge, inverter, and two pass transistors that select column 0 or 2.");
   s.fet("PRE", 110, 62, "left", true);
   s.vdd(110, 42);
@@ -163,7 +164,7 @@ function readColumn() {
   s.net("ARn0", "M290 76V60", [], [[290, 52]]);
   s.net("RBL2", "M182 188H268", [], [[176, 193, "end"]]);
   s.pass("MUX2", 290, 188, "above");
-  s.net("AR0", "M290 160V152", [], [[290, 146]]);
+  s.net(ar0, "M290 160V152", [], [[290, 146, "middle", "AR0"]]);
   s.net("RD0", "M312 104H440M312 188H350V104", [[350, 104]], [[446, 109, "start"]]);
   return s.root;
 }
@@ -225,25 +226,28 @@ const NANDS = [
   ["N", 256, 196, ["FFmid", "Q"], ["FFrn", "Rn"], ["FFqn", "Qn"], "B"],
 ];
 
+// Two PMOS in parallel and two NMOS in series. a, b, and out are each [net, label].
+function nand(s, gate, x, y, a, b, [out, label], top, between = `FFmid${gate}`) {
+  const input = ([name, text], at, level) => s.net(name, `M${at - 34} ${level}H${at - 30}`, [], [[at - 38, level + 5, "end", text]]);
+  const [upper, lower] = top === "A" ? [a, b] : [b, a];
+  s.fet(`${gate}PA`, x + 72, y + 45, "left", true);
+  s.fet(`${gate}PB`, x + 154, y + 45, "left", true);
+  s.vdd(x + 72, y + 25);
+  s.vdd(x + 154, y + 25);
+  s.fet(`${gate}T`, x + 154, y + 98, "left");
+  s.fet(`${gate}B`, x + 154, y + 138, "left");
+  s.gnd(x + 154, y + 158);
+  input(a, x + 72, y + 45);
+  input(b, x + 154, y + 45);
+  input(upper, x + 154, y + 98);
+  input(lower, x + 154, y + 138);
+  s.net(between, `M${x + 154} ${y + 117}V${y + 119}`);
+  s.net(out, `M${x + 72} ${y + 65}V${y + 78}H${x + 194}M${x + 154} ${y + 65}V${y + 78}`, [[x + 154, y + 78]], [[x + 200, y + 83, "start", label]]);
+}
+
 function latch() {
   const s = new Schematic(CIRCUIT_HEIGHT.latch, "Schematic of the latch: four NAND gates, each with two PMOS in parallel and two NMOS in series.");
-  for (const [gate, x, y, a, b, [out, label], top] of NANDS) {
-    const input = ([name, text], at, level) => s.net(name, `M${at - 34} ${level}H${at - 30}`, [], [[at - 38, level + 5, "end", text]]);
-    const [upper, lower] = top === "A" ? [a, b] : [b, a];
-    s.fet(`${gate}PA`, x + 72, y + 45, "left", true);
-    s.fet(`${gate}PB`, x + 154, y + 45, "left", true);
-    s.vdd(x + 72, y + 25);
-    s.vdd(x + 154, y + 25);
-    s.fet(`${gate}T`, x + 154, y + 98, "left");
-    s.fet(`${gate}B`, x + 154, y + 138, "left");
-    s.gnd(x + 154, y + 158);
-    input(a, x + 72, y + 45);
-    input(b, x + 154, y + 45);
-    input(upper, x + 154, y + 98);
-    input(lower, x + 154, y + 138);
-    s.net(`FFmid${gate}`, `M${x + 154} ${y + 117}V${y + 119}`);
-    s.net(out, `M${x + 72} ${y + 65}V${y + 78}H${x + 194}M${x + 154} ${y + 65}V${y + 78}`, [[x + 154, y + 78]], [[x + 200, y + 83, "start", label]]);
-  }
+  for (const spec of NANDS) nand(s, ...spec);
   return s.root;
 }
 
@@ -309,7 +313,7 @@ export const CIRCUITS = {
   },
   full_read_col_decoder: {
     label: "Layout of the read column decoder for one column",
-    draw: readColumn,
+    draw: () => readColumn(),
     note: "The path to output bit 0. Bit 1 uses columns 1 and 3.",
     devices: {
       PRE: "precharge PMOS, 4 fins: on while the clock is high",
@@ -353,5 +357,178 @@ Object.assign(CIRCUITS, {
     note: "The first clock inverter of output bit 0. Metal 2 is hidden.",
     names: { CLK: "in", FFen1: "out" },
     devices: { P: "pull-up PMOS, 4 fins", N: "pull-down NMOS, 2 fins" },
+  },
+});
+
+// The redesign's circuits. Device sizes are from its extracted netlist.
+
+function nandDecoder() {
+  const s = new Schematic(CIRCUIT_HEIGHT.nand_decoder, "Schematic of one write word line in the new decoder: a NAND gate with three address inputs and write enable, followed by an inverter.");
+  const inputs = ["AW1", "AW2", "AW3", "WENBn"];
+  inputs.forEach((name, i) => {
+    const x = 90 + i * 80;
+    s.fet(`P${i}`, x, 45, "left", true);
+    s.vdd(x, 25);
+    s.net(name, `M${x - 34} 45H${x - 30}`, [], [[x - 38, 50, "end"]]);
+    const y = 118 + i * 40;
+    s.fet(`N${i}`, 330, y, "left");
+    s.net(name, `M296 ${y}H300`, [], [[292, y + 5, "end"]]);
+  });
+  s.gnd(330, 258);
+  ["a", "b", "c"].forEach((mid, i) => s.net(`WWL7mid${mid}`, `M330 ${137 + i * 40}V${139 + i * 40}`));
+  s.net("WWLn7", "M90 65V82H414M170 65V82M250 65V82M330 65V98", [[170, 82], [250, 82], [330, 82]]);
+  s.inverter("INV", 428, 82);
+  s.net("WWL7", "M444 82H456", [], [[460, 87, "start"]]);
+  return s.root;
+}
+
+function senseAmp() {
+  const s = new Schematic(CIRCUIT_HEIGHT.sense_amp, "Schematic of the sense amplifier: a clocked PMOS feeds two branches, one controlled by RD0, the output of the read column decoder, and one through three PMOS that are always on. Cross-coupled inverters below them amplify the difference, and a NOR latch holds the result.");
+  const clock = (d, x, y, anchor) => s.net("CLKnSA", d, [], [[x, y, anchor, "CLKn"]]);
+  s.fet("TAIL", 220, 42, "left", true);
+  s.vdd(220, 22);
+  clock("M186 42H190", 182, 47, "end");
+  s.net("SAt", "M220 62V72M140 82V72H300V82", [[220, 72]]);
+  // The input and the reference
+  s.fet("IN", 140, 102, "left", true);
+  s.net("RD0", "M106 102H110", [], [[102, 107, "end"]]);
+  [102, 142, 182].forEach((y, i) => s.fet(`REF${i}`, 300, y, "right", true));
+  s.net("GND", "M330 102V182M330 142H352", [[330, 142]]);
+  s.gnd(352, 142);
+  s.net("SAr1", "M300 121V123");
+  s.net("SAr2", "M300 161V163");
+  // Cross-coupled inverters
+  for (const [side, x, gate] of [["A", 140, "right"], ["B", 300, "left"]]) {
+    s.fet(`P${side}`, x, 222, gate, true);
+    s.fet(`N${side}`, x, 282, gate);
+    s.gnd(x, 302);
+  }
+  s.net("SAxa", "M140 122V202M140 172H76V178", [[140, 172]]);
+  s.net("SAxb", "M300 202H440V210", [[300, 202]]);
+  s.net("SAoa", "M140 242V262M270 222V282M76 262V257H270", [[140, 257], [270, 257]], [[108, 251, "middle", "A"]]);
+  s.net("SAob", "M300 242V262M170 222V282M170 247H370V262", [[300, 247], [170, 247]], [[340, 241, "middle", "B"]]);
+  // These hold everything low between reads.
+  for (const [key, x, y, side] of [["RXA", 76, 198, "left"], ["RA", 76, 282, "left"], ["RXB", 440, 230, "left"], ["RB", 370, 282, "right"]]) {
+    s.fet(key, x, y, side);
+    s.gnd(x, y + 20);
+    if (side === "left") clock(`M${x - 34} ${y}H${x - 30}`, x - 36, y + 5, "end");
+    else clock(`M${x + 30} ${y}H${x + 34}`, x + 38, y + 5, "start");
+  }
+  s.device("LATCH", 400, 72, 56, 76, () => {
+    s.at.append(svg("rect", { x: 400, y: 72, width: 56, height: 76, class: "sch" }));
+    s.text(428, 106, "NOR");
+    s.text(428, 122, "latch");
+  });
+  s.net("SAoa", "M390 90H400", [], [[386, 95, "end", "A"]]);
+  s.net("SAob", "M390 130H400", [], [[386, 135, "end", "B"]]);
+  s.net("DR0", "M456 90H466", [], [[470, 95, "start"]]);
+  return s.root;
+}
+
+// Two NOR gates, with their inputs and outputs named instead of wired together
+function norLatch() {
+  const s = new Schematic(CIRCUIT_HEIGHT.nor_latch, "Schematic of the NOR latch: two NOR gates, each with two PMOS in series and two NMOS in parallel. Each gate has the other's output as an input.");
+  for (const [gate, left, a, b, out, between] of [
+    ["q", 0, ["SAoa", "A"], ["SAqn", "DRn"], ["DR0", "DR0"], "SAs1"],
+    ["n", 250, ["SAob", "B"], ["DR0", "DR0"], ["SAqn", "DRn"], "SAs2"],
+  ]) {
+    const x = left + 72;
+    const input = ([name, text], at, y) => s.net(name, `M${at - 34} ${y}H${at - 30}`, [], [[at - 38, y + 5, "end", text]]);
+    s.fet(`${gate}PA`, x, 45, "left", true);
+    s.fet(`${gate}PB`, x, 85, "left", true);
+    s.fet(`${gate}NA`, x, 145, "left");
+    s.fet(`${gate}NB`, x + 82, 145, "left");
+    s.vdd(x, 25);
+    s.gnd(x, 165);
+    s.gnd(x + 82, 165);
+    input(a, x, 45);
+    input(b, x, 85);
+    input(a, x, 145);
+    input(b, x + 82, 145);
+    s.net(between, `M${x} 64V66`);
+    s.net(out[0], `M${x} 105V125M${x} 115H${x + 122}M${x + 82} 115V125`, [[x, 115], [x + 82, 115]], [[x + 128, 120, "start", out[1]]]);
+  }
+  return s.root;
+}
+
+function writeDriver() {
+  const s = new Schematic(CIRCUIT_HEIGHT.write_driver, "Schematic of the write drivers for one column: a NAND gate for each of the two bit lines, with the select signal and either the write data or its inverse as inputs.");
+  const select = ["sel0", "sel"];
+  nand(s, "n", 0, 0, ["DW0", "DW0"], select, ["WBLn0", "WBLn0"], "B", "WBLn0low");
+  nand(s, "t", 250, 0, ["DWn0", "DWn0"], select, ["WBL0", "WBL0"], "B", "WBL0low");
+  return s.root;
+}
+
+const decoderInputs = ["AW1", "AW2", "AW3", "WENBn"];
+const RESET = "reset NMOS, 2 fins: on while the clock is low";
+const REFERENCE = "reference PMOS, 4 fins: always on";
+const driver = (gate, data) => ({
+  [`${gate}PA`]: `pull-up PMOS, 4 fins: on when ${data} is 0`,
+  [`${gate}PB`]: "pull-up PMOS, 4 fins: on when the column isn't selected",
+  [`${gate}T`]: "pull-down NMOS, 6 fins: on when the column is selected",
+  [`${gate}B`]: `pull-down NMOS, 6 fins: on when ${data} is 1`,
+});
+
+Object.assign(CIRCUITS, {
+  nand_decoder: {
+    label: "Layout of the new write row decoder for one word line",
+    note: "Write word line 7, one of eight. The read decoder leaves out WENBn.",
+    draw: nandDecoder,
+    devices: {
+      ...Object.fromEntries(decoderInputs.flatMap((name, i) => [
+        [`P${i}`, `pull-up PMOS, 4 fins: on when ${name} is 0`],
+        [`N${i}`, `pull-down NMOS, 2 fins: on when ${name} is 1`],
+      ])),
+      INV: INVERTER,
+    },
+  },
+  sense_amp: {
+    label: "Layout of one sense amplifier",
+    note: "Output bit 0, one of two. CLKn is the inverted clock.",
+    draw: senseAmp,
+    devices: {
+      TAIL: "two PMOS in parallel, 4 fins each: on while the clock is high",
+      IN: "input PMOS, 4 fins: on when RD0 is low",
+      REF0: REFERENCE,
+      REF1: REFERENCE,
+      REF2: REFERENCE,
+      PA: "cross-coupled PMOS, 4 fins",
+      PB: "cross-coupled PMOS, 4 fins",
+      NA: "cross-coupled NMOS, 2 fins",
+      NB: "cross-coupled NMOS, 2 fins",
+      RXA: RESET,
+      RA: RESET,
+      RXB: RESET,
+      RB: RESET,
+      LATCH: "two cross-coupled NOR gates: hold the output while A and B are both 0",
+    },
+  },
+  nor_latch: {
+    label: "Layout of the NOR latch",
+    note: "The NOR latch of output bit 0. DRn is the inverse of DR0.",
+    draw: norLatch,
+    devices: Object.fromEntries([["q", "A", "DRn"], ["n", "B", "DR0"]].flatMap(([gate, a, b]) => [
+      [`${gate}PA`, `pull-up PMOS, 4 fins: on when ${a} is 0`],
+      [`${gate}PB`, `pull-up PMOS, 4 fins: on when ${b} is 0`],
+      [`${gate}NA`, `pull-down NMOS, 2 fins: on when ${a} is 1`],
+      [`${gate}NB`, `pull-down NMOS, 2 fins: on when ${b} is 1`],
+    ])),
+  },
+  read_path: {
+    label: "Layout of the new read column decoder for one column",
+    note: "The path to output bit 0. Bit 1 uses columns 1 and 3.",
+    draw: () => readColumn("AR0q"),
+    devices: {
+      PRE: "precharge PMOS, 4 fins: on while the clock is high",
+      INV: "inverter: 12-fin PMOS, 2-fin NMOS",
+      MUX0: "pass NMOS, 2 fins: on when AR0 is 0",
+      MUX2: "pass NMOS, 2 fins: on when AR0 is 1",
+    },
+  },
+  write_driver: {
+    label: "Layout of the write drivers for one column",
+    note: "Column 0, one of four. DWn0 is the inverse of DW0, and sel is 1 when writes are enabled and AW0 is 0.",
+    draw: writeDriver,
+    devices: { ...driver("n", "DW0"), ...driver("t", "DWn0") },
   },
 });

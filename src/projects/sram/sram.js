@@ -1,9 +1,9 @@
 // The SRAM page: the circuits, the maps of the blocks, and the timing
 import { el, svg } from "/js/dom.js";
 import {
-  BLOCKS, GATE, KIND, describe, dim, drawLayout, grow, loadLayout, locate, netAt, netRects, outline, wireNames,
+  BLOCKS, GATE, KIND, describe, dim, drawLayout, grow, loadLayout, locate, netAt, netRects, outline, whenNear, wireNames,
 } from "./sram-layout.js";
-import { HIDDEN_LAYERS, LAYER_OF } from "./sram-meta.js";
+import { FINAL_BLOCKS, HIDDEN_LAYERS, LAYER_OF } from "./sram-meta.js";
 import { CIRCUITS } from "./sram-schematics.js";
 
 const flat = (list) => Array.from({ length: list.length / 4 }, (_, i) => list.slice(4 * i, 4 * i + 4));
@@ -11,8 +11,11 @@ const flat = (list) => Array.from({ length: list.length / 4 }, (_, i) => list.sl
 // A small map of the blocks, arranged as in the layout. light() fills in the ones named,
 // where "cell" is a single bit cell and "matrix" is all of them.
 // "access" is all of them too, but leaves out the wires that the other blocks don't use.
-function blockMap() {
-  const root = svg("svg", { class: "fig map", viewBox: "0 0 324 196", role: "group", "aria-label": "Map of the SRAM's blocks" });
+// The redesign has sense amps instead of flip-flops.
+function blockMap(final) {
+  const names = final ? FINAL_BLOCKS : BLOCKS;
+  const output = final ? "sense_amp" : "dflipflop";
+  const root = svg("svg", { class: "fig map", viewBox: "0 0 324 196", role: "group", "aria-label": final ? "Map of the redesigned SRAM's blocks" : "Map of the SRAM's blocks" });
   const parts = [];
   const text = (content, x, y, anchor) => {
     const t = svg("text", { x, y, "text-anchor": anchor });
@@ -36,17 +39,17 @@ function blockMap() {
   wire("M143 170V150", "up", [143, 150], "RWL", [149, 164, "start"], "row_decoder_read", ...cells);
   wire("M188 98H226", "right", [226, 98], "RBLn", [206, 92], reads, ...cells);
   wire("M240 38V48", "down", [240, 48], "AR0", [240, 35], reads);
-  wire("M254 98H264", "right", [264, 98], "", [0, 0], reads, "dflipflop");
-  wire("M292 98H304", "right", [304, 98], "DR", [307, 102, "start"], "dflipflop");
+  wire("M254 98H264", "right", [264, 98], "", [0, 0], reads, output);
+  wire("M292 98H304", "right", [304, 98], "DR", [307, 102, "start"], output);
   for (const [id, x, y, w, h, label] of [
     ["cell", 98, 46, 90, 104, "bit cells"],
     ["row_decoder_write", 98, 2, 90, 24, "write rows"],
     ["row_decoder_read", 98, 170, 90, 24, "read rows"],
     [writes, 34, 48, 28, 100, "write columns"],
     [reads, 226, 48, 28, 100, "read columns"],
-    ["dflipflop", 264, 48, 28, 100, "flip-flops"],
+    [output, 264, 48, 28, 100, names[output][0]],
   ]) {
-    const link = svg("a", { href: `#${BLOCKS[id][1]}`, class: `spot ${KIND[id]}` });
+    const link = svg("a", { href: `#${names[id][1]}`, class: `spot ${KIND[id]}` });
     link.append(svg("rect", { x, y, width: w, height: h }));
     if (id === "cell") {
       // The 8 by 4 grid, with one cell filled at the same corner as the one shown.
@@ -72,33 +75,44 @@ function blockMap() {
   return { root, light };
 }
 
-function precedingH2(node) {
+function headingAbove(node) {
   let cur = node.previousElementSibling;
-  while (cur && cur.tagName !== "H2") cur = cur.previousElementSibling;
+  while (cur && !/^H[23]$/.test(cur.tagName)) cur = cur.previousElementSibling;
   return cur;
 }
 
 // On wide screens one map stays beside the text and follows the section being read.
-let sideStep = "";
+// The timing sections go by the step that is marked in their figure.
+const sideSteps = new Map();
 let followSections = () => {};
 function buildSideMap(maps) {
-  const { root, light } = blockMap();
-  const side = el("aside", { className: "map-side" }, root);
+  const drawn = [blockMap(false), blockMap(true)];
+  drawn[1].root.style.display = "none";
+  const side = el("aside", { className: "map-side" }, ...drawn.map(({ root }) => root));
   side.setAttribute("aria-label", "Current block");
-  const litBy = new Map(maps.map((host) => [precedingH2(host), host.dataset.lit]));
-  const timingHeading = document.getElementById("read-and-write-timing");
-  const headings = [...document.querySelectorAll("main > h2")];
+  const litBy = new Map(maps.map((host) => [headingAbove(host), host.dataset.lit]));
+  // Smaller headings only count if they have a map or a timing figure of their own.
+  const headings = [...document.querySelectorAll("main > h2, main > h3")]
+    .filter((h) => h.tagName === "H2" || litBy.has(h) || sideSteps.has(h));
+  const redesign = document.getElementById("further-improvements");
+  const isRedesign = (h) => Boolean(redesign && h && headings.indexOf(h) >= headings.indexOf(redesign));
   let last = null;
   followSections = () => {
     // The last section is too short to reach that high, so it counts at the bottom of the page.
     const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
-    const line = innerHeight * (atEnd ? 1 : 0.4);
+    // The same line as in the table of contents
+    const line = innerHeight * (atEnd ? 1 : 0.2);
     const heading = headings.filter((h) => h.getBoundingClientRect().top < line).pop();
-    const lit = heading === timingHeading ? sideStep : litBy.get(heading) || "";
-    if (lit === last) return;
-    last = lit;
-    side.classList.toggle("shown", Boolean(lit));
-    if (lit) light(lit);
+    const lit = sideSteps.get(heading) || litBy.get(heading) || "";
+    const which = Number(isRedesign(heading));
+    if (`${which} ${lit}` === last) return;
+    last = `${which} ${lit}`;
+    // The redesign's introduction has nothing to light, but keeps the map so that it doesn't blink out.
+    const shown = Boolean(lit || which);
+    side.classList.toggle("shown", shown);
+    if (!shown) return;
+    drawn.forEach(({ root }, i) => { root.style.display = i === which ? "" : "none"; });
+    drawn[which].light(lit);
   };
   document.querySelector("main").append(side);
   addEventListener("scroll", followSections, { passive: true });
@@ -180,13 +194,12 @@ function buildCircuit(host, data) {
 
 // Shows one simulated case at a time. Pointing at a step, in the chart or the list below it,
 // marks it in both and on the side map. Each band names the blocks at work in that step.
-function buildTiming(host) {
+function buildTiming(host, onStep) {
   const cases = [...host.querySelectorAll(".case")];
   const parts = cases.map((c) => [[...c.querySelectorAll(".stage-band")], [...c.querySelectorAll("li")]]);
   const mark = (c, step) => {
     for (const list of parts[c]) list.forEach((node, i) => node.classList.toggle("on", i === step));
-    sideStep = parts[c][0][step].dataset.blocks;
-    followSections();
+    onStep(parts[c][0][step].dataset.blocks);
   };
   const buttons = [...host.querySelectorAll(".controls button")];
   buttons.forEach((b, i) => b.addEventListener("click", () => show(i)));
@@ -207,19 +220,29 @@ function buildTiming(host) {
 const circuits = [...document.querySelectorAll(".circuit")];
 for (const host of circuits) host.querySelector(".schematic").replaceWith(CIRCUITS[host.dataset.part].draw());
 
+for (const id of ["sram-timing", "sram-timing-final"]) {
+  const host = document.getElementById(id);
+  if (!host) continue;
+  const heading = headingAbove(host);
+  buildTiming(host, (blocks) => {
+    sideSteps.set(heading, blocks);
+    followSections();
+  });
+}
+
 const maps = [...document.querySelectorAll(".sram-map")];
 for (const host of maps) {
-  const { root, light } = blockMap();
+  const { root, light } = blockMap(host.dataset.layout === "final");
   light(host.dataset.lit);
   host.replaceChildren(root);
 }
 if (maps.length) buildSideMap(maps.filter((host) => host.dataset.lit));
 
-const timing = document.getElementById("sram-timing");
-if (timing) buildTiming(timing);
-
-loadLayout().then((data) => circuits.forEach((host) => buildCircuit(host, data))).catch((error) => {
+const fill = (hosts, which) => loadLayout(which).then((data) => hosts.forEach((host) => buildCircuit(host, data))).catch((error) => {
   console.error(error);
   // The schematics stay in place.
-  document.querySelectorAll(".circuit .chip:empty").forEach((chip) => chip.remove());
+  for (const host of hosts) host.querySelector(".chip:empty")?.remove();
 });
+const redesigned = circuits.filter((host) => host.dataset.layout);
+fill(circuits.filter((host) => !host.dataset.layout));
+if (redesigned.length) whenNear(redesigned, () => fill(redesigned, "final"));

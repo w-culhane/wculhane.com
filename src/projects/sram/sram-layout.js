@@ -1,7 +1,7 @@
 // The SRAM's layout, and the viewer for all of it
 import { clamp, el, svg } from "/js/dom.js";
 import { button, createViewer } from "/js/viewer.js";
-import { BLOCKS, GATE, KIND, LAYER_OF } from "./sram-meta.js";
+import { BLOCKS, FINAL_BLOCKS, GATE, KIND, LAYER_OF } from "./sram-meta.js";
 
 export { BLOCKS, GATE, KIND };
 
@@ -14,6 +14,14 @@ const UNNAMED = {
   FFsn: "Sn: low when D and E are both 1",
   FFrn: "Rn: low when D is 0 and E is 1",
   FFqn: "Qn: inverse of Q",
+  CLKnSA: "CLKn: inverted clock for the sense amplifiers",
+  AR0q: "AR0: read address bit 0, held by a latch",
+  SAt: "between the clocked PMOS and the two branches",
+  SAxa: "end of the input branch",
+  SAxb: "end of the reference branch",
+  SAoa: "A: rises when RD is low",
+  SAob: "B: rises when RD is high",
+  SAqn: "DRn: inverse of the output",
   ...Object.fromEntries(["S", "R", "Q", "N"].map((g) => [`FFmid${g}`, "between the two pull-down transistors"])),
 };
 
@@ -23,12 +31,20 @@ const UNNAMED_PATTERNS = [
   [/^WBLn(\d)drv$/, "inverted write data bit $1, buffered"],
   [/^WBL(\d)drv$/, "write data bit $1, buffered"],
   [/^WBLn?\dmid$/, "between the pass gates"],
+  [/^WBLn?\dlow$/, "between the two pull-down transistors"],
+  [/^[WR]WL\dmid[abc]$/, "between two pull-down transistors"],
+  [/^sel\dmid\d$/, "between the two pull-up transistors"],
+  [/^SAr\d$/, "between two reference transistors"],
+  [/^SAs\d$/, "between two pull-up transistors in the NOR latch"],
+  [/^AL\w+$/, "inside the read address latch"],
   [/^NC\d+$/, "unconnected contact"],
 ];
 
 const NET_NAMES = [
   [/^WWL(\d)$/, "write word line $1"],
   [/^RWL(\d)$/, "read word line $1"],
+  [/^WWLn(\d)$/, "inverted write word line $1"],
+  [/^RWLn(\d)$/, "inverted read word line $1"],
   [/^WBL(\d)$/, "write bit line, column $1"],
   [/^WBLn(\d)$/, "inverted write bit line, column $1"],
   [/^RBLn(\d)$/, "read bit line, column $1"],
@@ -38,8 +54,11 @@ const NET_NAMES = [
   [/^AR(\d)$/, "read address bit $1"],
   [/^ARn(\d)$/, "inverted read address bit $1"],
   [/^DW(\d)$/, "write data bit $1"],
+  [/^DWn(\d)$/, "inverted write data bit $1"],
+  [/^sel0$/, "selects columns 0 and 1 for writing"],
+  [/^sel1$/, "selects columns 2 and 3 for writing"],
   [/^DR(\d)$/, "output data bit $1"],
-  [/^RD(\d)$/, "flip-flop input, bit $1"],
+  [/^RD(\d)$/, "output of the read column decoder, bit $1"],
   [/^WENB$/, "write enable, active low"],
   [/^WENBn$/, "inverted write enable"],
   [/^CLK$/, "clock"],
@@ -62,14 +81,14 @@ export function describe(name) {
   }
   if (!at) return text;
   const [first, second] = at.split(" ");
-  if (!base.startsWith("FF")) return `${text}, word line ${first}, column ${second}`;
+  if (!/^(FF|SA)/.test(base)) return `${text}, word line ${first}, column ${second}`;
   return `${text}, bit ${first}${second ? `, latch ${second}` : ""}`;
 }
 
 // The same, but with the place of the copy in the schematics too.
 function describeInFull(name) {
   if (/^(Q|Qn|stack)$/.test(name)) return describe(`${name}@0 0`);
-  if (/^FF(mid|en1|en2)$/.test(name)) return describe(`${name}@0`);
+  if (/^(FF(mid|en1|en2)|SA\w+)$/.test(name)) return describe(`${name}@0`);
   return describe(name.startsWith("FF") && !name.includes("@") ? `${name}@0 1` : name);
 }
 
@@ -137,13 +156,16 @@ export function drawLayout(data, label, box) {
   return { root, layers };
 }
 
+// Shorter names for wires in the schematics and written on the layout
+const WIRE_LABELS = { AR0q: "AR0", CLKnSA: "CLKn", SAoa: "A", SAob: "B", SAqn: "DRn", sel0: "sel" };
+
 // Names written inside the wires, as name, x, y, vertical.
 export function wireNames(labels) {
   const g = svg("g", { class: "names" });
   for (const [name, x, y, vertical] of labels) {
     const t = svg("text", { x, y, "text-anchor": "middle", "dominant-baseline": "central" });
     if (vertical) t.setAttribute("transform", `rotate(-90 ${x} ${y})`);
-    t.textContent = name;
+    t.textContent = WIRE_LABELS[name] || name;
     g.append(t);
   }
   return g;
@@ -161,11 +183,13 @@ export const grow = ([x, y, w, h], m) => [x - m, y - m, w + 2 * m, h + 2 * m];
 
 // The whole layout, which can be panned and zoomed in the page or expanded.
 function buildViewer(host, data) {
-  const { root, layers } = drawLayout(data, "SRAM layout");
+  const final = host.dataset.layout === "final";
+  const title = final ? "New SRAM layout" : "SRAM layout";
+  const { root, layers } = drawLayout(data, title);
   root.setAttribute("role", "group");
   const full = grow([0, 0, data.w, data.h], 60);
   const shade = svg("path", { class: "shade", "fill-rule": "evenodd" });
-  const labeled = Object.keys(BLOCKS).flatMap((id) => data.labels[id]);
+  const labeled = Object.keys(final ? data.labels : BLOCKS).flatMap((id) => data.labels[id]);
   const names = wireNames(labeled);
   // Each name goes with the top layer of its wire at that point.
   const nameLayers = labeled.map(([name, x, y]) => {
@@ -182,7 +206,7 @@ function buildViewer(host, data) {
 
   const { blocks } = data;
   for (const [id, [x, y, width, height]] of Object.entries(blocks)) {
-    const [label, section] = BLOCKS[id];
+    const [label, section] = (final ? FINAL_BLOCKS : BLOCKS)[id];
     const link = svg("a", { href: `${host.dataset.page || ""}#${section}`, class: `pick ${KIND[id]}`, "data-part": id });
     link.append(svg("rect", { x: x + 15, y: y + 15, width: width - 30, height: height - 30 }));
     const cx = x + width / 2;
@@ -240,8 +264,8 @@ function buildViewer(host, data) {
     root,
     full,
     minWidth: 300,
-    title: "SRAM layout",
-    label: "Expanded SRAM layout",
+    title,
+    label: `Expanded ${title}`,
     body,
     // The blocks fade out to show the wiring, and the wires get names once there is room.
     onView: ({ zoom, unit }) => {
@@ -298,36 +322,44 @@ function buildViewer(host, data) {
   viewer.showAll();
 }
 
-let layoutPromise = null;
+// Each layout is loaded once: the original, or "final" for the redesign.
+const layouts = new Map();
 
-export function loadLayout() {
-  if (!layoutPromise) {
-    layoutPromise = fetch("/projects/sram/sram-layout.json")
+export function loadLayout(which) {
+  if (!layouts.has(which)) {
+    const promise = fetch(which === "final" ? "/projects/sram/sram-layout-final.json" : "/projects/sram/sram-layout.json")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
       .then((data) => ({ ...data, dummies: data.layers.flatMap((l) => pathRects(l.dummy || "")) }))
       .catch((error) => {
-        layoutPromise = null;
+        layouts.delete(which);
         throw error;
       });
+    layouts.set(which, promise);
   }
-  return layoutPromise;
+  return layouts.get(which);
 }
 
-const viewer = document.getElementById("sram-viewer");
-if (viewer) {
-  const init = () => loadLayout().then((data) => buildViewer(viewer, data)).catch((error) => {
+// Runs once any of the elements is nearly in view.
+export function whenNear(nodes, action) {
+  if (typeof IntersectionObserver !== "function") {
+    action();
+    return;
+  }
+  const observer = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    action();
+  }, { rootMargin: "600px" });
+  for (const node of Array.isArray(nodes) ? nodes : [nodes]) observer.observe(node);
+}
+
+for (const viewer of document.querySelectorAll("#sram-viewer, #sram-viewer-final")) {
+  const init = () => loadLayout(viewer.dataset.layout).then((data) => buildViewer(viewer, data)).catch((error) => {
     console.error(error);
     // The image stays in place.
     viewer.querySelector("img + .viewer-bar")?.remove();
   });
-  // On the projects index preview, defer fetching layout JSON until the viewer is near.
-  if (viewer.dataset.page && typeof IntersectionObserver === "function") {
-    new IntersectionObserver((entries, observer) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
-      init();
-    }, { rootMargin: "600px" }).observe(viewer);
-  } else {
-    init();
-  }
+  // The projects index and the redesign are often not reached, so they wait until they are near.
+  if (viewer.dataset.page || viewer.dataset.layout) whenNear(viewer, init);
+  else init();
 }
