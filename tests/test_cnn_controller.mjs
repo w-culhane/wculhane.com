@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 
 import { bindPanZoom, createViewer } from "../src/js/viewer.js";
+import { COLORS } from "../src/projects/cnn-accelerator/cnn-colors.js";
 import { kindOf, resetCache } from "../src/projects/cnn-accelerator/cnn-gates.js";
 import { createPainter } from "../src/projects/cnn-accelerator/cnn-gates-view.js";
 import { lookAt, membersOf } from "../src/projects/cnn-accelerator/cnn-layout-model.js";
@@ -17,6 +18,40 @@ before(async () => {
 });
 
 describe("cnn-gates-view.js createPainter()", () => {
+  it("shows metal from the top layer down before transistors, and then only as outlines", () => {
+    const [drawn, cleared] = [new Set(), new Set()];
+    const makeCtx = () => {
+      const target = { globalAlpha: 1, globalCompositeOperation: "source-over", measureText: () => ({ width: 0 }) };
+      for (const name of ["resetTransform", "clearRect", "setTransform", "strokeRect", "beginPath", "moveTo", "lineTo", "closePath", "rect", "stroke", "save", "restore", "clip", "translate", "rotate", "drawImage", "fillText", "strokeText"]) target[name] = () => {};
+      target.fillRect = () => drawn.add(target.fillStyle);
+      target.fill = () => (target.globalCompositeOperation === "destination-out" ? cleared : drawn).add(target.fillStyle);
+      return target;
+    };
+    const origCreate = globalThis.document.createElement;
+    globalThis.document.createElement = (tag) => Object.assign(origCreate(tag), { getContext: makeCtx });
+    try {
+      const canvas = Object.assign(makeNode("canvas"), { clientWidth: 800, clientHeight: 600, getContext: makeCtx });
+      const painter = createPainter(canvas, library);
+      const base = { chip: chips.rtl, left: 0, top: 0, ...lookAt(new Map(), chips.rtl, { version: "rtl" }, "rtl") };
+      const layersAt = (scale) => {
+        drawn.clear();
+        cleared.clear();
+        painter.draw([130 - 400 / scale, 130 - 300 / scale, 800 / scale], [base]);
+        const some = (colors) => ["metal4", "metal3", "metal2", "poly"].filter((layer) => colors.has(COLORS.layers[layer]));
+        return [some(drawn), some(cleared)];
+      };
+      assert.deepEqual(layersAt(3.5), [[], []]);
+      assert.deepEqual(layersAt(6), [["metal4"], []]);
+      assert.deepEqual(layersAt(9), [["metal4", "metal3"], []]);
+      assert.deepEqual(layersAt(20), [["metal4", "metal3", "metal2"], []]);
+      assert.deepEqual(layersAt(30), [["metal4", "metal3", "metal2", "poly"], []]);
+      assert.deepEqual(layersAt(55), [["metal4", "metal3", "metal2", "poly"], ["metal4", "metal3"]]);
+      assert.deepEqual(layersAt(100), [["metal4", "metal3", "metal2", "poly"], ["metal4", "metal3", "metal2"]]);
+    } finally {
+      globalThis.document.createElement = origCreate;
+    }
+  });
+
   it("draws far, near, high, selected-cell, and toggled layers without NaN coordinates", () => {
     const ops = [];
     const checkFinite = (name, args) => {
