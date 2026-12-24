@@ -204,19 +204,21 @@ export function bindPanZoom(target, {
 }
 
 // The figure (host) has buttons to expand and fit. Call showAll() once root is in the page.
+//   drawing    the SVG in root that the view is for, if that isn't root itself
 //   full       the box that holds everything, as x, y, width, height
 //   minWidth   the width of the view when zoomed in all the way
 //   body       the part of the dialog that root goes in
-//   onView     called with the zoom and the layout units in a pixel when the view changes
+//   onView     called with the view, the zoom, and the layout units in a pixel when it changes
 //   onReset    called before the view goes back to showing everything
 //   onExpand   called to move the rest of the figure into the dialog
 //   onClose    called to move it back
 //   canZoomAt  whether a double click zooms in
 export function createViewer({
-  host, root, full, minWidth, title, label, body,
+  host, root, drawing = root, full, minWidth, title, label, body,
   onView = () => {}, onReset = () => {}, onExpand = () => {}, onClose = () => {}, canZoomAt = () => true,
 }) {
-  let frame = 0;
+  let frame = 0; // of the move to a box that is going on, or 0
+  let goal = null; // the box that it is going to
   let view = full;
   let zoom = 1;
 
@@ -227,7 +229,7 @@ export function createViewer({
   const unit = () => view[2] / root.clientWidth;
 
   function fitted([x, y, w, h]) {
-    const ratio = root.clientWidth / root.clientHeight;
+    const ratio = root.clientWidth && root.clientHeight ? root.clientWidth / root.clientHeight : full[2] / full[3];
     const width = Math.max(w, h * ratio);
     return [x + (w - width) / 2, y + (h - width / ratio) / 2, width, width / ratio];
   }
@@ -249,17 +251,23 @@ export function createViewer({
   function setView(next) {
     view = next;
     zoom = fitted(full)[2] / view[2];
-    root.setAttribute("viewBox", view.join(" "));
+    drawing.setAttribute("viewBox", view.join(" "));
     root.classList.toggle("zoomed", zoom >= 1.01);
     percent.textContent = `${Math.round(zoom * 100)}%`;
     for (const b of [zoomOut, fit, fitHere]) b.disabled = zoom < 1.01;
     zoomIn.disabled = view[2] <= minWidth * 1.01;
-    onView({ zoom, unit: unit() });
+    onView({ view, zoom, unit: unit() });
   }
 
-  // Keep the zoom and the center when the element changes shape.
-  function reshape() {
+  function stop() {
     cancelAnimationFrame(frame);
+    frame = 0;
+    goal = null;
+  }
+
+  // Keep the zoom and the center when the element changes shape. A move to a box goes on instead.
+  function reshape() {
+    if (frame) return;
     const [x, y, w, h] = view;
     const width = fitted(full)[2] / zoom;
     const height = (width * root.clientHeight) / root.clientWidth;
@@ -267,30 +275,32 @@ export function createViewer({
   }
 
   function showAll() {
-    cancelAnimationFrame(frame);
+    stop();
     onReset();
     setView(fitted(full));
   }
 
   // Move to a box.
   function show(target) {
-    cancelAnimationFrame(frame);
+    stop();
+    goal = target;
     const from = view;
-    const to = limited(fitted(target));
     const start = performance.now();
     const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 350;
     const step = (now) => {
       const t = ms ? Math.min(1, Math.max(0, now - start) / ms) : 1;
       const e = t * (2 - t);
-      setView(t < 1 ? from.map((v, i) => v + (to[i] - v) * e) : to);
-      if (t < 1) frame = requestAnimationFrame(step);
+      const to = limited(fitted(target)); // each time, since the element can change shape on the way
+      if (t === 1) goal = null;
+      frame = t < 1 ? requestAnimationFrame(step) : 0;
+      setView(t < 1 ? fitted(from.map((v, i) => v + (to[i] - v) * e)) : to);
     };
     step(start);
   }
 
   // Zoom by a factor, keeping the point at a fraction of the way across in place.
   function zoomBy(factor, fx = 0.5, fy = 0.5) {
-    cancelAnimationFrame(frame);
+    stop();
     const [x, y, w, h] = view;
     const widest = fitted(full)[2];
     const width = clamp(w / factor, minWidth, widest);
@@ -300,7 +310,7 @@ export function createViewer({
   }
 
   function panBy(dx, dy) {
-    cancelAnimationFrame(frame);
+    stop();
     setView(limited([view[0] - dx * unit(), view[1] - dy * unit(), view[2], view[3]]));
   }
 
@@ -359,13 +369,15 @@ export function createViewer({
   });
 
   expand.disabled = false;
-  new ResizeObserver(() => { if (root.clientWidth) reshape(); }).observe(root);
+  new ResizeObserver(() => { if (root.clientWidth && root.clientHeight) reshape(); }).observe(root);
 
   return {
     dialog,
     show,
     showAll,
     refresh: () => setView(view),
+    // The view, or where it is going while it moves
+    get destination() { return goal ? limited(fitted(goal)) : view; },
     // Whether a pointer is down, and whether the last one that was down moved
     get pressed() { return gestures.pressed; },
     get dragged() { return gestures.dragged; },
