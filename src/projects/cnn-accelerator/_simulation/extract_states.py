@@ -2,8 +2,7 @@
 
     python3 extract_states.py <directory with rtl.def.gz and hls.def.gz>
 
-The site build doesn't run this, for the same reasons as extract_layout.py. Run it after
-extract_gates.py, since it writes the positions of cells in gates.bin to _figures/states.json.
+It runs after extract_gates.py, since it writes the positions of cells in gates.bin to states.json.
 
 It simulates one clock cycle from many random values of the registers and inputs. Each is repeated
 in every state of a machine, and what comes out differently depends on the state. That is:

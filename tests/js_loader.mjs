@@ -31,7 +31,7 @@ const hooks = `
   export async function load(url, context, nextLoad) {
     if (url === COLORS_URL) {
       const meta = JSON.parse(fs.readFileSync(path.join(figuresDir, "meta.json"), "utf8"));
-      const rtlLayout = JSON.parse(fs.readFileSync(path.join(figuresDir, "rtl/layout.json"), "utf8"));
+      const rtlLayout = JSON.parse(fs.readFileSync(path.join(process.env.LAYOUTS, "rtl/layout.json"), "utf8"));
       const parts = Object.fromEntries(
         rtlLayout.parts.map((part) => [part.name, meta.colors[part.name.replace(/\\W+/g, "-")]])
       );

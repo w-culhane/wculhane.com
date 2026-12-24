@@ -2,8 +2,7 @@
 
     python3 extract_adders.py <directory with rtl.def.gz and hls.def.gz>
 
-The site build doesn't run this, for the same reasons as extract_layout.py. Run it after
-extract_gates.py, since it writes the positions of cells in gates.bin to _figures/adders.json.
+It runs after extract_gates.py, since it writes the positions of cells in gates.bin to adders.json.
 
 Synthesis chose the gates of these, so their names don't say anything. This simulates many random
 inputs, and compares what comes out of each gate with every signal that a carry tree has for the

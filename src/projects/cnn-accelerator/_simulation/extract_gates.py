@@ -1,11 +1,12 @@
 """Turn the placed designs and the standard cells into the data for the inside of the site's layouts.
 
-    python3 extract_gates.py <directory with rtl.def.gz and hls.def.gz> <nangate-v1_2.tar.gz>
+    python3 extract_gates.py <directory with rtl.def.gz, hls.def.gz, and nangate/>
 
-The site build doesn't run this, for the same reasons as extract_layout.py. It writes:
+It writes these to the same place as extract_layout.py:
 
-- _figures/cells.json, with the shapes, pins, and transistors of each type of cell
-- _figures/rtl/gates.bin and _figures/hls/gates.bin, with every cell and wire (see pack())
+- cells.json, with the shapes, pins, and transistors of each type of cell, and the shapes of the
+  ones for filling gaps, which aren't in the designs
+- rtl/gates.bin and hls/gates.bin, with every cell and wire (see pack())
 
 cnn-gates.js reads these. The y axis points down in all of them.
 """
@@ -19,7 +20,6 @@ import json
 import re
 import struct
 import sys
-import tarfile
 from pathlib import Path
 
 from extract_layout import (
@@ -27,6 +27,7 @@ from extract_layout import (
     OUTPUT,
     PARTS,
     read_def,
+    read_lef,
     sort_all,
 )
 
@@ -328,54 +329,69 @@ def label_place(shape, contacts):
     return best[1]
 
 
-def read_library(path, kinds):
-    """The cells that the designs use, and the size of each type of via as {layer: [boxes]}."""
-    cells = {}
-    with tarfile.open(path) as archive:
-        members = {Path(name).name: name for name in archive.getnames()}
+def in_nm(*numbers):
+    """Round to 0.5 nm, which is the grid of the vias, and leave out .0 to be short."""
+    halves = [round(n * 2) for n in numbers]
+    return [n / 2 if n % 2 else n // 2 for n in halves]
 
-        def read(name):
-            return archive.extractfile(members[name]).read()
 
-        lef = read(next(name for name in members if name.endswith(".lef"))).decode()
-        notice = read("LICENSE").decode()
-        for kind in sorted(kinds):
-            shapes, labels = read_gds(read(f"{kind}.gds"))
-            macro = lef[lef.index(f"\nMACRO {kind}\n") :]
-            width = round(float(re.search(r"SIZE\s+([\d.]+)", macro)[1]) * 1000)
-            flat = [
-                [[n for x, y in points[:-1] for n in (x, HEIGHT - y)] for at, points in shapes if at == layer]
-                for layer in LAYERS
-            ]
-            pins = {name: [x, HEIGHT - y] for name, (x, y) in labels.items() if name not in ("VDD", "VSS")}
-            stages, numbered, names = read_stages(read(f"{kind}_pre.sp").decode())
-            shapes = [[list(zip(points[::2], points[1::2], strict=True)) for points in some] for some in flat]
-            poly, metal, regions, transistors, known = read_circuit(shapes, pins)
-            nets, fingers, twins = match(transistors, known, numbered)
-            if twins & {name for name in names if name != "VSS"}:
-                raise ValueError(f"{kind}: {twins} could be either of two nets")
-            ports = {*pins, "VDD", *names}
+def read_library(source, kinds):
+    """The cells that the designs use, the ones for filling gaps, and the size of each type of via as {layer: [boxes]}."""
+    cells, fillers = {}, {}
+    library, lef = source / "nangate", read_lef(source)
+    notice = (library / "LICENSE").read_text()
+    for kind in sorted(kinds):
+        shapes, labels = read_gds((library / f"gds/{kind}.gds").read_bytes())
+        macro = lef[lef.index(f"\nMACRO {kind}\n") :]
+        width = round(float(re.search(r"SIZE\s+([\d.]+)", macro)[1]) * 1000)
+        flat = [
+            [[n for x, y in points[:-1] for n in (x, HEIGHT - y)] for at, points in shapes if at == layer]
+            for layer in LAYERS
+        ]
+        pins = {name: [x, HEIGHT - y] for name, (x, y) in labels.items() if name not in ("VDD", "VSS")}
+        stages, numbered, names = read_stages((library / f"pre_spice/{kind}_pre.sp").read_text())
+        shapes = [[list(zip(points[::2], points[1::2], strict=True)) for points in some] for some in flat]
+        poly, metal, regions, transistors, known = read_circuit(shapes, pins)
+        nets, fingers, twins = match(transistors, known, numbered)
+        if twins & {name for name in names if name != "VSS"}:
+            raise ValueError(f"{kind}: {twins} could be either of two nets")
+        ports = {*pins, "VDD", *names}
 
-            def name_of(net, nets=nets, names=names, ports=ports):
-                """Nets between transistors in series have no names."""
-                name = nets.get(net)
-                return names.get(name, name) if name in ports else None
+        def name_of(net, nets=nets, names=names, ports=ports):
+            """Nets between transistors in series have no names."""
+            name = nets.get(net)
+            return names.get(name, name) if name in ports else None
 
-            def number(tree, fingers=fingers):
-                if tree[0] == "t":
-                    return ["t", tree[1], sorted({i for device in tree[2] for i in fingers[device]})]
-                return [tree[0], *map(number, tree[1:])]
+        def number(tree, fingers=fingers):
+            if tree[0] == "t":
+                return ["t", tree[1], sorted({i for device in tree[2] for i in fingers[device]})]
+            return [tree[0], *map(number, tree[1:])]
 
-            places = [label_place(shape, shapes[2]) for shape in shapes[3]]
-            cells[kind] = {
-                "width": width, "shapes": flat, "pins": pins,
-                "stages": [{"out": s["out"], "down": number(s["down"]), "up": number(s["up"])} for s in stages],
-                "poly": [*map(name_of, poly)],
-                "metal": [*map(name_of, metal)],
-                "places": places,
-                "diffusion": [[name_of(net), boxes] for net, boxes in regions],
-                "transistors": [[model, name_of(gate), box] for model, gate, _, box in transistors],
-            }
+        places = [label_place(shape, shapes[2]) for shape in shapes[3]]
+        cells[kind] = {
+            "width": width, "shapes": flat, "pins": pins,
+            "stages": [{"out": s["out"], "down": number(s["down"]), "up": number(s["up"])} for s in stages],
+            "poly": [*map(name_of, poly)],
+            "metal": [*map(name_of, metal)],
+            "places": places,
+            "diffusion": [[name_of(net), boxes] for net, boxes in regions],
+            "transistors": [[model, name_of(gate), box] for model, gate, _, box in transistors],
+        }
+    # These connect the silicon to the rails. Their metal is left out, since it is only the rails.
+    for kind in sorted((file.stem for file in library.glob("gds/FILLCELL_X*.gds")), key=lambda name: int(name[10:])):
+        shapes, labels = read_gds((library / f"gds/{kind}.gds").read_bytes())
+        macro = lef[lef.index(f"\nMACRO {kind}\n") :]
+        diffusion, poly, contacts = (
+            [[n for x, y in points[:-1] for n in (x, HEIGHT - y)] for at, points in shapes if LAYERS.get(at) == layer]
+            for layer in ("diffusion", "poly", "contact")
+        )
+        if poly or set(labels) != {"VDD", "VSS"}:
+            raise ValueError(f"{kind} has more than connections to the rails")
+        fillers[kind] = {
+            "width": round(float(re.search(r"SIZE\s+([\d.]+)", macro)[1]) * 1000),
+            "diffusion": diffusion,
+            "contacts": contacts,
+        }
     vias = {}
     for name, body in re.findall(r"\nVIA (\S+).*?\n(.*?)\nEND \1", lef, re.S):
         layer, boxes = None, collections.defaultdict(list)
@@ -384,10 +400,10 @@ def read_library(path, kinds):
             if words[:1] == ["LAYER"]:
                 layer = words[1]
             elif words[:1] == ["RECT"]:
-                x1, y1, x2, y2 = (round(float(n) * 1000) for n in words[1:5])
-                boxes[layer].append([x1, -y2, x2 - x1, y2 - y1])
+                x1, y1, x2, y2 = (float(n) * 1000 for n in words[1:5])
+                boxes[layer].append(in_nm(x1, -y2, x2 - x1, y2 - y1))
         vias[name] = boxes
-    return notice, cells, vias
+    return notice, cells, fillers, vias
 
 
 class Pack(bytearray):
@@ -405,31 +421,37 @@ class Pack(bytearray):
 
 POINT = r"\( (\S+) (\S+)(?: \d+)? \)"
 ROUTE_CLAUSE = re.compile(r"(?:ROUTED|NEW)\s+metal(\d+)(?:\s+TAPER)?\s+(.*?)(?=\s+(?:ROUTED|NEW)\s+|;|$)", re.S)
-ROUTE_TOKEN = re.compile(rf"{POINT}|(via\w+)")
+ROUTE_TOKEN = re.compile(r"\( (\S+) (\S+)(?: (\d+))? \)|(via\w+)")
 
 
 def parse_routes(entry):
-    """Parse DEF ROUTED/NEW clauses (including multi-point polylines) into (layer, x1, y1, x2, y2, via)."""
+    """Parse DEF ROUTED/NEW clauses (including multi-point polylines) into (layer, x1, y1, x2, y2, via, flush).
+
+    Wires go past their ends by half of their width, other than ones that are flush, where the number
+    after a point is 0. Bit 0 of flush is the first end and bit 1 is the second one."""
     routes = []
     for layer, body in ROUTE_CLAUSE.findall(entry):
         cur = None
         last_leg = None
+        is_flush = False
         for token in ROUTE_TOKEN.finditer(body):
-            via = token.group(3)
+            via = token.group(4)
             if via:
                 if last_leg is not None and not last_leg[5]:
                     last_leg[5] = via
                 elif cur is not None:
-                    routes.append([layer, cur[0], cur[1], "", "", via])
+                    routes.append([layer, cur[0], cur[1], "", "", via, 0])
                 last_leg = None
                 continue
-            raw_x, raw_y = token.group(1), token.group(2)
+            raw_x, raw_y, extension = token.group(1, 2, 3)
+            assert extension in (None, "0")
+            was_flush, is_flush = is_flush, extension == "0"
             if cur is None:
                 cur = (raw_x, raw_y)
                 continue
             nx = cur[0] if raw_x == "*" else raw_x
             ny = cur[1] if raw_y == "*" else raw_y
-            last_leg = [layer, cur[0], cur[1], nx, ny, ""]
+            last_leg = [layer, cur[0], cur[1], nx, ny, "", was_flush + 2 * is_flush]
             routes.append(last_leg)
             cur = (nx, ny)
     return [tuple(route) for route in routes]
@@ -450,10 +472,80 @@ def read_nets(path, text=None):
     ]
 
 
+def read_patches(text, top):
+    """The small pieces of metal that the router adds to wires that are too short, as (layer, x, y,
+    width, height) in µm."""
+    text = text[text.index("\nNETS ") : text.index("\nEND NETS")]
+    patches = []
+    for layer, *numbers in re.findall(rf"metal(\d+) {POINT} RECT \( (\S+) (\S+) (\S+) (\S+) \)", text):
+        x, y, x1, y1, x2, y2 = map(int, numbers)
+        patches.append([int(layer), *(n / UNITS for n in (x + x1, top - y - y2, x2 - x1, y2 - y1))])
+    return patches
+
+
+def is_inside(box, other):
+    (x, y, w, h), (a, b, c, d) = box, other
+    return a <= x and b <= y and x + w <= a + c and y + h <= b + d
+
+
+def read_stacks(text, top):
+    """What each via in read_power() is on top of, down to the rails, as {"kinds": [{layer: boxes}],
+    "at": the kind of each}. Boxes are in nm from the middle of the via, as in cells.json. Metal that is
+    inside of a rail, ring, or stripe is left out."""
+    rules = {}
+    numbers = r"((?: -?\d+)+)"
+    for name, size, layers, spacing, enclosure, grid in re.findall(
+        rf"\n- (\S+)\s+\+ VIARULE \S+\s+\+ CUTSIZE{numbers}\s+\+ LAYERS((?: \w+)+)\s+\+ CUTSPACING{numbers}"
+        rf"\s+\+ ENCLOSURE{numbers}\s+\+ ROWCOL{numbers}",
+        text[text.index("\nVIAS ") : text.index("\nEND VIAS")],
+    ):
+        (w, h), (gap_x, gap_y), (rows, columns) = ([int(n) for n in some.split()] for some in (size, spacing, grid))
+        wide, tall = columns * (w + gap_x) - gap_x, rows * (h + gap_y) - gap_y
+        cuts = [
+            [column * (w + gap_x) - wide / 2, row * (h + gap_y) - tall / 2, w, h]
+            for row, column in itertools.product(range(rows), range(columns))
+        ]
+        around = [int(n) for n in enclosure.split()]
+        pads = [[[-wide / 2 - x, -tall / 2 - y, wide + 2 * x, tall + 2 * y]] for x, y in (around[:2], around[2:])]
+        below, cut, above = layers.split()
+        rules[name] = {below: pads[0], cut: cuts, above: pads[1]}
+
+    text = text[text.index("\nSPECIALNETS ") : text.index("\nEND SPECIALNETS")]
+    wires, stacks = collections.defaultdict(list), collections.defaultdict(list)
+    for entry in text.split("\n- ")[1:]:
+        net = entry.split()[0]
+        for layer, wide, *points in re.findall(rf"(metal\d+) ([1-9]\d*) \+ SHAPE \w+ {POINT} {POINT}", entry):
+            x1, y1, x2, y2 = (int(b) if a == "*" else int(a) for a, b in zip(points, points[:2] * 2, strict=True))
+            across, down = (int(wide) / 2, 0) if x1 == x2 else (0, int(wide) / 2)
+            box = [min(x1, x2) - across, top - max(y1, y2) - down, abs(x2 - x1) + 2 * across, abs(y2 - y1) + 2 * down]
+            wires[net, layer].append(box)
+        for x, y, name in re.findall(r"metal\d+ 0 \+ SHAPE \w+ \( (\S+) (\S+) \) (\S+)", entry):
+            stacks[int(x), top - int(y), net].append(name)
+
+    kinds, at = [], []
+    for (x, y, net), names in sorted(stacks.items()):
+        assert any("via9" in rules[name] for name in names), "a stack that doesn't go up to Metal 10"
+        kind = collections.defaultdict(list)
+        for name in names:
+            for layer, boxes in rules[name].items():
+                kind[layer] += [box for box in boxes if box not in kind[layer]]
+        for layer, boxes in kind.items():
+            near = [[a - x, b - y, w, h] for a, b, w, h in wires[net, layer]]
+            kind[layer] = [
+                box for box in boxes
+                if not any(is_inside(box, other) for other in near + [some for some in boxes if some is not box])
+            ]
+        kind = {layer: [in_nm(*(n * 1000 / UNITS for n in box)) for box in kind[layer]] for layer in sorted(kind) if kind[layer]}
+        if kind not in kinds:
+            kinds.append(kind)
+        at.append(kinds.index(kind))
+    return {"kinds": kinds, "at": at}
+
+
 def read_power(path, top, text=None):
     """The rings and stripes that bring power to the rails, and the vias on them, as boxes in µm.
 
-    Each via is at the top of a stack that goes down to a rail. The rest of it is right below.
+    Each via is at the top of a stack that goes down to a rail, which read_stacks() has the rest of.
     """
     if text is None:
         with gzip.open(path, "rt") as file:
@@ -491,14 +583,18 @@ def read_power(path, top, text=None):
 
 
 def read_pins(path, top, text=None):
-    """Where each pin of the chip is, as (name, x, y) in µm. They are all on its edges."""
+    """Where each pin of the chip is, as (name, x, y, layer) with x and y in µm. They are all on its
+    edges, and are squares that go in from there and are as wide as the wires on the layer."""
     if text is None:
         with gzip.open(path, "rt") as file:
             text = file.read()
     text = text[text.index("\nPINS ") : text.index("\nEND PINS")]
-    pins = re.findall(rf"\n- (\S+) \+ NET [^;]*?PLACED {POINT}", text)
+    pins = re.findall(
+        rf"\n- (\S+) \+ NET [^;]*?LAYER metal(\d+) \( -(\d+) 0 \) \( (\d+) (\d+) \)\s+\+ PLACED {POINT}", text
+    )
     assert len(pins) == text.count("\n- ")
-    return [(name, int(x) / UNITS, (top - int(y)) / UNITS) for name, x, y in pins]
+    assert all(2 * int(left) == 2 * int(right) == int(deep) for _, _, left, right, deep, *_ in pins)
+    return [(name, int(x) / UNITS, (top - int(y)) / UNITS, int(layer)) for name, layer, *_, x, y in pins]
 
 
 def signal(name):
@@ -527,7 +623,12 @@ def pack(version, folder, kinds, via_names):
     - net: how many pins, wires, and vias; the port + 1; whether its first pin drives it;
       (cell since the last one, pin) of each pin; (layer and direction, x and y since the
       last point, length) of each wire; and (type, x and y since the last point) of each via
+
+    Only the RTL version is in 3D, so only it has what just that view needs: the ends of wires that are
+    flush, which are bits 5 and 6 of the layer and direction, patches, the layers of the chip's pins,
+    and what is below the vias for power.
     """
+    is_3d = version == "rtl"
     path = folder / f"{version}.def.gz"
     (width, height), cells, nets = read_def(path)
     top = round(height * UNITS)
@@ -586,13 +687,15 @@ def pack(version, folder, kinds, via_names):
     last, at = 0, (0, 0)
     for pins, port, routes, _ in ordered:
         wires, vias, seen = [], [], set()
-        for layer, x1, y1, x2, y2, via in routes:
+        for layer, x1, y1, x2, y2, via, flush in routes:
             start = point(x1, y1)
             end = point(x1 if x2 in ("", "*") else x2, y1 if y2 in ("", "*") else y2)
             if x2:
                 (a, b), (c, d) = sorted((start, end))
                 assert a == c or b == d
-                wires.append((int(layer) * 2 + (a == c), a, b, c - a + d - b))
+                if start > end:
+                    flush = flush >> 1 | (flush & 1) << 1
+                wires.append((int(layer) * 2 + (a == c) + is_3d * flush * 32, a, b, c - a + d - b))
             if via and (via, end) not in seen:
                 seen.add((via, end))
                 vias.append((via_names.index(via), *end))
@@ -622,16 +725,21 @@ def pack(version, folder, kinds, via_names):
         "origin": [left / UNITS, upper / UNITS],
         "cells": len(placed),
         "rails": len(rails),
-        "power": read_power(path, top, text=def_text),
+        "power": read_power(path, top, text=def_text) | ({"stacks": read_stacks(def_text, top)} if is_3d else {}),
+        **({"patches": read_patches(def_text, top)} if is_3d else {}),
         **counts,
         "groups": groups,
         "ports": ports,
-        "places": [[name, x, y, places.get(name, -1)] for name, x, y in read_pins(path, top, text=def_text)],
+        "places": [
+            [name, x, y, places.get(name, -1), *([layer] if is_3d else [])]
+            for name, x, y, layer in read_pins(path, top, text=def_text)
+        ],
         "ram": [i for i, net in enumerate(ordered) if net[3]],
         "signals": [signal(name) for _, _, name, kind, *_ in placed if kind.startswith("DFF")],
     }
     text = json.dumps(header, separators=(",", ":")).encode()
     data = gzip.compress(struct.pack("<I", len(text)) + text + out, 9, mtime=0)
+    (OUTPUT / version).mkdir(parents=True, exist_ok=True)
     (OUTPUT / version / "gates.bin").write_bytes(data)
     print(f"{version}: {dict(counts)}, {len(placed)} cells, {len(text) + len(out):,} bytes, {len(data):,} compressed")
 
@@ -645,20 +753,21 @@ PINS = {}
 
 if __name__ == "__main__":
     sys.setrecursionlimit(200_000)
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 2:
         sys.exit(__doc__)
     source = Path(sys.argv[1])
     used = set()
     for design in ("rtl", "hls"):
         used |= {cell[0] for cell in read_def(source / f"{design}.def.gz")[1].values()}
     used = {kind for kind in used if "ram_sync" not in kind and not kind.startswith("FILL")}
-    license_notice, library, via_shapes = read_library(sys.argv[2], used)
+    license_notice, library, fillers, via_shapes = read_library(source, used)
     PINS.update({kind: [*cell["pins"], *(p for p in CLOCK_PINS if p not in cell["pins"])] for kind, cell in library.items()})
     print(f"{len(library)} types of cells, which all match their netlists")
     data = {
         "license": license_notice,
         "layers": [*LAYERS.values()],
         "cells": library,
+        "fillers": fillers,
         "vias": [*via_shapes.values()],
     }
     (OUTPUT / "cells.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")

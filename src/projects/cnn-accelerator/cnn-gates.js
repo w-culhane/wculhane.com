@@ -6,6 +6,7 @@ import { FILES } from "./cnn-files.js"; // where the data is, which the build ma
 export const HEIGHT = 1.4; // of a cell
 export const SITE = 0.19; // that the widths of cells are multiples of
 const WIRE = 0.0025; // units of the wires
+export const WIDTHS = [0.065, 0.07, 0.07, 0.14, 0.14, 0.14, 0.4, 0.4, 0.8, 0.8]; // of wires on each metal
 const BIN = 8; // size of the squares that wires are sorted into
 const CLOCK_PINS = ["CK", "RN", "SN"];
 
@@ -24,7 +25,7 @@ function once(name, load) {
 }
 
 export const loadLibrary = () => once("cnn-cells.json", async (r) => {
-  const { cells, vias } = await r.json();
+  const { cells, fillers, vias } = await r.json();
   const kinds = Object.entries(cells).map(([name, cell]) => ({
     ...cell,
     name,
@@ -32,7 +33,7 @@ export const loadLibrary = () => once("cnn-cells.json", async (r) => {
     register: name.startsWith("DFF"),
     pinNames: [...Object.keys(cell.pins), ...CLOCK_PINS.filter((pin) => !(pin in cell.pins))],
   }));
-  return { kinds, vias };
+  return { kinds, fillers: Object.values(fillers).map((filler) => ({ ...filler, width: filler.width / 1000 })), vias };
 });
 
 export const loadChip = (version) => once(`cnn-${version}.bin`, async (r) => {
@@ -82,8 +83,9 @@ function unpack(bytes, kinds) {
     kinds, count, signals, size: header.size, origin,
     groups: groups.map(([part, block, stage, lane]) => ({ part, block, stage, lane })),
     ports: header.ports,
-    power: header.power, // the rings and stripes above everything, and the vias on them
-    places: header.places.map(([name, x, y, net]) => ({ name, x, y, net })), // of the pins of the chip
+    power: header.power, // the rings and stripes above everything, the vias on them, and what is below those
+    patches: header.patches ?? [], // small pieces of metal on wires
+    places: header.places.map(([name, x, y, net, metal]) => ({ name, x, y, net, metal })), // of the pins of the chip
     ram: new Set(header.ram), // the nets that go to the image RAM
     rails: Array.from({ length: header.rails }, () => [next() * WIRE, next() * WIRE, next() * WIRE, next() * WIRE]),
     x: new Float32Array(count),
@@ -102,7 +104,7 @@ function unpack(bytes, kinds) {
     pinCell: new Int32Array(pins),
     pinName: new Uint8Array(pins),
     pinNet: new Int32Array(pins),
-    wire: { code: new Uint8Array(wires), x: new Float32Array(wires), y: new Float32Array(wires), length: new Float32Array(wires) },
+    wire: { code: new Uint8Array(wires), flush: new Uint8Array(wires), x: new Float32Array(wires), y: new Float32Array(wires), length: new Float32Array(wires) },
     via: { code: new Uint8Array(vias), x: new Float32Array(vias), y: new Float32Array(vias) },
   };
 
@@ -140,7 +142,9 @@ function unpack(bytes, kinds) {
       chip.pinNet[pin] = net;
     }
     for (; wire < wireEnd; wire += 1) {
-      chip.wire.code[wire] = next();
+      const code = next();
+      chip.wire.code[wire] = code & 31;
+      chip.wire.flush[wire] = code >> 5; // bits for the ends that it doesn't go past by half of its width
       x += signed();
       y += signed();
       chip.wire.x[wire] = x * WIRE;
@@ -244,6 +248,16 @@ export function sinksOf(chip, net) {
     sinks.push({ cell, pin: kindOf(chip, cell).pinNames[chip.pinName[pin]] });
   }
   return sinks;
+}
+
+// The metal that a wire is on, then its x, y, width, and height. Most go past their ends by half of their width.
+export function wireBox({ wire }, i) {
+  const metal = wire.code[i] >> 1;
+  const wide = WIDTHS[metal - 1];
+  const before = wire.flush[i] & 1 ? 0 : wide / 2;
+  const long = wire.length[i] + before + (wire.flush[i] & 2 ? 0 : wide / 2);
+  const [x, y] = [wire.x[i], wire.y[i]];
+  return wire.code[i] & 1 ? [metal, x - wide / 2, y - before, wide, long] : [metal, x - before, y - wide / 2, long, wide];
 }
 
 export const isClock = (pin) => CLOCK_PINS.includes(pin);

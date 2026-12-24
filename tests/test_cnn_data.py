@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import struct
 import sys
@@ -17,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CNN = ROOT / "src" / "projects" / "cnn-accelerator"
 FIGURES = CNN / "_figures"
 SIM = CNN / "_simulation"
+LAYOUTS = Path(os.environ["LAYOUTS"])  # what the extract_*.py scripts made
 
 
 def _load_module(name: str, path: Path):
@@ -36,7 +38,7 @@ def _unpack_gates(version: str, cells_data: dict) -> tuple[dict, collections.Cou
         for cell in cells_data["cells"].values()
     ]
     via_count_lib = len(cells_data["vias"])
-    data = gzip.decompress((FIGURES / version / "gates.bin").read_bytes())
+    data = gzip.decompress((LAYOUTS / version / "gates.bin").read_bytes())
     hdr_len = struct.unpack("<I", data[:4])[0]
     header = json.loads(data[4 : 4 + hdr_len])
     at = 4 + hdr_len
@@ -102,7 +104,7 @@ def _unpack_gates(version: str, cells_data: dict) -> tuple[dict, collections.Cou
             signed()
             signed()
             nxt()
-            if (code >> 1) < 1:
+            if not 1 <= (code & 31) >> 1 <= 10:
                 raise AssertionError(f"{version} gates.bin invalid wire layer code {code}")
         for _ in range(vias):
             code = nxt()
@@ -126,7 +128,7 @@ def _unpack_gates(version: str, cells_data: dict) -> tuple[dict, collections.Cou
     for net in header["ram"]:
         if not (0 <= net < header["nets"]):
             raise AssertionError(f"{version} gates.bin invalid ram net {net}")
-    for name, _x, _y, net in header["places"]:
+    for name, _x, _y, net, *_metal in header["places"]:
         if not (-1 <= net < header["nets"]):
             raise AssertionError(f"{version} gates.bin invalid place net {net} for pin {name}")
     return header, part_counts
@@ -135,10 +137,10 @@ def _unpack_gates(version: str, cells_data: dict) -> tuple[dict, collections.Cou
 class TestCnnDataContracts(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.cells_data = json.loads((FIGURES / "cells.json").read_text(encoding="utf-8"))
+        cls.cells_data = json.loads((LAYOUTS / "cells.json").read_text(encoding="utf-8"))
         cls.kinds = list(cls.cells_data["cells"])
-        cls.adders = json.loads((FIGURES / "adders.json").read_text(encoding="utf-8"))
-        cls.states = json.loads((FIGURES / "states.json").read_text(encoding="utf-8"))
+        cls.adders = json.loads((LAYOUTS / "adders.json").read_text(encoding="utf-8"))
+        cls.states = json.loads((LAYOUTS / "states.json").read_text(encoding="utf-8"))
         cls.headers: dict[str, dict] = {}
         cls.part_counts: dict[str, collections.Counter[str]] = {}
         for version in ("rtl", "hls"):
@@ -165,7 +167,7 @@ class TestCnnDataContracts(unittest.TestCase):
 
     def test_gates_bin_matches_layout_json(self) -> None:
         for version in ("rtl", "hls"):
-            layout = json.loads((FIGURES / version / "layout.json").read_text(encoding="utf-8"))
+            layout = json.loads((LAYOUTS / version / "layout.json").read_text(encoding="utf-8"))
             layout_counts = {part["name"]: part["cells"] for part in layout["parts"]}
             self.assertEqual(dict(self.part_counts[version]), layout_counts, f"{version} part counts disagree")
             for part, block, stage, lane in self.headers[version]["groups"]:
@@ -179,10 +181,10 @@ class TestCnnDataContracts(unittest.TestCase):
 
     def test_cell_positions_are_from_these_gates(self) -> None:
         """Both files have positions of cells in gates.bin, which change whenever that does."""
-        for name, data, script in (("adders", self.adders, "extract_adders"), ("states", self.states, "extract_states")):
+        for name, data in (("adders", self.adders), ("states", self.states)):
             for version in ("rtl", "hls"):
-                gates = gzip.decompress((FIGURES / version / "gates.bin").read_bytes())
-                self.assertEqual(data["gates"][version], hashlib.sha256(gates).hexdigest()[:16], f"{name}.json is for another {version}/gates.bin, so run {script}.py again")
+                gates = gzip.decompress((LAYOUTS / version / "gates.bin").read_bytes())
+                self.assertEqual(data["gates"][version], hashlib.sha256(gates).hexdigest()[:16], f"{name}.json is for another {version}/gates.bin")
 
     def test_adders_json_bounds_and_disjointness(self) -> None:
         for version in ("rtl", "hls"):
@@ -302,7 +304,7 @@ class TestCnnDataContracts(unittest.TestCase):
         meta = assets.load_meta()
         css = assets.cnn_palette_css(meta)
         self.assertIn(".gp-convolvers", css)
-        js = assets.colors_js(meta)
+        js = assets.colors_js(meta, LAYOUTS)
         match = re.search(r"export const COLORS = (\{.*\});", js)
         self.assertIsNotNone(match)
         colors = json.loads(match.group(1))
@@ -311,7 +313,7 @@ class TestCnnDataContracts(unittest.TestCase):
             for name, value in colors[group].items():
                 self.assertIsInstance(value, str, f"Invalid color for {group}.{name}")
                 self.assertTrue(value.startswith("#"), f"Expected hex color for {group}.{name}: {value!r}")
-        rtl_layout = json.loads((FIGURES / "rtl" / "layout.json").read_text(encoding="utf-8"))
+        rtl_layout = json.loads((LAYOUTS / "rtl" / "layout.json").read_text(encoding="utf-8"))
         for part in rtl_layout["parts"]:
             self.assertEqual(colors["parts"][part["name"]], meta["colors"][re.sub(r"\W+", "-", part["name"])])
         self.assertEqual(colors["parts"]["image RAM"], meta["colors"]["image-RAM"])
@@ -319,7 +321,7 @@ class TestCnnDataContracts(unittest.TestCase):
         self.assertEqual(colors["gates"], meta["gates"])
         self.assertEqual(colors["layers"], meta["layers"])
         self.assertEqual(colors["blocks"], meta["blocks"])
-        image = assets.layouts(meta)
+        image = assets.layouts(meta, LAYOUTS)
         self.assertGreater(image.width, 0)
         self.assertGreater(image.height, 0)
 
@@ -344,19 +346,19 @@ class TestCnnDataContracts(unittest.TestCase):
             "( a A ) ( b B )\n"
             "+ ROUTED metal1 ( 100 200 ) via12\n"
             "  NEW metal2 ( 100 200 ) ( * 400 )\n"
-            "  NEW metal3 ( 100 400 ) ( 500 * ) ( * 800 ) via34\n"
-            "  NEW metal2 ( 500 800 ) via23 ( 900 * ) via23b ;"
+            "  NEW metal3 ( 100 400 ) ( 500 * ) ( * 800 0 ) via34\n"
+            "  NEW metal2 ( 500 800 0 ) via23 ( 900 * ) via23b ;"
         )
         routes = extract_gates.parse_routes(entry)
         self.assertEqual(
             routes,
             [
-                ("1", "100", "200", "", "", "via12"),
-                ("2", "100", "200", "100", "400", ""),
-                ("3", "100", "400", "500", "400", ""),
-                ("3", "500", "400", "500", "800", "via34"),
-                ("2", "500", "800", "", "", "via23"),
-                ("2", "500", "800", "900", "800", "via23b"),
+                ("1", "100", "200", "", "", "via12", 0),
+                ("2", "100", "200", "100", "400", "", 0),
+                ("3", "100", "400", "500", "400", "", 0),
+                ("3", "500", "400", "500", "800", "via34", 2),
+                ("2", "500", "800", "", "", "via23", 0),
+                ("2", "500", "800", "900", "800", "via23b", 1),
             ],
         )
 
@@ -416,11 +418,63 @@ class TestCnnDataContracts(unittest.TestCase):
         self.assertEqual(len(power["bars"]), 2)
         self.assertEqual(sorted(power["nets"]), ["VDD", "VSS"])
 
+    def test_read_stacks_expands_arrays_and_drops_covered_metal(self) -> None:
+        sim_str = str(SIM)
+        if sim_str not in sys.path:
+            sys.path.insert(0, sim_str)
+        extract_gates = _load_module("cnn_extract_gates_test", SIM / "extract_gates.py")
+
+        def array(n: int, enclosure: str, columns: int) -> str:
+            return (
+                f"- a{n}\n + VIARULE r\n + CUTSIZE 100 100\n + LAYERS metal{n} via{n} metal{n + 1}\n"
+                f" + CUTSPACING 60 60\n + ENCLOSURE {enclosure}\n + ROWCOL 1 {columns}\n ;\n"
+            )
+
+        def_text = (
+            f"\nVIAS 2 ;\n{array(1, '10 20 30 40', 2)}{array(9, '50 0 0 0', 1)}END VIAS\n"
+            "\nSPECIALNETS 1 ;\n"
+            "- VDD ( * VDD ) + ROUTED metal1 200 + SHAPE FOLLOWPIN ( 0 1000 ) ( 2000 * )\n"
+            " NEW metal10 200 + SHAPE STRIPE ( 1000 0 ) ( * 2000 )\n"
+            " NEW metal2 0 + SHAPE FOLLOWPIN ( 1000 1000 ) a1\n"
+            " NEW metal10 0 + SHAPE FOLLOWPIN ( 1000 1000 ) a9 ;\n"
+            "END SPECIALNETS\n"
+        )
+        stacks = extract_gates.read_stacks(def_text, 4000)
+        self.assertEqual(stacks["at"], [0])
+        self.assertEqual(stacks["kinds"], [{
+            "metal2": [[-80, -45, 160, 90]],
+            "metal9": [[-50, -25, 100, 50]],
+            "via1": [[-65, -25, 50, 50], [15, -25, 50, 50]],
+            "via9": [[-25, -25, 50, 50]],
+        }])
+
+    def test_rtl_has_what_the_3d_view_needs(self) -> None:
+        header = self.headers["rtl"]
+        stacks = header["power"]["stacks"]
+        self.assertEqual(len(stacks["at"]), len(header["power"]["vias"]))
+        self.assertEqual(set(stacks["at"]), set(range(len(stacks["kinds"]))))
+        self.assertTrue(all("via9" in kind for kind in stacks["kinds"]))
+        self.assertTrue(all(1 <= metal <= 10 for *_, metal in header["places"]))
+        self.assertTrue(header["patches"])
+
+    def test_read_patches_and_pins(self) -> None:
+        sim_str = str(SIM)
+        if sim_str not in sys.path:
+            sys.path.insert(0, sim_str)
+        extract_gates = _load_module("cnn_extract_gates_test", SIM / "extract_gates.py")
+        nets = "\nNETS 1 ;\n- a\n + ROUTED metal2 ( 400 800 ) RECT ( -70 -140 330 140 )\n ;\nEND NETS"
+        self.assertEqual(extract_gates.read_patches(nets, 2000), [[2, 0.165, 0.53, 0.2, 0.14]])
+        pins = (
+            "\nPINS 1 ;\n- a + NET a + DIRECTION INPUT + USE SIGNAL\n  + LAYER metal3 ( -70 0 ) ( 70 140 )\n"
+            "  + PLACED ( 0 400 ) E ;\nEND PINS"
+        )
+        self.assertEqual(extract_gates.read_pins(Path("unused"), 2000, text=pins), [("a", 0, 0.8, 3)])
+
     def test_layouts_render_and_machine_templates(self) -> None:
         import xml.etree.ElementTree as ET
 
         layouts = _load_module("cnn_layouts_test", FIGURES / "layouts.py")
-        rendered = layouts.render()
+        rendered = layouts.render({"layouts": LAYOUTS})
         templates = re.findall(r'<template data-machine="([^"]+)">(.*?)</template>', rendered, re.S)
         expected_keys = {
             "rtl control dram-reader",

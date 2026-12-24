@@ -24,10 +24,10 @@
     "coursework": {
       "flake": false,
       "locked": {
-        "lastModified": 1795233327,
-        "narHash": "sha256-whXP6h8XMFXTAs3bc4v1cXBlOofUADGVdejt2vxdQJ8=",
+        "lastModified": 1798151406,
+        "narHash": "sha256-pcyaA1P4D76td2OXQa5Wc/3/leq+ptwjFmJldlJvYhw=",
         "ref": "refs/heads/tonic",
-        "rev": "c0f85f8379acad22e58dec05c315d487f3d33b8e",
+        "rev": "0ffe8d316d38e862045922cf72365e58fa00a8c8",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/w-culhane/work-sem-1-fall.git"

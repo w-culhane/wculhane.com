@@ -1,6 +1,6 @@
 # wculhane.com
 
-    nix run            # preview with live reload
+    nix run            # preview with live reload, which also builds stack3d/ again when it changes
     nix build          # build the site into result/
     nix flake check    # build it, run tests and linters, and check links and required files
 
@@ -19,8 +19,10 @@ Pushing to `tonic` deploys the site to GitHub Pages.
       `files()` in `assets.py` makes image, palette, metadata, and data files that pages load,
       which go in the project's folder on the site. The names of the CNN accelerator's data files
       have a hash of what is in them, so browsers don't mix old and new ones.
-    - `_simulation/`: scripts that make the data for the CNN accelerator. The build only runs
-      `simulate.py`. The ones for the layouts need files that came from the chip design tools.
+      `capture.py` runs the 3D view in a headless browser to take the picture that the page shows
+      before it loads. `nix build .#chip3d` makes only the picture.
+    - `_simulation/`: scripts that make the data for the CNN accelerator, which the build runs.
+      `simulate.py` is for the RTL. The others are for the layouts, and write to `$LAYOUTS`.
   - `css/style.css` is on every page. `styles = ["viewer", "figures"]` in a page's frontmatter
     adds `css/viewer.css` and then `css/figures.css`, which has what the projects' figures share.
     A project's own stylesheet goes after them by its path, as in `"/projects/sram/sram.css"`.
@@ -31,14 +33,21 @@ Pushing to `tonic` deploys the site to GitHub Pages.
   - `media/` has the videos for `video:` placeholders, with an image to show before each plays.
   - A heading can end with a date in braces, as in `### Title {Spring 2026}`. The date isn't part
     of its anchor.
+- `stack3d/`: a Rust crate that draws layouts in 3D with WebGL2, which the build turns into
+  `/js/stack3d.js` and the WebAssembly that it loads (`src/js/_figures/assets.py`). It takes layers
+  with heights, boxes on them, and shapes that repeat, and doesn't know what they are from. A
+  project's own script gives it those and handles the controls, as `cnn-chip-3d.js` does.
+  `wasm-bindgen` has to be the same version in `Cargo.toml` and `flake.nix`.
 - `sitegen/`: the code that builds the site. It also fills in the other placeholders: `courses:`
   (with settings in the page's frontmatter), `resume:`, `player:`, and `video:`.
 - `templates/`: Jinja templates for the HTML around each page (`base.html`), the course flowcharts
   and tables (`courses.html`), redirects from old paths (`redirect.html`), and the script that
   reloads the preview (`live-reload.html`)
 - `tests/`: unit tests for `sitegen/`, run by `nix flake check` along with JS (`biome.json`) and
-  Python (`ruff.toml`) lint checks.
+  Python (`ruff.toml`) lint checks. The tests for `stack3d/` are in its own files.
 
 The resume, the course flowcharts, and the RTL of the CNN accelerator come from other repositories,
 through `flake.nix`. The build simulates the RTL with `simulate.py` to get the data
-behind some of the figures. `nix build .#simulation` runs only that.
+behind some of the figures, and reads its layouts, which are in the same repository. `nix build
+.#simulation` and `nix build .#layouts` run only those. The layouts take a few minutes, but only when
+they or the scripts change.

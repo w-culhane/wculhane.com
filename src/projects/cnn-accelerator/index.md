@@ -7,6 +7,7 @@ scripts = [
   "/projects/cnn-accelerator/cnn.js",
   "/projects/cnn-accelerator/cnn-steps.js",
   "/projects/cnn-accelerator/cnn-layouts.js",
+  "/projects/cnn-accelerator/cnn-chip-3d.js",
   "/projects/cnn-accelerator/cnn-map.js",
 ]
 +++
@@ -399,6 +400,11 @@ for the clock and long wires.
 <figure class="viz cells" id="cnn-layouts">
 <!-- figure:_figures/layouts -->
 <figcaption>Both are at the same scale, without the SRAM outside of the RTL version. The image RAM in the HLS version is an empty block of about the right size. The standard cells are from the <a href="/projects/cnn-accelerator/nangate-license.txt">NanGate Open Cell Library</a>.</figcaption>
+</figure>
+
+<figure class="viz" id="cnn-chip-3d">
+<!-- figure:_figures/chip-3d -->
+<figcaption>The core of the RTL version, which is stretched upward unless it is set to realistic since it is 264 µm wide and only 12 µm tall. The layout is from before filler cells and dummy fill are added, so the ones here are approximate.</figcaption>
 </figure>
 
 <aside class="map-side" id="cnn-map" aria-label="Current block">

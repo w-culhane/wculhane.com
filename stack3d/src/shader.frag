@@ -1,0 +1,119 @@
+#version 300 es
+precision mediump float;
+
+uniform highp float shine; // or 0 for flat colors
+uniform float clear; // how much to show of a clear layer, or 0 for others
+uniform vec3 lamp; // the direction of it
+uniform highp vec3 region; // the lowest x and y of the picture of the heights, and its size
+uniform highp float highest; // what 1 is in it
+uniform highp sampler2D heights;
+
+in vec4 shade;
+in highp vec3 normal;
+in highp vec3 within;
+flat in highp vec3 half_box;
+in highp vec3 toward;
+in float bright;
+in highp vec3 spot;
+out vec4 result;
+
+const float STRIPS = 14.0; // how close together the long lights are
+
+// How far away to look for taller things, and which ways
+const float NEAR[3] = float[](0.7, 0.2, 0.06);
+const vec2 WAYS[6] = vec2[](vec2(0.97, 0.26), vec2(0.26, 0.97), vec2(-0.71, 0.71), vec2(-0.97, -0.26), vec2(-0.26, -0.97), vec2(0.71, -0.71));
+const float DARK = 1.6; // how much darker things get between taller ones
+
+// How much taller things are at a place in the picture
+highp float above(highp vec2 place, float level) {
+    highp float height = textureLod(heights, place, level).r;
+    // The heights aren't exact, so ignore what is about the same.
+    return max(height * height * highest - spot.z - 0.012 * height * highest - 0.004, 0.0);
+}
+
+// How much light is left between the taller things around a face
+float open(vec3 facing) {
+    highp vec2 out_of = facing.xy;
+    highp vec2 start = spot.xy + 0.03 * out_of / region.z;
+    highp float pixels = float(textureSize(heights, 0).x) / region.z;
+    float taken = 0.0;
+    int count = 0;
+    // The closest ones are too close to tell apart from far away, or on something about as thin as a pixel.
+    int rings = shade.a < 0.7 ? 1 : 3;
+    for (int ring = 0; ring < rings; ring++) {
+        float away = NEAR[ring];
+        if (ring > 0 && away * pixels < 1.5) break;
+        // Each one is from a smaller version of the picture where the pixels are as far apart as the
+        // places are. Otherwise, the edges of things leave lines.
+        float level = max(log2(away * float(pixels)) + 0.2, 0.0);
+        for (int i = 0; i < 6; i++) {
+            highp vec2 way = ring == 1 ? vec2(-WAYS[i].y, WAYS[i].x) : WAYS[i];
+            if (dot(way, out_of) < 0.0) way = -way; // not into what the face is on
+            highp float up = above(start + away * way / region.z, level);
+            taken += up / sqrt(up * up + away * away);
+            count++;
+        }
+    }
+    vec2 edge = smoothstep(0.0, 0.05, 0.5 - abs(spot.xy - 0.5));
+    return exp(-DARK * edge.x * edge.y * taken / float(count));
+}
+
+// How much of the light a shiny face reflects from this angle, by Schlick's version of Fresnel
+vec3 reflected(vec3 view, vec3 facing) {
+    return mix(shade.rgb, vec3(1), pow(1.0 - min(abs(dot(view, facing)), 1.0), 5.0));
+}
+
+// What it reflects: a sky that is brighter higher up, a wide lamp that turns with the viewer, and the
+// things around it lower down. There are also long lights across the sky that stay in place, so that
+// they move over metal when the view turns. All of it is smooth, so nothing flickers.
+vec3 surroundings(vec3 view, vec3 facing) {
+    vec3 way = reflect(-view, facing);
+    float near = dot(way, lamp);
+    float strip = 0.5 + 0.5 * cos(STRIPS * dot(way.xy, vec2(0.8, 0.6)));
+    float sky = 0.3 + 0.1 * way.z + 0.25 * pow(max(near, 0.0), shine) + 0.55 * strip * strip * strip;
+    vec3 around = mix(0.2 + 0.2 * shade.rgb, vec3(sky), smoothstep(-0.5, 0.3, way.z));
+    return around * (1.0 + 0.3 * near) * bright;
+}
+
+vec3 encoded(vec3 light) {
+    return pow(light, vec3(1.0 / 2.2)); // about sRGB
+}
+
+// Less than one step of the screen's colors, so that large faces don't show the steps
+float dither() {
+    highp float n = dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715));
+    return (fract(52.9829189 * fract(n)) - 0.5) / 255.0;
+}
+
+// Something clear, such as glass: a light tint, bright edges, and reflections of long lights with sharp sides.
+// The lights are in fixed places, so they slide over it when the view turns.
+vec4 glass(vec3 view, vec3 facing) {
+    highp vec3 from_edge = half_box - abs(within) + 1e6 * abs(facing);
+    highp float edge = min(from_edge.x, min(from_edge.y, from_edge.z));
+    highp float line = max(2.0 * fwidth(edge), 0.005 * half_box.x);
+    vec3 way = reflect(-view, facing);
+    float across = dot(way, vec3(0.8, 0.6, 0.35));
+    float strip = smoothstep(0.80, 0.86, sin(9.0 * across)) + 0.6 * smoothstep(0.9, 0.95, sin(9.0 * across + 1.1));
+    float part = reflected(view, facing).g;
+    float side = 1.0 - abs(facing.z);
+    float tint = 0.10 + 0.08 * side;
+    float shining = min((0.1 + 0.9 * part) * (0.35 + 1.6 * strip), 0.3) + 0.5 * (1.0 - smoothstep(0.0, line, edge));
+    vec3 color = tint * vec3(0.30, 0.52, 0.55) + shining * vec3(0.90, 0.97, 1.0);
+    return vec4(min(color, vec3(1)), min(tint + shining, 1.0));
+}
+
+void main() {
+    if (shine == 0.0) {
+        result = vec4(shade.rgb * shade.a, shade.a);
+        return;
+    }
+    vec3 view = normalize(toward);
+    vec3 facing = normalize(normal);
+    if (clear > 0.0) {
+        result = glass(view, facing) * clear;
+        return;
+    }
+    vec3 part = reflected(view, facing);
+    vec3 light = surroundings(view, facing);
+    result = vec4(encoded(part * light * open(facing)) + dither(), 1) * shade.a;
+}

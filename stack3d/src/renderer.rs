@@ -1,0 +1,550 @@
+//! Draws a scene with WebGL2.
+//!
+//! The camera is always above, so layers are drawn from the lowest to the highest. That way, the
+//! see-through boxes of things that are thinner than a pixel blend with what is under them.
+
+use std::collections::HashMap;
+
+use js_sys::Float32Array;
+use web_sys::{
+    WebGl2RenderingContext as Gl, WebGlBuffer, WebGlProgram, WebGlShader, WebGlUniformLocation,
+};
+
+use crate::camera::{Camera, Mat4};
+use crate::geometry::{Bounds, Grid, Rect, sort};
+use crate::relief::{Contents, Relief, overlaps, region};
+use crate::scene::{FLOOR, Kind, Layer, Place, Places, exposure, flip, light, linear};
+
+const VERTICES: i32 = 18; // two triangles for each of three faces
+const ROUND_VERTICES: i32 = 66; // for each of six sides, and ten triangles for the top
+const ROUND: f32 = 4.; // how many pixels wide things have to be to look round
+const RECT_BYTES: i32 = 16;
+const COLOR_BYTES: i32 = 4;
+const SEEN: f32 = 0.7; // how many pixels long details are when they start to fade in
+const AHEAD: f32 = 4.; // how many times farther away than that to have tiles ready
+const BUILDS: usize = 12; // the most tiles to fill in for a frame
+const CLEAR: f32 = 4.; // how far it is zoomed in when clear layers are gone. They are all there at half of that.
+const PREPARED: usize = 4; // the most to fill in ahead at once
+
+type Error = String;
+
+/// Boxes on one layer, sorted by tile
+struct Batch {
+    layer: usize,
+    rects: WebGlBuffer,
+    colors: Option<WebGlBuffer>,
+    starts: Vec<u32>,
+    bounds: Vec<Bounds>,
+    thinnest: f32,
+    /// Tiles are left out where this length is too small to see. 0 is for never.
+    detail: f32,
+}
+
+/// The inside of what is repeated in one tile
+struct Inside {
+    rects: WebGlBuffer,
+    starts: Vec<u32>, // of each layer
+}
+
+pub struct Renderer {
+    gl: Gl,
+    program: WebGlProgram,
+    relief: Relief,
+    region: Option<WebGlUniformLocation>, // of the relief
+    highest: Option<WebGlUniformLocation>,
+    matrix: Option<WebGlUniformLocation>,
+    eye: Option<WebGlUniformLocation>,
+    span: Option<WebGlUniformLocation>,
+    pixel: Option<WebGlUniformLocation>,
+    size: Option<WebGlUniformLocation>, // of the detail
+    shine: Option<WebGlUniformLocation>,
+    light: Option<WebGlUniformLocation>,
+    lamp: Option<WebGlUniformLocation>,
+    clear: Option<WebGlUniformLocation>,
+    round: Option<WebGlUniformLocation>,
+    extent: [f32; 2], // of the ground
+    area: f32,
+    grid: Grid,
+    pub layers: Vec<Layer>,
+    batches: Vec<Batch>,
+    pub kinds: Vec<Kind>,
+    places: Places,
+    detail: f32,      // of the kinds
+    inside: [f32; 2], // the lowest and highest z of them, before stretching
+    insides: HashMap<usize, Inside>,
+    pub stretch: f32,
+}
+
+fn compile(gl: &Gl, kind: u32, source: &str) -> Result<WebGlShader, Error> {
+    let shader = gl.create_shader(kind).ok_or("no shader")?;
+    gl.shader_source(&shader, source);
+    gl.compile_shader(&shader);
+    if gl
+        .get_shader_parameter(&shader, Gl::COMPILE_STATUS)
+        .is_truthy()
+    {
+        Ok(shader)
+    } else {
+        Err(gl.get_shader_info_log(&shader).unwrap_or_default())
+    }
+}
+
+fn link(gl: &Gl, vertex: &str, fragment: &str) -> Result<WebGlProgram, Error> {
+    let program = gl.create_program().ok_or("no program")?;
+    for (kind, source) in [(Gl::VERTEX_SHADER, vertex), (Gl::FRAGMENT_SHADER, fragment)] {
+        let shader = compile(gl, kind, source)?;
+        gl.attach_shader(&program, &shader);
+        gl.delete_shader(Some(&shader));
+    }
+    gl.link_program(&program);
+    if gl
+        .get_program_parameter(&program, Gl::LINK_STATUS)
+        .is_truthy()
+    {
+        Ok(program)
+    } else {
+        Err(gl.get_program_info_log(&program).unwrap_or_default())
+    }
+}
+
+fn upload(gl: &Gl, rects: &[Rect]) -> Result<WebGlBuffer, Error> {
+    let buffer = gl.create_buffer().ok_or("no buffer")?;
+    gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&buffer));
+    // SAFETY: nothing allocates while this view of the memory is in use.
+    let data = unsafe { Float32Array::view(rects.as_flattened()) };
+    gl.buffer_data_with_array_buffer_view(Gl::ARRAY_BUFFER, &data, Gl::STATIC_DRAW);
+    Ok(buffer)
+}
+
+impl Renderer {
+    pub fn new(gl: Gl, width: f32, height: f32, tile: f32) -> Result<Renderer, Error> {
+        let program = link(
+            &gl,
+            include_str!("shader.vert"),
+            include_str!("shader.frag"),
+        )?;
+        let flat = link(
+            &gl,
+            include_str!("relief.vert"),
+            include_str!("relief.frag"),
+        )?;
+        let relief = Relief::new(&gl, flat)?;
+        gl.use_program(Some(&program));
+        for location in 0..2 {
+            gl.vertex_attrib_divisor(location, 1);
+        }
+        gl.enable_vertex_attrib_array(0);
+        gl.enable(Gl::DEPTH_TEST);
+        gl.enable(Gl::BLEND);
+        gl.blend_func(Gl::ONE, Gl::ONE_MINUS_SRC_ALPHA);
+        gl.clear_color(0., 0., 0., 1.);
+        let uniform = |name| gl.get_uniform_location(&program, name);
+        gl.uniform1f(uniform("seen").as_ref(), SEEN);
+        Ok(Renderer {
+            matrix: uniform("matrix"),
+            eye: uniform("eye"),
+            span: uniform("span"),
+            pixel: uniform("pixel"),
+            size: uniform("detail"),
+            shine: uniform("shine"),
+            light: uniform("light"),
+            lamp: uniform("lamp"),
+            clear: uniform("clear"),
+            round: uniform("is_round"),
+            region: uniform("region"),
+            highest: uniform("highest"),
+            relief,
+            program,
+            extent: [width, height],
+            area: width * height,
+            grid: Grid::new(width, height, tile),
+            layers: vec![],
+            batches: vec![],
+            kinds: vec![],
+            places: Places::default(),
+            detail: 0.,
+            inside: [0.; 2],
+            insides: HashMap::new(),
+            stretch: 1.,
+            gl,
+        })
+    }
+
+    /// The lowest z of anything that is shown, and the highest of anything that isn't clear, or 0 if
+    /// that is lower or higher. Hiding what is on top doesn't move the camera.
+    pub fn ends(&self) -> [f32; 2] {
+        let shown = self.layers.iter().filter(|l| l.visible);
+        let lowest = shown.map(|l| l.bottom).fold(0., f32::min);
+        let solid = self.layers.iter().filter(|l| !l.clear);
+        let highest = solid.map(|l| l.top).fold(0., f32::max);
+        [lowest * self.stretch, highest * self.stretch]
+    }
+
+    /// The boxes are from a layout, where y points down. The colors are one for each box, as bytes
+    /// of red, green, blue, and one that isn't used, or none to have the color of the layer.
+    pub fn add_boxes(
+        &mut self,
+        layer: usize,
+        boxes: &[f32],
+        colors: &[u32],
+        detail: f32,
+    ) -> Result<(), Error> {
+        let rects: Vec<Rect> = boxes.as_chunks().0.iter().map(|&b| flip(b)).collect();
+        self.layers[layer].cover += rects.iter().map(|r| r[2] * r[3]).sum::<f32>() / self.area;
+        let sorted = sort(&self.grid, &rects);
+        let order = || sorted.order.iter().map(|&i| i as usize);
+        let in_order: Vec<Rect> = order().map(|i| rects[i]).collect();
+        let colors = if colors.is_empty() {
+            None
+        } else {
+            let bytes: Vec<u8> = order().flat_map(|i| colors[i].to_le_bytes()).collect();
+            let buffer = self.gl.create_buffer().ok_or("no buffer")?;
+            self.gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&buffer));
+            self.gl
+                .buffer_data_with_u8_array(Gl::ARRAY_BUFFER, &bytes, Gl::STATIC_DRAW);
+            Some(buffer)
+        };
+        self.batches.push(Batch {
+            layer,
+            rects: upload(&self.gl, &in_order)?,
+            colors,
+            thinnest: rects
+                .iter()
+                .map(|r| r[2].min(r[3]))
+                .fold(f32::INFINITY, f32::min),
+            starts: sorted.starts,
+            bounds: sorted.bounds,
+            detail,
+        });
+        Ok(())
+    }
+
+    /// Add what is repeated to how much each layer covers, or take it away with -1.
+    fn cover_places(&mut self, times: f32) {
+        for place in &self.places.items {
+            for &(layer, [_, _, w, h]) in &self.kinds[usize::from(place.kind)].shapes {
+                self.layers[layer].cover += times * w * h / self.area;
+            }
+        }
+    }
+
+    pub fn set_places(&mut self, places: &[Place], detail: f32) {
+        self.cover_places(-1.);
+        self.places = Places::new(&self.grid, &self.kinds, places);
+        self.cover_places(1.);
+        self.detail = detail;
+        let used = || {
+            let shapes = self.kinds.iter().flat_map(|kind| &kind.shapes);
+            shapes.map(|&(layer, _)| &self.layers[layer])
+        };
+        self.inside = [
+            used().map(|layer| layer.bottom).fold(0., f32::min),
+            used().map(|layer| layer.top).fold(0., f32::max),
+        ];
+        for (_, inside) in self.insides.drain() {
+            self.gl.delete_buffer(Some(&inside.rects));
+        }
+    }
+
+    /// Draw a frame. This returns whether some of the detail still has to be filled in, which the
+    /// next frame does.
+    pub fn draw(&mut self, camera: &Camera, width: i32, height: i32) -> Result<bool, Error> {
+        let matrix = camera.matrix();
+        let mut tiles = self.close(camera, 1.);
+        let heights = self.place_heights();
+        tiles.retain(|&tile| camera.sees(&matrix, &self.places.bounds[tile], heights));
+        let unfinished = self.fill_in(&tiles, BUILDS)?;
+        tiles.retain(|tile| self.insides.contains_key(tile));
+
+        let order = self.order();
+        self.draw_relief(camera, &order);
+
+        let gl = &self.gl;
+        gl.viewport(0, 0, width, height);
+        gl.depth_mask(true);
+        gl.clear(Gl::COLOR_BUFFER_BIT | Gl::DEPTH_BUFFER_BIT);
+        gl.uniform_matrix4fv_with_f32_array(self.matrix.as_ref(), false, &matrix);
+        gl.uniform3fv_with_f32_array(self.eye.as_ref(), &camera.eye());
+        gl.uniform3fv_with_f32_array(self.lamp.as_ref(), &camera.lamp());
+        gl.uniform1f(self.pixel.as_ref(), camera.pixel());
+        gl.uniform1f(self.highest.as_ref(), self.highest() * self.stretch);
+
+        let exposure = exposure(&self.layers);
+        for layer in order {
+            let Layer {
+                bottom,
+                top,
+                color,
+                paint,
+                shine,
+                visible,
+                clear,
+                round,
+                ..
+            } = self.layers[layer];
+            // It is in front of everything, so it doesn't need the depth either.
+            let fade = if clear && camera.eye()[2] > top * self.stretch {
+                (CLEAR / camera.level() - 1.).clamp(0., 1.)
+            } else {
+                0.
+            };
+            if !visible || clear && (fade == 0. || shine == 0.) {
+                continue;
+            }
+            if clear {
+                gl.disable(Gl::DEPTH_TEST);
+            }
+            gl.uniform1f(self.clear.as_ref(), fade);
+            gl.uniform2f(
+                self.span.as_ref(),
+                bottom * self.stretch,
+                top * self.stretch,
+            );
+            let mut color = paint.unwrap_or(color);
+            if shine > 0. {
+                color = linear(color);
+                let [low, high] = [bottom, top].map(|z| exposure * light(&self.layers, z));
+                // What hides everything under it is as wide as the scene, so its sides are in the open.
+                let sides = if self.layers[layer].cover < FLOOR {
+                    [low, high]
+                } else {
+                    [exposure; 2]
+                };
+                gl.uniform3f(self.light.as_ref(), sides[0], sides[1], high);
+            }
+            gl.uniform1f(self.shine.as_ref(), shine);
+            let [r, g, b] = color;
+            gl.vertex_attrib3f(1, r, g, b);
+            for batch in self.batches.iter().filter(|batch| batch.layer == layer) {
+                gl.uniform1f(self.size.as_ref(), batch.detail);
+                let colors = batch.colors.as_ref().filter(|_| paint.is_none());
+                self.draw_batch(batch, colors, camera, &matrix);
+            }
+            gl.depth_mask(true);
+            gl.uniform1f(self.size.as_ref(), self.detail);
+            for tile in &tiles {
+                let inside = &self.insides[tile];
+                let away = camera.distance_to(&self.places.bounds[*tile], heights);
+                self.draw_run(
+                    &inside.rects,
+                    None,
+                    inside.starts[layer],
+                    inside.starts[layer + 1],
+                    round && self.detail > ROUND * camera.pixel() * away,
+                );
+            }
+            if clear {
+                gl.enable(Gl::DEPTH_TEST);
+            }
+        }
+        Ok(unfinished)
+    }
+
+    /// The layers in the order to draw them, from the lowest and with the clear ones last
+    fn order(&self) -> Vec<usize> {
+        let mut order: Vec<usize> = (0..self.layers.len()).collect();
+        order.sort_by(|&a, &b| {
+            let [a, b] = [a, b].map(|i| &self.layers[i]);
+            (a.clear.cmp(&b.clear)).then(a.bottom.total_cmp(&b.bottom))
+        });
+        order
+    }
+
+    /// Update the picture of the heights around where the camera looks, if it isn't still right.
+    /// Only shiny layers use it.
+    fn draw_relief(&mut self, camera: &Camera, order: &[usize]) {
+        let layers = &self.layers;
+        if !layers.iter().any(|layer| layer.visible && layer.shine > 0.) {
+            return;
+        }
+        let before = self.relief.contents.as_ref().map(|now| now.region);
+        let region = region(camera.target(), camera.distance(), self.extent, before);
+        let pixel = SEEN * camera.pixel() * camera.distance();
+        let mut tiles = self.close(camera, 1.);
+        tiles.retain(|tile| {
+            self.insides.contains_key(tile) && overlaps(region, &self.places.bounds[*tile])
+        });
+        let mut contents = Contents {
+            region,
+            layers: layers.iter().map(|l| l.visible && !l.clear).collect(),
+            batches: (self.batches.iter())
+                .map(|batch| batch.detail == 0. || batch.detail > pixel)
+                .collect(),
+            tiles,
+        };
+        if let Some(now) = &self.relief.contents {
+            if now.covers(&contents) {
+                return;
+            }
+            // Turning back and forth would otherwise keep swapping some of them.
+            if now.region == region {
+                let more = now
+                    .tiles
+                    .iter()
+                    .filter(|tile| !contents.tiles.contains(tile));
+                let more: Vec<usize> = more.copied().collect();
+                contents.tiles.extend(more);
+            }
+        }
+
+        let (gl, relief) = (&self.gl, &self.relief);
+        let highest = self.highest();
+        relief.start(gl, region);
+        for &layer in order.iter().filter(|&&layer| contents.layers[layer]) {
+            let height = (layers[layer].top.max(0.) / highest).sqrt();
+            gl.uniform1f(relief.height.as_ref(), height);
+            for (batch, _) in (self.batches.iter().zip(&contents.batches))
+                .filter(|(batch, is_seen)| batch.layer == layer && **is_seen)
+            {
+                for (tile, ends) in batch.starts.windows(2).enumerate() {
+                    if overlaps(region, &batch.bounds[tile]) {
+                        self.draw_tops(&batch.rects, ends[0], ends[1]);
+                    }
+                }
+            }
+            for tile in &contents.tiles {
+                let Inside { rects, starts } = &self.insides[tile];
+                self.draw_tops(rects, starts[layer], starts[layer + 1]);
+            }
+        }
+        relief.finish(gl);
+        gl.use_program(Some(&self.program));
+        let [x, y, size] = region;
+        gl.uniform3f(self.region.as_ref(), x, y, size);
+        self.relief.contents = Some(contents);
+    }
+
+    /// The lowest and highest z of anything that is repeated
+    fn place_heights(&self) -> [f32; 2] {
+        [self.inside[0], self.inside[1]].map(|z| z * self.stretch)
+    }
+
+    /// The top of the highest layer that isn't clear, before stretching
+    fn highest(&self) -> f32 {
+        let solid = self.layers.iter().filter(|layer| !layer.clear);
+        solid
+            .map(|layer| layer.top)
+            .fold(f32::MIN_POSITIVE, f32::max)
+    }
+
+    fn draw_tops(&self, rects: &WebGlBuffer, from: u32, to: u32) {
+        if from == to {
+            return;
+        }
+        let gl = &self.gl;
+        gl.bind_buffer(Gl::ARRAY_BUFFER, Some(rects));
+        gl.vertex_attrib_pointer_with_i32(0, 4, Gl::FLOAT, false, 0, from as i32 * RECT_BYTES);
+        gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, (to - from) as i32);
+    }
+
+    fn draw_batch(
+        &self,
+        batch: &Batch,
+        colors: Option<&WebGlBuffer>,
+        camera: &Camera,
+        matrix: &Mat4,
+    ) {
+        // Tiles that are next to each other in the buffer are drawn together. What is thinner than a
+        // pixel adds up where it overlaps, so it doesn't hide anything on its layer.
+        let Layer {
+            bottom, top, round, ..
+        } = self.layers[batch.layer];
+        let heights = [bottom, top].map(|z| z * self.stretch);
+        let mut run: Option<(u32, u32, [bool; 2])> = None;
+        let finish = |run: Option<(u32, u32, [bool; 2])>| {
+            if let Some((from, to, [solid, round])) = run {
+                self.gl.depth_mask(solid);
+                self.draw_run(&batch.rects, colors, from, to, round);
+            }
+        };
+        for (tile, ends) in batch.starts.windows(2).enumerate() {
+            if ends[0] == ends[1] {
+                continue;
+            }
+            let bounds = &batch.bounds[tile];
+            let state = camera
+                .sees(matrix, bounds, heights)
+                .then(|| camera.pixel() * camera.distance_to(bounds, heights))
+                .filter(|pixel| batch.detail == 0. || batch.detail > SEEN * pixel)
+                .map(|pixel| {
+                    let round = round && batch.thinnest > ROUND * pixel;
+                    [batch.thinnest > pixel, round]
+                });
+            run = match (run, state) {
+                (Some((from, _, how)), Some(now)) if how == now => Some((from, ends[1], how)),
+                (before, now) => {
+                    finish(before);
+                    now.map(|how| (ends[0], ends[1], how))
+                }
+            };
+        }
+        finish(run);
+    }
+
+    fn draw_run(
+        &self,
+        rects: &WebGlBuffer,
+        colors: Option<&WebGlBuffer>,
+        from: u32,
+        to: u32,
+        round: bool,
+    ) {
+        if from == to {
+            return;
+        }
+        let (gl, first) = (&self.gl, from as i32);
+        gl.bind_buffer(Gl::ARRAY_BUFFER, Some(rects));
+        gl.vertex_attrib_pointer_with_i32(0, 4, Gl::FLOAT, false, 0, first * RECT_BYTES);
+        if let Some(colors) = colors {
+            gl.bind_buffer(Gl::ARRAY_BUFFER, Some(colors));
+            gl.enable_vertex_attrib_array(1);
+            // The fourth byte is skipped.
+            let start = first * COLOR_BYTES;
+            gl.vertex_attrib_pointer_with_i32(1, 3, Gl::UNSIGNED_BYTE, true, COLOR_BYTES, start);
+        }
+        let vertices = if round { ROUND_VERTICES } else { VERTICES };
+        gl.uniform1i(self.round.as_ref(), i32::from(round));
+        gl.draw_arrays_instanced(Gl::TRIANGLES, 0, vertices, (to - from) as i32);
+        if colors.is_some() {
+            gl.disable_vertex_attrib_array(1);
+        }
+    }
+
+    /// The tiles that are close enough to see the inside of, or up to some times farther away, starting
+    /// with the closest
+    fn close(&self, camera: &Camera, times: f32) -> Vec<usize> {
+        let limit = times * self.detail / (SEEN * camera.pixel());
+        let heights = self.place_heights();
+        let mut close: Vec<(f32, usize)> = (self.places.bounds.iter().enumerate())
+            .filter(|(_, bounds)| !bounds.is_empty())
+            .map(|(tile, bounds)| (camera.distance_to(bounds, heights), tile))
+            .filter(|&(away, _)| away < limit)
+            .collect();
+        close.sort_by(|a, b| a.0.total_cmp(&b.0));
+        close.into_iter().map(|(_, tile)| tile).collect()
+    }
+
+    /// Make the inside of some of these that don't have it yet, and return whether there are more.
+    fn fill_in(&mut self, tiles: &[usize], most: usize) -> Result<bool, Error> {
+        let mut built = 0;
+        for &tile in tiles {
+            if self.insides.contains_key(&tile) {
+                continue;
+            }
+            if built == most {
+                return Ok(true);
+            }
+            built += 1;
+            let (rects, starts) = self.places.expand(&self.kinds, self.layers.len(), tile);
+            let rects = upload(&self.gl, &rects)?;
+            self.insides.insert(tile, Inside { rects, starts });
+        }
+        Ok(false)
+    }
+
+    /// Get some of what is near ready before it comes into view, without drawing it. This returns
+    /// whether there is more.
+    pub fn prepare(&mut self, camera: &Camera) -> Result<bool, Error> {
+        self.fill_in(&self.close(camera, AHEAD), PREPARED)
+    }
+}

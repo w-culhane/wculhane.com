@@ -14,7 +14,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # The RTL of the CNN accelerator, which the build simulates.
+    # The RTL of the CNN accelerator, which the build simulates, and its layouts
     coursework = {
       url = "git+ssh://git@github.com/w-culhane/work-sem-1-fall.git?shallow=1";
       flake = false;
@@ -33,7 +33,6 @@
       systems = [
         "x86_64-linux"
         "aarch64-linux"
-        "x86_64-darwin"
         "aarch64-darwin"
       ];
 
@@ -55,7 +54,9 @@
         "projects/cnn-accelerator/cnn-steps.json"
         "projects/cnn-accelerator/cnn-colors.js"
         "projects/cnn-accelerator/cnn-files.js"
+        "projects/cnn-accelerator/cnn-chip-3d.webp"
         "projects/cnn-accelerator/nangate-license.txt"
+        "js/stack3d.js"
       ];
 
       docsFor =
@@ -114,6 +115,111 @@
             }/simulate.py ${coursework}/asic_fpga/project/srcs ${./src/projects/cnn-accelerator/cnn-input-full.webp} "$out"
           '';
 
+      # The cells and wires of the CNN accelerator's layouts, from the files that Innovus wrote
+      layoutsFor =
+        pkgs:
+        pkgs.runCommand "wculhane-cnn-layouts" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+          cd ${
+            pkgs.lib.fileset.toSource {
+              root = ./src/projects/cnn-accelerator/_simulation;
+              fileset = pkgs.lib.fileset.unions [
+                ./src/projects/cnn-accelerator/_simulation/extract_adders.py
+                ./src/projects/cnn-accelerator/_simulation/extract_gates.py
+                ./src/projects/cnn-accelerator/_simulation/extract_layout.py
+                ./src/projects/cnn-accelerator/_simulation/extract_states.py
+                ./src/projects/cnn-accelerator/_simulation/match_sums.py
+              ];
+            }
+          }
+          export LAYOUTS="$out"
+          mkdir "$out"
+          source=${coursework}/asic_fpga/project/layout
+          python3 extract_layout.py "$source" &
+          python3 extract_gates.py "$source"
+          wait $!
+          # These need what extract_gates.py makes.
+          python3 extract_states.py "$source" &
+          python3 extract_adders.py "$source"
+          wait $!
+        '';
+
+      # The 3D viewer, as a script and the WebAssembly that it loads
+      stack3dFor =
+        pkgs:
+        pkgs.rustPlatform.buildRustPackage {
+          pname = "stack3d";
+          version = "0.1.0";
+          src = nixpkgs.lib.fileset.toSource {
+            root = ./stack3d;
+            fileset = nixpkgs.lib.fileset.unions [
+              ./stack3d/Cargo.toml
+              ./stack3d/Cargo.lock
+              ./stack3d/src
+            ];
+          };
+          cargoLock.lockFile = ./stack3d/Cargo.lock;
+          nativeBuildInputs = [
+            pkgs.binaryen
+            pkgs.lld
+            pkgs.wasm-bindgen-cli_0_2_130 # the version in Cargo.toml
+          ];
+          buildPhase = ''
+            runHook preBuild
+            cargo build --offline --release --target wasm32-unknown-unknown
+            wasm-bindgen --target web --no-typescript --out-dir pkg \
+              target/wasm32-unknown-unknown/release/stack3d.wasm
+            wasm-opt -Os pkg/stack3d_bg.wasm -o pkg/stack3d_bg.wasm
+            runHook postBuild
+          '';
+          doCheck = false; # it has its own check
+          installPhase = ''
+            runHook preInstall
+            install -Dm644 -t "$out" pkg/stack3d.js pkg/stack3d_bg.wasm
+            runHook postInstall
+          '';
+        };
+
+      # The picture of the CNN accelerator that the page shows before its 3D view loads. This runs the
+      # viewer in a browser, so it only has the files that the viewer needs.
+      chip3dFor =
+        pkgs:
+        pkgs.runCommand "wculhane-chip-3d"
+          {
+            nativeBuildInputs = [
+              (pkgs.python3.withPackages (ps: [
+                ps.numpy
+                ps.pillow
+                ps.playwright
+              ]))
+            ];
+            env.PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.selectBrowsers {
+              withChromium = false;
+              withFfmpeg = false;
+              withFirefox = false;
+              withWebkit = false;
+            };
+          }
+          ''
+            mkdir "$out"
+            HOME="$TMPDIR" python3 ${
+              nixpkgs.lib.fileset.toSource {
+                root = ./src;
+                fileset = nixpkgs.lib.fileset.unions [
+                  ./src/js/_figures/assets.py
+                  ./src/js/dom.js
+                  ./src/js/viewer.js
+                  ./src/projects/cnn-accelerator/_figures/assets.py
+                  ./src/projects/cnn-accelerator/_figures/capture.py
+                  ./src/projects/cnn-accelerator/_figures/chip-3d.html
+                  ./src/projects/cnn-accelerator/_figures/meta.json
+                  ./src/projects/cnn-accelerator/cnn-chip-3d.js
+                  ./src/projects/cnn-accelerator/cnn-gates.js
+                  ./src/projects/cnn-accelerator/cnn-rulers.js
+                ];
+              }
+            }/projects/cnn-accelerator/_figures/capture.py ${stack3dFor pkgs} ${layoutsFor pkgs} "$out/chip-3d.png"
+          '';
+
       # The directory that has the sitegen package
       generator = nixpkgs.lib.fileset.toSource {
         root = ./.;
@@ -148,15 +254,8 @@
           ./src/js/viewer.js
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src/projects/cnn-accelerator)
           ./src/projects/cnn-accelerator/_figures/meta.json
-          ./src/projects/cnn-accelerator/_figures/cells.json
-          ./src/projects/cnn-accelerator/_figures/adders.json
-          ./src/projects/cnn-accelerator/_figures/states.json
-          ./src/projects/cnn-accelerator/_figures/rtl/layout.json
-          ./src/projects/cnn-accelerator/_figures/rtl/gates.bin
           ./src/projects/cnn-accelerator/_figures/rtl/convolver-stages.svg
           ./src/projects/cnn-accelerator/_figures/rtl/state-machines.html
-          ./src/projects/cnn-accelerator/_figures/hls/layout.json
-          ./src/projects/cnn-accelerator/_figures/hls/gates.bin
           ./src/projects/cnn-accelerator/_figures/hls/convolver-stages.svg
           ./src/projects/cnn-accelerator/_figures/hls/state-machine.html
         ];
@@ -192,6 +291,9 @@
           docs = docsFor pkgs;
           fonts = fontsFor pkgs;
           simulation = simulationFor pkgs;
+          layouts = layoutsFor pkgs;
+          stack3d = stack3dFor pkgs;
+          chip3d = chip3dFor pkgs;
 
           site =
             pkgs.runCommand "wculhane-site"
@@ -204,6 +306,9 @@
                   --doc-dir ${docs} \
                   --font-dir ${fonts} \
                   --input sim=${simulation} \
+                  --input layouts=${layouts} \
+                  --input stack3d=${stack3d} \
+                  --input chip3d=${chip3d} \
                   --template-dir ${./templates} \
                   --dst "$out" \
                   --base-url "${siteBaseUrl}" \
@@ -216,6 +321,9 @@
             docs
             fonts
             simulation
+            layouts
+            stack3d
+            chip3d
             ;
           default = site;
         }
@@ -229,6 +337,16 @@
           requireFlags = pkgs.lib.concatMapStringsSep " " (
             f: "--require-file ${pkgs.lib.escapeShellArg f}"
           ) requiredFiles;
+
+          # Apart from each other and the build, so that they can all run at the same time
+          stack3dCheck =
+            name: tools: script:
+            (stack3dFor pkgs).overrideAttrs (old: {
+              pname = "stack3d-${name}";
+              nativeBuildInputs = old.nativeBuildInputs ++ tools;
+              buildPhase = script;
+              installPhase = ''touch "$out"'';
+            });
         in
         {
           site =
@@ -250,7 +368,7 @@
                 nativeBuildInputs = [ pythonEnv ];
               }
               ''
-                PYTHONPATH=${generator} python3 -m unittest discover -s ${tests}/tests -v
+                LAYOUTS=${layoutsFor pkgs} PYTHONPATH=${generator} python3 -m unittest discover -s ${tests}/tests -v
                 touch "$out"
               '';
 
@@ -272,9 +390,16 @@
               }
               ''
                 cd ${jsTestSources}
-                node --import ./tests/js_loader.mjs --test tests/test_*.mjs
+                LAYOUTS=${layoutsFor pkgs} node --import ./tests/js_loader.mjs --test tests/test_*.mjs
                 touch "$out"
               '';
+
+          stack3d-unit = stack3dCheck "unit" [ ] "cargo test --offline";
+
+          stack3d-lint = stack3dCheck "lint" [ pkgs.clippy pkgs.rustfmt ] ''
+            cargo fmt --check
+            cargo clippy --offline --target wasm32-unknown-unknown -- -D warnings
+          '';
 
           py =
             pkgs.runCommand "wculhane-py-lint"
@@ -296,6 +421,9 @@
           docs = docsFor pkgs;
           fonts = fontsFor pkgs;
           simulation = simulationFor pkgs;
+          layouts = layoutsFor pkgs;
+          stack3d = stack3dFor pkgs;
+          chip3d = chip3dFor pkgs;
 
           serve = pkgs.writeShellApplication {
             name = "serve-site";
@@ -305,6 +433,10 @@
                 --doc-dir ${docs} \
                 --font-dir ${fonts} \
                 --input sim=${simulation} \
+                --input layouts=${layouts} \
+                --input stack3d=${stack3d} \
+                --input chip3d=${chip3d} \
+                --package stack3d=stack3d \
                 --base-url "${siteBaseUrl}" \
                 --site-title "${siteTitle}" \
                 "$@"
@@ -331,9 +463,14 @@
             packages = [
               pythonEnv
               pkgs.biome
+              pkgs.cargo
+              pkgs.clippy
+              pkgs.lld
               pkgs.nixfmt
               pkgs.nodejs
               pkgs.ruff
+              pkgs.rustc
+              pkgs.rustfmt
             ];
           };
         }

@@ -3,7 +3,7 @@
 import { clamp } from "/js/dom.js";
 import { contains, middleOf } from "./cnn-cell.js";
 import { COLORS } from "./cnn-colors.js";
-import { bins, cellsIn, driverOf, HEIGHT, kindOf, sinksOf } from "./cnn-gates.js";
+import { bins, cellsIn, driverOf, HEIGHT, kindOf, sinksOf, wireBox } from "./cnn-gates.js";
 import { BACKGROUND, EDGED, LIT, mix } from "./cnn-shades.js";
 
 // Pixels per µm where things start to show, and where they are all the way in
@@ -25,7 +25,6 @@ const ABOVE = ["metal2", "metal3", "metal4"]; // from the lowest
 export const UPPER = [...ABOVE, "power"];
 
 const layerOf = (metal) => `metal${Math.min(metal, 4)}`;
-const widthOf = (metal) => (metal < 4 ? 0.07 : metal < 7 ? 0.14 : 0.4);
 const fade = (scale, from, to) => clamp((scale - from) / (to - from), 0, 1);
 const isLow = ([, y]) => y > HEIGHT * 500; // where the NMOS transistors and diffusion are
 
@@ -133,14 +132,6 @@ export function createPainter(canvas, library) {
         each(i);
       }
     }
-  }
-
-  function wireBox(chip, i) {
-    const code = chip.wire.code[i];
-    const metal = code >> 1;
-    const wide = widthOf(metal);
-    const long = chip.wire.length[i] + wide;
-    return [metal, chip.wire.x[i] - wide / 2, chip.wire.y[i] - wide / 2, code & 1 ? wide : long, code & 1 ? long : wide];
   }
 
   // The boxes of a via on each layer, and its hole

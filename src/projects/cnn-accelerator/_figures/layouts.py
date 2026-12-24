@@ -244,12 +244,12 @@ def machine_templates() -> list[str]:
     return templates
 
 
-def render() -> str:
+def render(inputs: dict[str, Path]) -> str:
     meta = json.loads((HERE / "meta.json").read_text(encoding="utf-8"))
     gap = meta["layout"]["gap"]
     header = meta["layout"]["header"]
     zoom = meta["layout"]["zoom"]
-    layouts = {version: json.loads((HERE / version / "layout.json").read_text(encoding="utf-8")) for version in NAMES}
+    layouts = {version: json.loads((inputs["layouts"] / version / "layout.json").read_text(encoding="utf-8")) for version in NAMES}
     width = sum(layout["w"] for layout in layouts.values()) + gap
     height = header + max(layout["h"] for layout in layouts.values())
     out = [

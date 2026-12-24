@@ -9,6 +9,7 @@ import { loadAdders, loadChip, loadLibrary, loadStates } from "../src/projects/c
 import { initChip } from "../src/projects/cnn-accelerator/cnn-layout-model.js";
 
 export const FIGURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src/projects/cnn-accelerator/_figures");
+const { LAYOUTS } = process.env; // what the extract_*.py scripts made
 const FILE_MAP = {
   "/projects/cnn-accelerator/cnn-cells.json": "cells.json",
   "/projects/cnn-accelerator/cnn-adders.json": "adders.json",
@@ -20,7 +21,7 @@ const FILE_MAP = {
 export const baseFetch = async (url) => {
   const rel = FILE_MAP[url];
   if (!rel) return new Response("not found", { status: 404 });
-  return new Response(fs.readFileSync(path.join(FIGURES, rel)));
+  return new Response(fs.readFileSync(path.join(LAYOUTS, rel)));
 };
 globalThis.fetch = baseFetch;
 
@@ -678,8 +679,8 @@ export async function loadTestData() {
   initChip(rtl, library, states.rtl, adders.rtl);
   assert.equal(rtl.sizes[0], rtlSize0);
   const layouts = {
-    rtl: JSON.parse(fs.readFileSync(path.join(FIGURES, "rtl/layout.json"), "utf8")),
-    hls: JSON.parse(fs.readFileSync(path.join(FIGURES, "hls/layout.json"), "utf8")),
+    rtl: JSON.parse(fs.readFileSync(path.join(LAYOUTS, "rtl/layout.json"), "utf8")),
+    hls: JSON.parse(fs.readFileSync(path.join(LAYOUTS, "hls/layout.json"), "utf8")),
   };
   cachedData = { library, chips: { rtl, hls }, layouts };
   return cachedData;

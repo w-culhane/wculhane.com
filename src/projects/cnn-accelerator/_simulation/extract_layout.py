@@ -1,24 +1,27 @@
 """Turn the placed designs into the data for the site's layout figure.
 
-    python3 extract_layout.py <directory with rtl.def.gz, hls.def.gz, and sizes-*.txt>
+    python3 extract_layout.py <directory with rtl.def.gz, hls.def.gz, and nangate/>
 
-The site build doesn't run this, since its inputs are large and came from Innovus. It
-writes rtl/layout.json and hls/layout.json in _figures. Each has the area in µm² of each part of
-the design, one SVG path of its cells, and one that also has the gaps between them.
-extract_gates.py makes the data for what is inside of the parts.
+The site build runs this and the other extract_*.py scripts on the layouts from Innovus. They write
+to the directory that $LAYOUTS has. This one writes rtl/layout.json and hls/layout.json. Each has the
+area in µm² of each part of the design, one SVG path of its cells, and one that also has the gaps
+between them. extract_gates.py makes the data for what is inside of the parts.
 """
 
 import collections
 import gzip
 import itertools
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
-OUTPUT = Path(__file__).resolve().parents[1] / "_figures"
+OUTPUT = Path(os.environ["LAYOUTS"])
 SCALE = 10  # units per µm in the paths
 WIDEST = 200  # units across the largest gap that is filled
+# µm, of the empty block in the HLS version. It is the size of four of OpenROAD's fakeram45_32x64 side by side.
+RAM = 147.44, 62.0
 
 KERNELS, CONTROL, CLOCK = "kernels", "control", "clock"
 CLOCK_PINS = ("CK", "RN", "SN")
@@ -404,11 +407,15 @@ def fill_gaps(boxes):
     return filled
 
 
+def read_lef(source):
+    """The sizes, pins, and vias of the standard cells"""
+    return next((source / "nangate/lef").glob("*.lef")).read_text()
+
+
 def export(version, source):
-    sizes = {}
-    for line in (source / f"sizes-{version}.txt").read_text().splitlines():
-        kind, width, height = line.split()
-        sizes[kind] = float(width), float(height)
+    lef = read_lef(source)
+    sizes = {kind: (float(w), float(h)) for kind, w, h in re.findall(r"\nMACRO (\S+)\n.*?\n\s*SIZE\s+(\S+)\s+BY\s+(\S+)", lef, re.S)}
+    sizes["ram_sync_single_be"] = RAM
     (width, height), cells, nets = read_def(source / f"{version}.def.gz")
     cells = {name: cell for name, cell in cells.items() if not cell[0].startswith("FILL")}
     parts, _ = sort_all(version, cells, nets)
@@ -440,6 +447,7 @@ def export(version, source):
     }
     if ram:
         layout["ram"] = ram  # an empty block
+    (OUTPUT / version).mkdir(parents=True, exist_ok=True)
     (OUTPUT / version / "layout.json").write_text(json.dumps(layout, separators=(",", ":"), ensure_ascii=False))
 
 

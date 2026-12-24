@@ -45,9 +45,9 @@ def cnn_palette_css(meta: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def colors_js(meta: dict) -> str:
+def colors_js(meta: dict, source: Path) -> str:
     """The same colors, for the cells that the scripts draw."""
-    parts = {part["name"]: meta["colors"][re.sub(r"\W+", "-", part["name"])] for part in json.loads((HERE / "rtl/layout.json").read_text(encoding="utf-8"))["parts"]}
+    parts = {part["name"]: meta["colors"][re.sub(r"\W+", "-", part["name"])] for part in json.loads((source / "rtl/layout.json").read_text(encoding="utf-8"))["parts"]}
     parts["image RAM"] = meta["colors"]["image-RAM"]
     colors = {"parts": parts, "stages": meta["stages"], "gates": meta["gates"], "blocks": meta["blocks"], "layers": meta["layers"]}
     return f"// Generated from _figures/meta.json\nexport const COLORS = {json.dumps(colors)};\n"
@@ -65,13 +65,13 @@ def data_files(files: dict[str, bytes]) -> dict[str, bytes]:
     return {**hashed, "cnn-files.js": module.encode()}
 
 
-def layouts(meta: dict) -> Image.Image:
+def layouts(meta: dict, source: Path) -> Image.Image:
     """The cells of both layouts at the same scale, which layouts.py puts labels on."""
     gap = meta["layout"]["gap"]
     header = meta["layout"]["header"]
     zoom = meta["layout"]["zoom"]
     colors = meta["colors"]
-    versions = [json.loads((HERE / f"{name}/layout.json").read_text(encoding="utf-8")) for name in ("rtl", "hls")]
+    versions = [json.loads((source / f"{name}/layout.json").read_text(encoding="utf-8")) for name in ("rtl", "hls")]
     width, height = sum(layout["w"] for layout in versions) + gap, header + max(layout["h"] for layout in versions)
     image = Image.new("RGB", (round(width * zoom), round(height * zoom)))
     draw, left = ImageDraw.Draw(image), 0
@@ -93,22 +93,24 @@ def layouts(meta: dict) -> Image.Image:
 
 
 def files(inputs: dict[str, Path]) -> dict[str, bytes]:
-    if "sim" not in inputs:
-        raise ValueError("CNN assets require the 'sim' input directory")
-    meta = load_meta()
+    for name in ("sim", "layouts", "chip3d"):
+        if name not in inputs:
+            raise ValueError(f"CNN assets require the '{name}' input directory")
+    meta, source = load_meta(), inputs["layouts"]
     photo = Image.open(HERE.parent / "cnn-input-full.webp").convert("L")
     return {
         "cnn-palette.css": cnn_palette_css(meta).encode(),
         "cnn-input.webp": webp(photo.resize((720, 720), Image.Resampling.LANCZOS), 80),
         "cnn-output.webp": webp(convolve(photo), 88),
-        "cnn-layouts.webp": webp(layouts(meta)),
-        "cnn-colors.js": colors_js(meta).encode(),
+        "cnn-layouts.webp": webp(layouts(meta, source)),
+        "cnn-chip-3d.webp": webp(Image.open(inputs["chip3d"] / "chip-3d.png").convert("RGB"), 80),
+        "cnn-colors.js": colors_js(meta, source).encode(),
         "cnn-steps.json": (inputs["sim"] / "cnn-steps.json").read_bytes(),
         **data_files({
-            "cnn-cells.json": (HERE / "cells.json").read_bytes(),
-            "cnn-rtl.bin": (HERE / "rtl/gates.bin").read_bytes(),
-            "cnn-hls.bin": (HERE / "hls/gates.bin").read_bytes(),
-            "cnn-adders.json": (HERE / "adders.json").read_bytes(),
-            "cnn-states.json": (HERE / "states.json").read_bytes(),
+            "cnn-cells.json": (source / "cells.json").read_bytes(),
+            "cnn-rtl.bin": (source / "rtl/gates.bin").read_bytes(),
+            "cnn-hls.bin": (source / "hls/gates.bin").read_bytes(),
+            "cnn-adders.json": (source / "adders.json").read_bytes(),
+            "cnn-states.json": (source / "states.json").read_bytes(),
         }),
     }
