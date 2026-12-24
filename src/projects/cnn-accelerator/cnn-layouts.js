@@ -305,8 +305,9 @@ export function build(host) {
 
   // Without a version, a part is lit in both layouts.
   function light({ version, part }) {
+    if (lit.part === part && lit.version === version) return;
+    lit = { part, version };
     root.classList.toggle("focus", Boolean(part));
-    if (lit.part !== part || lit.version !== version) lit = { part, version };
     repaint();
     for (const item of covers) {
       item.classList.toggle("on", item.dataset.part === part && (!version || item.parentNode.dataset.version === version));
