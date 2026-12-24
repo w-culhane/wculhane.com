@@ -29,6 +29,9 @@
   {% for href in styles %}
   <link rel="stylesheet" href="{{ href }}">
   {% endfor %}
+  {% for href in modulepreloads | default([]) %}
+  <link rel="modulepreload" href="{{ href }}">
+  {% endfor %}
   {% if has_courses %}
   <script>document.documentElement.classList.add("js");</script>
   <script type="module" src="/js/flowchart.js" onerror="document.documentElement.classList.remove('js')"></script>

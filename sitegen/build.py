@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import posixpath
+import re
 import shutil
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -30,6 +33,32 @@ from .video import expand_video_placeholders
 DEFAULT_BASE_URL = "https://wculhane.com"
 DEFAULT_SITE_TITLE = "William Culhane"
 PRELOAD_FONTS = ("iosevka-curly-slab-regular.woff2", "iosevka-curly-slab-bold.woff2")
+MODULE_IMPORT_RE = re.compile(r"""(?:\bfrom|\bimport)\s+(["'])(\.{0,2}/[^"'\s]+\.js)\1""")
+
+
+def _module_preloads(src_dir: Path, entry_scripts: list[str]) -> list[str]:
+    """Collect transitive local ES module imports for <link rel="modulepreload">."""
+    entries = set(entry_scripts)
+    seen = set(entry_scripts)
+    preloads: list[str] = []
+    queue = deque(entry_scripts)
+    while queue:
+        current = queue.popleft()
+        src_path = src_dir / current.lstrip("/")
+        if not src_path.is_file():
+            continue
+        base_dir = posixpath.dirname(current)
+        text = src_path.read_text(encoding="utf-8")
+        for match in MODULE_IMPORT_RE.finditer(text):
+            spec = match.group(2)
+            resolved = posixpath.normpath(spec if spec.startswith("/") else posixpath.join(base_dir, spec))
+            if not resolved.startswith("/") or resolved in seen:
+                continue
+            seen.add(resolved)
+            if resolved not in entries:
+                preloads.append(resolved)
+            queue.append(resolved)
+    return preloads
 
 
 @dataclass(frozen=True)
@@ -172,6 +201,14 @@ def build_site(
             if has_courses:
                 styles = [*styles, "viewer", "flowchart"]
 
+            script_urls = [name if name.startswith("/") else f"/js/{name}.js" for name in scripts]
+            entry_scripts = [
+                *(["/js/flowchart.js"] if has_courses else []),
+                *(["/js/toc.js"] if toc else []),
+                *script_urls,
+            ]
+            modulepreloads = _module_preloads(src_dir, entry_scripts)
+
             document = templates.get_template("base.html").render(
                 title=full_title,
                 site_title=site_title,
@@ -181,7 +218,8 @@ def build_site(
                 canonical_url=canonical_url,
                 fonts=fonts,
                 styles=[name if name.startswith("/") else f"/css/{name}.css" for name in styles],
-                scripts=[name if name.startswith("/") else f"/js/{name}.js" for name in scripts],
+                scripts=script_urls,
+                modulepreloads=modulepreloads,
                 has_courses=has_courses,
                 toc=Markup(toc),
                 content=Markup(rendered_body),

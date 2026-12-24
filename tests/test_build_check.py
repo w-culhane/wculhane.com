@@ -19,7 +19,8 @@ class TestBuildAndCheck(unittest.TestCase):
         (src / "css" / "style.css").write_text("body{}\n", encoding="utf-8")
         (src / "css" / "toc.css").write_text(".toc{}\n", encoding="utf-8")
         (src / "js" / "toc.js").write_text("console.log('toc');\n", encoding="utf-8")
-        (src / "js" / "app.js").write_text('import "./toc.js";\n', encoding="utf-8")
+        (src / "js" / "helper.js").write_text("export const x = 1;\n", encoding="utf-8")
+        (src / "js" / "app.js").write_text('import "./toc.js";\nimport "./helper.js";\n', encoding="utf-8")
         (src / "robots.txt").write_text("user-agent: *\n", encoding="utf-8")
         (src / "index.md").write_text(
             '+++\ntoc = true\nscripts = ["app"]\n+++\n\n# Home\n\n## Intro\n\nSee [courses](/courses/).\n',
@@ -64,6 +65,10 @@ class TestBuildAndCheck(unittest.TestCase):
             self.assertEqual(marker.read_text(), "1")
             self.assertEqual((dst1 / "demo" / "out.txt").read_text(), "v1")
             self.assertIn('<script type="module" src="/js/app.js"></script>', (dst1 / "index.html").read_text())
+            index_html = (dst1 / "index.html").read_text()
+            self.assertIn('<link rel="modulepreload" href="/js/helper.js">', index_html)
+            self.assertNotIn('<link rel="modulepreload" href="/js/toc.js">', index_html)
+            self.assertNotIn('<link rel="modulepreload" href="/js/app.js">', index_html)
             self.assertEqual(check_site(dst1), [])
 
             # Second build with unchanged inputs hits cache
