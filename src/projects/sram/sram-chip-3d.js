@@ -13,7 +13,7 @@ const CONTACT = [30, 46];
 const SHEET = [37, 42];
 const METALS = { m0: [69, 96], m1: [126, 156], m2: [186, 216], m3: [246, 276] };
 const GLASS_TOP = 306; // of the insulator that Metal 3 is in
-const BASE = -190; // the bottom of the silicon, which is cut off here
+const BASES = [-200, -400]; // the bottom of the silicon with the colors and the actual materials, which is cut off here
 // The width and height of the vias in units of the layout, from the GDS of the redesign. They are drawn as smaller
 // squares in the flat layouts.
 const RAIL_VIA = [21, 30];
@@ -64,7 +64,7 @@ export function sceneOf(data) {
 
   const rails = shapes("bpr");
   const open = around(rails, width, height);
-  add("base", null, [BASE, RAIL[0]], SILICON, [[0, 0, width, height]]);
+  BASES.forEach((bottom, i) => add("base", null, [bottom, RAIL[0]], SILICON, [[0, 0, width, height]], { only: i === 1 }));
   add("silicon", null, RAIL, SILICON, open);
   add("bpr", "bpr", RAIL, LAYER_COLORS.bpr, rails);
   add("oxide", "oxide", OXIDE, TRENCH, open, { only: false }); // with gaps, so that the rails aren't hidden

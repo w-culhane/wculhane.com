@@ -15,6 +15,7 @@ uniform float shine; // or 0 for flat colors
 uniform vec3 light; // how much gets to the bottom and top of the sides, and to the top, if it is shiny
 uniform vec3 region; // the lowest x and y of the picture of the heights, and its size
 uniform mediump float clear; // above 0 for a clear layer
+uniform vec2 fade; // the bottom of the base and where it starts to fade out, or the same for others
 uniform bool is_round; // whether to draw cylinders
 uniform float seen; // how many pixels long that is when it starts to show
 
@@ -68,8 +69,8 @@ void main() {
 
     vec3 point = middle + vec3(wide, half_size.z) * place;
     gl_Position = matrix * vec4(point, 1);
-    // The top hides the sides that face away from the viewer, unless it is clear.
-    if (clear > 0.0 && dot(abs(normal), abs(eye - middle) - half_size) < 0.0) gl_Position = vec4(2, 2, 2, 1);
+    // The top hides the sides that face away from the viewer, unless it is clear or fades out. Neither needs its bottom.
+    if ((clear > 0.0 || fade.y > fade.x) && (normal.z < 0.0 || dot(abs(normal), abs(eye - middle) - half_size) < 0.0)) gl_Position = vec4(2, 2, 2, 1);
     shade = vec4(shine > 0.0 ? color : color * dot(normal * normal, LIGHT), part.x * part.y);
     toward = eye - point;
     within = half_size * place;

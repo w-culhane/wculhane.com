@@ -24,6 +24,7 @@ const SEEN: f32 = 0.7; // how many pixels long details are when they start to fa
 const AHEAD: f32 = 4.; // how many times farther away than that to have tiles ready
 const BUILDS: usize = 12; // the most tiles to fill in for a frame
 const CLEAR: f32 = 4.; // how far it is zoomed in when clear layers are gone. They are all there at half of that.
+const FADED: f32 = 0.75; // how much of the base under everything fades out toward the bottom
 const PREPARED: usize = 4; // the most to fill in ahead at once
 
 type Error = String;
@@ -62,6 +63,7 @@ pub struct Renderer {
     lamp: Option<WebGlUniformLocation>,
     clear: Option<WebGlUniformLocation>,
     round: Option<WebGlUniformLocation>,
+    fade: Option<WebGlUniformLocation>,
     extent: [f32; 2], // of the ground
     area: f32,
     grid: Grid,
@@ -151,6 +153,7 @@ impl Renderer {
             lamp: uniform("lamp"),
             clear: uniform("clear"),
             round: uniform("is_round"),
+            fade: uniform("fade"),
             region: uniform("region"),
             highest: uniform("highest"),
             relief,
@@ -276,6 +279,7 @@ impl Renderer {
         gl.uniform1f(self.highest.as_ref(), self.highest() * self.stretch);
 
         let exposure = exposure(&self.layers);
+        let (cut, low) = (self.ends()[0], self.low());
         for layer in order {
             let Layer {
                 bottom,
@@ -286,6 +290,7 @@ impl Renderer {
                 visible,
                 clear,
                 round,
+                base,
                 ..
             } = self.layers[layer];
             // It is in front of everything, so it doesn't need the depth either.
@@ -301,6 +306,8 @@ impl Renderer {
                 gl.disable(Gl::DEPTH_TEST);
             }
             gl.uniform1f(self.clear.as_ref(), fade);
+            let whole = if base { cut + FADED * (low - cut) } else { cut };
+            gl.uniform2f(self.fade.as_ref(), cut, whole);
             gl.uniform2f(
                 self.span.as_ref(),
                 bottom * self.stretch,

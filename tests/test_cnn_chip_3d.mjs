@@ -92,6 +92,7 @@ for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () =
     const layers = scene.layers.filter(({ isClear }) => !isClear); // it draws those last
     for (const a of layers) {
       for (const b of layers) {
+        if ((a.only ?? b.only) !== (b.only ?? a.only)) continue; // they never show together
         assert.ok(a.bottom >= b.bottom || a.top <= b.bottom, `${a.name} and ${b.name}`);
       }
     }

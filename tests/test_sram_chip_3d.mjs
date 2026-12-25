@@ -48,7 +48,10 @@ for (const file of ["layout", "layout-final"]) {
     it("has no layers that go past the bottom of one above them, since the viewer draws them in order", () => {
       const solid = scene.layers.filter(({ isClear }) => !isClear);
       for (const a of solid) {
-        for (const b of solid) assert.ok(a.bottom >= b.bottom || a.top <= b.bottom, `${a.name} and ${b.name}`);
+        for (const b of solid) {
+          if ((a.only ?? b.only) !== (b.only ?? a.only)) continue; // they never show together
+          assert.ok(a.bottom >= b.bottom || a.top <= b.bottom, `${a.name} and ${b.name}`);
+        }
       }
     });
 

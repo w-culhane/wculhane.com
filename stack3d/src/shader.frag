@@ -7,6 +7,7 @@ uniform vec3 lamp; // the direction of it
 uniform highp vec3 region; // the lowest x and y of the picture of the heights, and its size
 uniform highp float highest; // what 1 is in it
 uniform highp sampler2D heights;
+uniform highp vec2 fade; // the bottom of the base and where it starts to fade out, or the same for others
 
 in vec4 shade;
 in highp vec3 normal;
@@ -18,6 +19,9 @@ in highp vec3 spot;
 out vec4 result;
 
 const float STRIPS = 14.0; // how close together the long lights are
+
+const vec2 ECHOES[4] = vec2[](vec2(0.38, 0.9), vec2(0.52, 0.6), vec2(0.71, 0.38), vec2(0.95, 0.2)); // how far down each outline of the base is, and how bright
+const vec3 GLOW = vec3(0.42, 0.51, 0.62); // of the outlines
 
 // How far away to look for taller things, and which ways
 const float NEAR[3] = float[](0.7, 0.2, 0.06);
@@ -102,9 +106,26 @@ vec4 glass(vec3 view, vec3 facing) {
     return vec4(min(color, vec3(1)), min(tint + shining, 1.0));
 }
 
+// The base is cut off, so its sides fade out toward the bottom, as if it goes on. Below that, there are outlines of
+// it that are fainter and farther apart. This is how much there is of the sides and of the outlines.
+vec2 fading() {
+    highp float down = (fade.y - spot.z) / max(fade.y - fade.x, 1e-6); // from 0 to 1
+    highp float pixel = max(fwidth(down), 1e-5);
+    if (fade.y <= fade.x || down <= 0.0 || abs(normal.z) > 0.5) return vec2(1, 0);
+    float line = 0.0;
+    for (int i = 0; i < 4; i++) {
+        line = max(line, ECHOES[i].y * clamp(1.1 - abs(down - ECHOES[i].x) / pixel, 0.0, 1.0));
+    }
+    // The outlines would run together from far away.
+    return vec2(1.0 - smoothstep(0.0, 0.7, down), line * (1.0 - smoothstep(0.04, 0.1, pixel)));
+}
+
 void main() {
+    vec2 left = fading();
+    vec4 outline = vec4(GLOW, 1) * left.y * shade.a;
+    float cover = shade.a * left.x;
     if (shine == 0.0) {
-        result = vec4(shade.rgb * shade.a, shade.a);
+        result = max(vec4(shade.rgb, 1) * cover, outline);
         return;
     }
     vec3 view = normalize(toward);
@@ -115,5 +136,5 @@ void main() {
     }
     vec3 part = reflected(view, facing);
     vec3 light = surroundings(view, facing);
-    result = vec4(encoded(part * light * open(facing)) + dither(), 1) * shade.a;
+    result = max(vec4(encoded(part * light * open(facing)) + dither(), 1) * cover, outline);
 }

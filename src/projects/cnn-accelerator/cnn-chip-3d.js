@@ -37,7 +37,8 @@ const DUMMIES = [
 const FILL_ACTIVE = [[0.07, 0.17, 0.35, 0.6], [0.07, 0.9, 0.35, 1.23]];
 const FILL_POLY = [[0.45, 0.2, 0.5, 1.2], [0.62, 0.2, 0.67, 1.2]];
 const GLASS_TOP = 14.09; // of the glass over the wires, from the same file as the metals
-const BASE = -100; // the bottom of the silicon with the actual materials, which is about as thin as chips are ground down to
+// The bottom of the silicon with the colors and the actual materials. It is cut off, since chips are about 100 thick.
+const BASES = [-9, -20];
 const RAM_METALS = 4; // that the image RAM uses, as in the file that it was placed with
 const RAM_EDGE = 1.2; // around the RAM, where wires go to its pins, also from that file
 const NAMES = { rtl: "RTL", hls: "HLS" };
@@ -153,7 +154,7 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
   const [width, height] = chip.size;
   const everywhere = [0, 0, width, height];
 
-  layer("base", null, [BASE, -1], P_WELL, { only: true }).boxes.push(...everywhere);
+  BASES.forEach((bottom, i) => layer("base", null, [bottom, -1], P_WELL, { only: i === 1 }).boxes.push(...everywhere));
   // Each row has an N-well under its PMOS, and the rest is P-type.
   const silicon = layer("silicon", null, [-1, 0], P_WELL);
   const fillSilicon = (x, y, w, h, color = P_WELL) => { silicon.boxes.push(x, y, w, h); silicon.colors.push(bgr(color)); };
