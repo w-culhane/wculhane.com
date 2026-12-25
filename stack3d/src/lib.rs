@@ -89,11 +89,11 @@ impl Viewer {
             shine: 0.,
             visible: true,
             clear: false,
+            base: false,
             round: false,
             cover: 0.,
         });
-        let [bottom, top] = self.renderer.ends();
-        self.camera.set_ends(bottom, top);
+        self.measure();
         self.renderer.layers.len() - 1
     }
 
@@ -201,19 +201,25 @@ impl Viewer {
         }
     }
 
+    /// Make a layer part of the base under everything, which doesn't have to be in view from straight on.
+    pub fn base_layer(&mut self, layer: usize) {
+        if let Some(layer) = self.renderer.layers.get_mut(layer) {
+            layer.base = true;
+            self.measure();
+        }
+    }
+
     pub fn show_layer(&mut self, layer: usize, visible: bool) {
         if let Some(layer) = self.renderer.layers.get_mut(layer) {
             layer.visible = visible;
-            let [bottom, top] = self.renderer.ends();
-            self.camera.set_ends(bottom, top);
+            self.measure();
         }
     }
 
     /// Multiply every height by this.
     pub fn set_stretch(&mut self, stretch: f32) {
         self.renderer.stretch = stretch;
-        let [bottom, top] = self.renderer.ends();
-        self.camera.set_ends(bottom, top);
+        self.measure();
     }
 
     /// Set the size of the canvas in pixels of the page, with the pixels of the screen in each.
@@ -317,5 +323,14 @@ impl Viewer {
         self.renderer
             .draw(&self.camera, width, height)
             .map_err(error)
+    }
+}
+
+impl Viewer {
+    /// Tell the camera how tall everything is.
+    fn measure(&mut self) {
+        let [bottom, top] = self.renderer.ends();
+        self.camera.set_low(self.renderer.low());
+        self.camera.set_ends(bottom, top);
     }
 }

@@ -15,6 +15,8 @@ pub struct Layer {
     pub visible: bool,
     /// Whether it is something clear around everything else, which is drawn last
     pub clear: bool,
+    /// Whether it is only what everything else is on
+    pub base: bool,
     /// Whether its boxes are the outsides of cylinders
     pub round: bool,
     /// About how much of the scene the boxes on it cover, from 0 to 1
@@ -169,6 +171,7 @@ mod tests {
             shine: 0.,
             visible: true,
             clear: false,
+            base: false,
             round: false,
             cover,
         };

@@ -47,6 +47,16 @@ describe("rulersOf", () => {
     }
   });
 
+  it("stays above the bottom of the base when that is out of view", () => {
+    const from = looking(100, 0);
+    const box = { ...BOX, floor: -200, ...from, view: VIEW };
+    const widths = (lines) => lines.filter(({ text }) => text === "200 µm");
+    assert.equal(widths(rulersOf(box)).length, 0);
+    const [{ line }] = widths(rulersOf({ ...box, low: -5 }));
+    assert.ok(line[1] > VIEW[1] / 2 && line[1] < VIEW[1]);
+    assert.deepEqual(rulersOf({ ...BOX, ...looking(900), view: VIEW, low: -5 }), rulers(looking(900)));
+  });
+
   it("never goes behind the chip", () => {
     // Follow the line from the viewer to each mark, which can't go through the box.
     const isBlocked = (eye, matrix, [px, py]) => {

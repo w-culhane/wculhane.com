@@ -193,7 +193,7 @@ svg.map { --lit: #c48a00; min-width: 0; font-size: 11.5px; }
 .controls-3d .peel-3d input { width: 7.5em; }
 .controls-3d .key:not([hidden]) { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4em; box-shadow: 0 0 0 1px var(--border); }
 .viewer-bar .controls-3d output:not(:empty):not(:empty) { flex: none; min-width: 4ch; min-height: 0; margin: 0; font-size: 1em; }
-figure > .viewer-bar .controls-3d :is(label, [data-group="oxide"], .views-3d) { display: none; } /* only expanded, where there is room */
+figure > .viewer-bar .controls-3d :is(label, [data-group="oxide"]) { display: none; } /* only expanded, where there is room */
 .viewer-dialog .chip-3d + .viewer-bar { justify-content: center; }
 .viewer-dialog .chip-3d + .viewer-bar > .viewer-btn { display: none; } /* it has its own */
 .chip-3d .compass-3d {

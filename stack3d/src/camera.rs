@@ -8,7 +8,9 @@ type Vec3 = [f32; 3];
 pub type Mat4 = [f32; 16];
 
 const HALF_VIEW: f32 = 0.3; // half of the vertical field of view, in radians
-const LOWEST: f32 = 0.08; // pitch, just above horizontal for low-angle cross-section views
+const LOWEST: f32 = 0.; // pitch, straight from the side
+const LEVEL: f32 = 0.08; // the pitch under which moving up and down does that instead of moving along the ground
+const FLAT: f32 = 0.4; // the same, but for putting everything in view
 const HIGHEST: f32 = std::f32::consts::FRAC_PI_2;
 const LAMP: [f32; 2] = [0.5, 0.95]; // how far around it is and how high up, in radians
 const TURN: f32 = 0.006; // radians per pixel
@@ -41,6 +43,8 @@ pub struct Camera {
     scene: Vec3,
     /// The lowest z, which is below the ground or 0
     bottom: f32,
+    /// The lowest z of what is on the base, which is what is in view from straight on
+    low: f32,
     /// The size of the view in pixels
     view: [f32; 2],
     /// Whether everything is in view because of fit(), and not where the user moved it to
@@ -61,6 +65,7 @@ impl Camera {
             nearest,
             scene: [width, height, 0.],
             bottom: 0.,
+            low: 0.,
             view: [1.; 2],
             fitted: true,
             raised: false,
@@ -107,7 +112,7 @@ impl Camera {
         self.yaw = yaw;
         self.pitch = pitch.clamp(LOWEST, HIGHEST);
         self.distance = distance.clamp(self.nearest, self.furthest.max(self.distance));
-        self.limit();
+        self.fitted = false;
     }
 
     pub fn is_fitted(&self) -> bool {
@@ -190,14 +195,19 @@ impl Camera {
         (at(3) > 0.).then(|| [at(0) / at(3), at(1) / at(3)])
     }
 
-    /// The corners of the scene
+    /// The corners of the scene, without the base under it from straight on, which would mostly show that
     fn corners(&self) -> [Vec3; 8] {
         let [w, h, top] = self.scene;
+        let bottom = if self.pitch < LEVEL {
+            self.low
+        } else {
+            self.bottom
+        };
         std::array::from_fn(|i| {
             [
                 if i & 1 == 0 { 0. } else { w },
                 if i & 2 == 0 { 0. } else { -h },
-                if i & 4 == 0 { self.bottom } else { top },
+                if i & 4 == 0 { bottom } else { top },
             ]
         })
     }
@@ -236,9 +246,7 @@ impl Camera {
             self.distance = high;
             if let Some(e) = self.extent() {
                 let [x, y] = std::array::from_fn(|i| (e.min[i] + e.max[i]) / 4. * self.view[i]);
-                let height = self.target[2];
-                self.pan(-x, y);
-                self.target[2] = height;
+                self.slide(-x, y, FLAT);
             }
         }
         self.furthest = FURTHEST * self.distance;
@@ -268,6 +276,11 @@ impl Camera {
     pub fn resize(&mut self, width: f32, height: f32) {
         self.view = [width.max(1.), height.max(1.)];
         self.refit();
+    }
+
+    /// Set the lowest z of what is on the base, before `set_ends`.
+    pub fn set_low(&mut self, low: f32) {
+        self.low = low;
     }
 
     /// Change how far the scene goes below and above the ground, staying at the same place in it.
@@ -304,47 +317,71 @@ impl Camera {
     /// Move the focus height up or down by a vertical drag distance in pixels.
     pub fn elevate(&mut self, dy: f32) {
         let size = self.pixel() * self.distance;
+        let before = self.target;
         self.target[2] += dy * size / self.pitch.cos().max(0.25);
         self.raised = true;
-        self.limit();
+        self.limit(before);
+    }
+
+    /// Move the scene by a distance in pixels, along the ground unless it is seen from below `level`,
+    /// where up and down in the view are almost that in the scene.
+    fn slide(&mut self, dx: f32, dy: f32, level: f32) {
+        let size = self.pixel() * self.distance;
+        let (sy, cy) = self.yaw.sin_cos();
+        let across = -dx * size;
+        self.target[0] += cy * across;
+        self.target[1] += sy * across;
+        if self.pitch < level {
+            self.target[2] += dy * size / self.pitch.cos();
+        } else {
+            // Moving along the ground covers less of the view than its length, from a low angle.
+            let away = dy * size / self.pitch.sin();
+            self.target[0] -= sy * away;
+            self.target[1] += cy * away;
+        }
     }
 
     /// Move the scene by a distance in pixels.
     pub fn pan(&mut self, dx: f32, dy: f32) {
-        let size = self.pixel() * self.distance;
-        let (sy, cy) = self.yaw.sin_cos();
-        // Moving along the ground covers less of the view than its length, from a low angle.
-        let (across, away) = (-dx * size, dy * size / self.pitch.sin());
-        self.target[0] += cy * across - sy * away;
-        self.target[1] += sy * across + cy * away;
-        self.limit();
+        let before = self.target;
+        self.slide(dx, dy, LEVEL);
+        self.raised |= self.pitch < LEVEL;
+        self.limit(before);
     }
 
     /// Move the scene so that what was at `(x - dx, y - dy)` on the target plane follows to `(x, y)`.
     /// Falls back to screen-center panning near the horizon.
     pub fn pan_at(&mut self, x: f32, y: f32, dx: f32, dy: f32) {
-        let z = self.target[2];
-        if let (Some(before), Some(after)) =
-            (self.plane_at(x - dx, y - dy, z), self.plane_at(x, y, z))
-        {
+        let start = self.target;
+        let at = |x, y| {
+            self.plane_at(x, y, start[2])
+                .filter(|_| self.pitch >= LEVEL)
+        };
+        if let (Some(before), Some(after)) = (at(x - dx, y - dy), at(x, y)) {
             self.target[0] += before[0] - after[0];
             self.target[1] += before[1] - after[1];
-            self.limit();
+            self.limit(start);
         } else {
             self.pan(dx, dy);
         }
     }
 
     /// Zoom by a factor, keeping what is on the ground at a place in the view (in pixels) there, or
-    /// what is at the height of the target after `elevate`. The camera goes toward that, and through
-    /// any layers above it.
+    /// what is at the height of the target after `elevate`. From the side, it is what is as far away as
+    /// the target. The camera goes toward that, and through any layers above it.
     pub fn zoom(&mut self, factor: f32, x: f32, y: f32) {
         // It can already be past the furthest if the view or scene changed.
         let furthest = self.furthest.max(self.distance);
         let distance = (self.distance / factor).clamp(self.nearest, furthest);
+        let before = self.target;
         let part = 1. - distance / self.distance;
         let height = if self.raised { self.target[2] } else { 0. };
-        let point = self.plane_at(x, y, height).unwrap_or(self.target);
+        let point = if self.pitch < LEVEL {
+            self.raised = true;
+            self.facing_at(x, y)
+        } else {
+            self.plane_at(x, y, height).unwrap_or(self.target)
+        };
         self.target = std::array::from_fn(|i| self.target[i] + (point[i] - self.target[i]) * part);
         // When zooming back out toward full view, gently recenter so orbiting stays balanced.
         if distance > self.distance {
@@ -358,15 +395,28 @@ impl Camera {
             }
         }
         self.distance = distance;
-        self.limit();
+        self.limit(before);
     }
 
-    fn limit(&mut self) {
+    /// Keep the target in the scene. Turning can put it a little outside, and then it only can't go
+    /// farther than it was before, so that it doesn't jump back in.
+    fn limit(&mut self, before: Vec3) {
         let [w, h, top] = self.scene;
-        self.target[0] = self.target[0].clamp(0., w);
-        self.target[1] = self.target[1].clamp(-h, 0.);
-        self.target[2] = self.target[2].clamp(0., top);
+        for (i, [low, high]) in [[0., w], [-h, 0.], [0., top]].into_iter().enumerate() {
+            self.target[i] = self.target[i].clamp(before[i].min(low), before[i].max(high));
+        }
         self.fitted = false;
+    }
+
+    /// What is at a place on the view (in pixels) on the plane through the target that faces the viewer
+    fn facing_at(&self, x: f32, y: f32) -> Vec3 {
+        let [right, up, _] = self.axes();
+        let size = self.pixel() * self.distance;
+        let (a, b) = (
+            (x - self.view[0] / 2.) * size,
+            (self.view[1] / 2. - y) * size,
+        );
+        std::array::from_fn(|i| self.target[i] + right[i] * a + up[i] * b)
     }
 
     /// Where a ray through a place on the view (in pixels) hits the horizontal plane at `z`,
@@ -445,10 +495,36 @@ mod tests {
     }
 
     #[test]
+    fn every_shape_fits_from_every_view() {
+        for (width, height, bottom, top) in [(264., 264., -3., 36.), (4.8, 2., -0.4, 0.55)] {
+            let mut camera = Camera::new(width, height, 0.1);
+            camera.resize(840., 450.);
+            camera.set_ends(bottom, top);
+            for (yaw, pitch) in [(-0.5, 0.75), (0., HIGHEST), (0., 0.), (-0.5, 0.14)] {
+                camera.look_from(yaw, pitch);
+                let extent = camera.extent().unwrap();
+                for i in 0..2 {
+                    assert!(extent.max[i] < 0.9 && extent.min[i] > -0.9, "{extent:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_view_from_straight_on_ignores_the_base() {
+        let mut camera = camera();
+        camera.set_low(-2.);
+        camera.set_ends(-100., 40.);
+        camera.look_from(0., 0.);
+        let [low, high] = [-2., 40.].map(|z| camera.project([130., 0., z]).unwrap()[1]);
+        assert!((low + high).abs() < 0.05, "{low} {high}");
+    }
+
+    #[test]
     fn fitting_has_what_is_below_the_ground_in_view() {
         let mut camera = camera();
         camera.set_ends(-20., 240.);
-        camera.look_from(-0.5, LOWEST);
+        camera.look_from(-0.5, LEVEL);
         for [x, y] in [[0., 0.], [260., 0.], [0., -250.], [260., -250.]] {
             let place = camera.project([x, y, -20.]).unwrap();
             assert!(place.iter().all(|n| n.abs() < 0.96), "{place:?}");
@@ -630,6 +706,48 @@ mod tests {
             camera.zoom(1.25, 400., 250.);
         }
         assert!(camera.target[2] < 5.);
+    }
+
+    #[test]
+    fn a_target_outside_of_the_scene_never_jumps_back_in() {
+        let mut camera = camera();
+        camera.target = [-20., 30., 10.];
+        let view = camera.view();
+        camera.set_view(camera.target, view[3], view[4], view[5]);
+        assert_eq!(camera.view(), view);
+        camera.zoom(1.001, 400., 250.);
+        camera.pan(0.01, 0.01);
+        assert!((camera.target[0] + 20.).hypot(camera.target[1] - 30.) < 1.);
+        // It can still only go back.
+        camera.pan(1000., 0.);
+        assert!(camera.target[0] > -21., "{:?}", camera.target);
+    }
+
+    #[test]
+    fn panning_from_the_side_goes_up_and_down() {
+        let mut camera = camera();
+        camera.look_from(0., 0.);
+        camera.zoom(4., 400., 250.);
+        let point = camera.target;
+        camera.pan_at(420., 260., 20., 10.);
+        let [x, y] = pixels(&camera, point);
+        assert!((x - 420.).abs() < 0.5 && (y - 260.).abs() < 0.5, "{x} {y}");
+    }
+
+    #[test]
+    fn zooming_from_the_side_goes_toward_the_pointer() {
+        for (x, y) in [(300., 245.), (450., 252.)] {
+            let mut camera = camera();
+            camera.look_from(0., 0.);
+            let away = camera.target[1];
+            for _ in 0..3 {
+                let point = camera.facing_at(x, y);
+                camera.zoom(1.25, x, y);
+                let [a, b] = pixels(&camera, point);
+                assert!((a - x).abs() < 0.5 && (b - y).abs() < 0.5, "{a} {b}");
+                assert!((camera.target[1] - away).abs() < 1e-3);
+            }
+        }
     }
 
     #[test]

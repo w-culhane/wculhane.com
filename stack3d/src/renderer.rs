@@ -180,6 +180,12 @@ impl Renderer {
         [lowest * self.stretch, highest * self.stretch]
     }
 
+    /// The lowest z of anything on the base, shown or not
+    pub fn low(&self) -> f32 {
+        let on = self.layers.iter().filter(|l| !l.base && !l.clear);
+        on.map(|l| l.bottom).fold(0., f32::min) * self.stretch
+    }
+
     /// The boxes are from a layout, where y points down. The colors are one for each box, as bytes
     /// of red, green, blue, and one that isn't used, or none to have the color of the layer.
     pub fn add_boxes(

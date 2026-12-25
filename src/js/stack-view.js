@@ -7,7 +7,7 @@ import { bindExpand, bindPanZoom, createViewerDialog, ZOOM_STEP } from "/js/view
 
 const SHINE = 12; // like brushed metal
 const VIEW = [-0.5, 0.75]; // which way it faces and how far down it looks at first, in radians
-const VIEWS = { fit: VIEW, top: [0, Math.PI / 2], side: [-0.5, 0.14] };
+const VIEWS = { fit: VIEW, top: [0, Math.PI / 2], side: [0, 0], low: [-0.5, 0.14] };
 
 // The color that each material reflects in daylight, from its measured optical constants
 // (refractiveindex.info). All of them are inside glass, where they reflect less than in air.
@@ -35,8 +35,8 @@ export async function loadStack3d(attempt) {
 //   scene      { width, height, layers }. The layers have { group, bottom, top, color, boxes }, and can have
 //              { colors, detail, isClear, isRound, material, only }. Boxes are flat lists of x, y, width, and
 //              height. A layer with more than one group only shows when all of them do, or when the last one is
-//              soloed. One without a group always shows. One with `only` is just for the actual materials
-//              (true) or the colors (false).
+//              soloed. One without a group always shows, and is the base unless it is clear. One with `only` is
+//              just for the actual materials (true) or the colors (false).
 //   title, label   for the expanded view
 //   nearest    that the view gets to the ground
 //   most, start    how much taller than it actually is it can be, and is at first
@@ -57,7 +57,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   const peel = bar.querySelector('[data-action="peel"]');
   const pictured = root.querySelector("img").alt;
   const overlay = svg("svg", { "aria-hidden": "true" });
-  const { button: compass, turn: turnCompass } = createCompass("Face north, then see the top and all of it");
+  const { button: compass, turn: turnCompass } = createCompass("Face north, then see the top, the side, and all of it");
   const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   const scrollHint = el("div", {
     className: "scroll-hint-3d",
@@ -65,7 +65,6 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   });
   scrollHint.setAttribute("aria-hidden", "true");
   const toggles = [...bar.querySelectorAll("[data-group]")];
-  const viewBtns = [...bar.querySelectorAll("[data-view]")];
   const hidden = new Set(toggles.filter((toggle) => toggle.getAttribute("aria-pressed") === "false").map((toggle) => toggle.dataset.group));
   const added = new Set();
   let solo = null;
@@ -121,6 +120,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     }
     const [across, down] = [root.clientWidth, root.clientHeight];
     const lowest = Math.min(...scene.layers.filter(isUsed).map(({ bottom }) => bottom));
+    const low = Math.min(0, ...scene.layers.filter(({ group }) => group).map(({ bottom }) => bottom));
     const highest = Math.max(...scene.layers.filter(({ isClear }) => !isClear).map(({ top }) => top));
     const lines = rulersOf({
       width: scene.width,
@@ -128,6 +128,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
       height: highest,
       top: highest * height(),
       floor: lowest * height(),
+      low: low * height(),
       matrix: viewer.matrix(),
       eye: viewer.eye(),
       view: [across, down],
@@ -223,6 +224,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     for (const { bottom, top, color } of scene.layers) viewer.add_layer(bottom, top, rgb(color));
     scene.layers.forEach((layer, i) => {
       if (layer.isClear) viewer.clear_layer(i);
+      else if (!layer.group) viewer.base_layer(i);
       if (layer.isRound) viewer.round_layer(i);
       addBoxes(i);
     });
@@ -240,7 +242,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   const hint = el(
     "p",
     { className: "hint-3d" },
-    el("span", { className: "mouse" }, "drag: orbit · right/shift-drag: pan · alt-drag / Q·E: height · scroll/pinch: zoom"),
+    el("span", { className: "mouse" }, "drag: orbit · right/shift-drag: pan · alt-drag / Q·E: height · scroll/pinch: zoom · 1–4: angles"),
     el("span", { className: "touch" }, "drag to orbit · two fingers to pan and zoom"),
   );
   const body = el("div", { className: "body" }, hint);
@@ -329,7 +331,6 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     draw();
   });
   fit.addEventListener("click", () => lookAt(...VIEWS.fit));
-  for (const btn of viewBtns) btn.addEventListener("click", () => lookAt(...VIEWS[btn.dataset.view]));
   compass.addEventListener("pointerdown", (e) => e.stopPropagation());
   compass.addEventListener("dblclick", (e) => e.stopPropagation());
   compass.addEventListener("keydown", (e) => { if (e.key === "Enter") e.stopPropagation(); }); // or it would expand
@@ -338,8 +339,9 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     if (!viewer) return;
     const [, , , yaw, pitch] = viewer.view();
     if (Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))) > 0.05) turnTo(0, pitch);
-    else if (pitch < Math.PI / 2 - 0.05) turnTo(...VIEWS.top);
-    else turnTo(...VIEWS.fit);
+    else if (pitch > VIEWS.top[1] - 0.05) turnTo(...VIEWS.side);
+    else if (pitch < 0.05) turnTo(...VIEWS.fit);
+    else turnTo(...VIEWS.top);
   });
   const openDialog = bindExpand(dialog, {
     host,
@@ -427,7 +429,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
       change(() => viewer.elevate(lift))();
       return;
     }
-    const preset = { 1: VIEWS.fit, 2: VIEWS.top, 3: VIEWS.side }[e.key];
+    const preset = { 1: VIEWS.fit, 2: VIEWS.top, 3: VIEWS.side, 4: VIEWS.low }[e.key];
     if (!preset) return;
     e.preventDefault();
     lookAt(...preset);

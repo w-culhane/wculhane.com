@@ -26,8 +26,9 @@ function visible(a, b) {
 }
 
 // Lines and numbers in pixels for a box with a size of width, depth, and height in µm. Its bottom and top are where
-// it is drawn, since it can be stretched. `matrix` is in columns, and `eye` is where the viewer is.
-export function rulersOf({ width, depth, height, top, floor, matrix, eye, view: [across, down] }) {
+// it is drawn, since it can be stretched. `low` is the bottom of what is on the base, for when the bottom of that is
+// out of view. `matrix` is in columns, and `eye` is where the viewer is.
+export function rulersOf({ width, depth, height, top, floor, low = floor, matrix, eye, view: [across, down] }) {
   const clip = (x, y, z) => [0, 1, 3].map((row) => matrix[row] * x + matrix[4 + row] * y + matrix[8 + row] * z + matrix[12 + row]);
   const pixels = ([x, y, w]) => [(x / w + 1) * across / 2, (1 - y / w) * down / 2];
   const away = AWAY * Math.max(width, depth);
@@ -43,6 +44,7 @@ export function rulersOf({ width, depth, height, top, floor, matrix, eye, view: 
     .filter(({ isFacing }) => isFacing || !isInside)
     .sort((a, b) => a.far - b.far)
     .map((side) => make(side, side.isFacing ? floor : top))
+    .concat(sides.filter(({ isFacing }) => isFacing).map((side) => make(side, low)))
     .find(({ from, to }) => visible(clip(...from), clip(...to)));
   // The one for the height is at the far end of a side that faces the viewer.
   const [side, end] = [[front, back], [left, right]].map((sides) => sides.find(({ isFacing }) => isFacing));
