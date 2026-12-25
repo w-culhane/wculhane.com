@@ -259,7 +259,7 @@ def sram_picture(layout: dict, blocks: list[dict], meta: dict, font: Path | None
 
 def webp(path: Path) -> bytes:
     file = io.BytesIO()
-    Image.open(path).convert("RGB").save(file, "WEBP", quality=80, method=4)
+    Image.open(path).convert("RGB").save(file, "WEBP", lossless=True, quality=100, method=4)
     return file.getvalue()
 
 

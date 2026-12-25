@@ -110,9 +110,10 @@ def files(inputs: dict[str, Path]) -> dict[str, bytes]:
         "cnn-input.webp": webp(photo.resize((720, 720), Image.Resampling.LANCZOS), 80),
         "cnn-output.webp": webp(convolve(photo), 88),
         "cnn-layouts.webp": webp(layouts(meta, source)),
+        # Without any loss, the largest one would be over twice the size.
         **{
-            f"cnn-chip-3d-{size}.webp": webp(Image.open(inputs["chip3d"] / f"chip-3d-{size}.png").convert("RGB"), 80)
-            for size in ("1x", "2x", "phone")
+            f"cnn-chip-3d-{size}.webp": webp(Image.open(inputs["chip3d"] / f"chip-3d-{size}.png").convert("RGB"), quality)
+            for size, quality in (("1x", None), ("2x", 95), ("phone", None))
         },
         "cnn-colors.js": colors_js(meta, source).encode(),
         "cnn-steps.json": (inputs["sim"] / "cnn-steps.json").read_bytes(),
