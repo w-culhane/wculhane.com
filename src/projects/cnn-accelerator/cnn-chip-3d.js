@@ -350,8 +350,7 @@ async function show(host, attempt) {
     nearest: NEAREST,
     most: MOST,
     start: START,
-    floor: -1,
-    realistic: { floor: BASE, shows: "dummy", disables: "oxide" }, // the oxide is clear, like the glass
+    realistic: { shows: "dummy", disables: "oxide" }, // the oxide is clear, like the glass
     peel: {
       levelOf: layerLevel,
       labelOf: (n) => (n === METALS.length ? "all" : n ? `≤M${n}` : "cells"),

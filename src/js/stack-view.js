@@ -39,16 +39,15 @@ export async function loadStack3d(attempt) {
 //   title, label   for the expanded view
 //   nearest    that the view gets to the ground
 //   most, start    how much taller than it actually is it can be, and is at first
-//   floor      the bottom of the scene, for the rulers
 //   fill       adds anything else to a new viewer
 //   later      { group: a function that adds the boxes of it to the scene, and returns the layers that they are on }
 //              for groups that aren't there until they are shown
-//   realistic  what is different with the actual materials: the floor, a group that shows if there is one, and
-//              one that can't
+//   realistic  what is different with the actual materials: a group that shows if there is one, and one that
+//              can't
 //   peel       { levelOf(name), max, labelOf(level) } if the bar has a layer peel slider
 //   alt        what it looks like, if that isn't the same as for the picture
 // This returns a function that changes to another { scene, title, label, alt, fill, later }.
-export function showScene(host, { Viewer, nearest, most, start, floor, realistic: actual, peel: peelSpec, ...first }) {
+export function showScene(host, { Viewer, nearest, most, start, realistic: actual, peel: peelSpec, ...first }) {
   let { scene, title, label, alt, fill, later } = first;
   const root = host.querySelector(".chip");
   const bar = host.querySelector(".viewer-bar");
@@ -133,13 +132,14 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
       return;
     }
     const [across, down] = [root.clientWidth, root.clientHeight];
+    const lowest = Math.min(...scene.layers.filter(isUsed).map(({ bottom }) => bottom));
     const highest = Math.max(...scene.layers.filter(({ isClear }) => !isClear).map(({ top }) => top));
     const lines = rulersOf({
       width: scene.width,
       depth: scene.height,
       height: highest,
       top: highest * height(),
-      floor: (isRealistic() ? actual.floor : floor) * height(),
+      floor: lowest * height(),
       matrix: viewer.matrix(),
       eye: viewer.eye(),
       view: [across, down],
@@ -196,14 +196,16 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
     paint(); // now, since this clears the canvas and the next frame would be too late
   };
   const isRealistic = () => realistic?.getAttribute("aria-pressed") === "true";
+  const isUsed = ({ only }) => (only ?? isRealistic()) === isRealistic();
   const showLayers = change(() => {
     const top = peel && peelSpec ? Number(peel.value) : Number.POSITIVE_INFINITY;
     if (peel && peelSpec) peel.nextElementSibling.textContent = peelSpec.labelOf(top);
-    scene.layers.forEach(({ name, group, only }, i) => {
+    scene.layers.forEach((layer, i) => {
+      const { name, group } = layer;
       const groups = [group].flat();
       const isOn = solo && group ? groups.at(-1) === solo.group : !groups.some((part) => hidden.has(part));
       const isShown = isOn && (!peelSpec || peelSpec.levelOf(name) <= top);
-      viewer.show_layer(i, isShown && (only ?? isRealistic()) === isRealistic());
+      viewer.show_layer(i, isShown && isUsed(layer));
     });
   });
   const paintLayers = change(() => {

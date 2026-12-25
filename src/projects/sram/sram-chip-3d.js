@@ -92,7 +92,6 @@ async function show(host, attempt) {
   const isFinal = host.dataset.layout === "final";
   const [Viewer, data] = await Promise.all([loadStack3d(attempt), loadLayout(host.dataset.layout)]);
   const title = isFinal ? "New SRAM layout" : "SRAM layout";
-  const floor = BASE / 1000;
   showScene(host, {
     Viewer,
     scene: sceneOf(data),
@@ -101,8 +100,7 @@ async function show(host, attempt) {
     nearest: NEAREST,
     most: MOST,
     start: START,
-    floor,
-    realistic: { floor, disables: "oxide" }, // the oxide is clear, like the glass
+    realistic: { disables: "oxide" }, // the oxide is clear, like the glass
     peel: { levelOf, labelOf },
   });
 }
