@@ -92,7 +92,6 @@ export function bindPanZoom(target, {
   let dragging = false;
   let pinching = false;
   let dragButton = 0;
-  let suppressContextMenu = false;
   let origin = null;
   const spread = () => {
     const [a, b] = [...pointers.values()];
@@ -104,7 +103,6 @@ export function bindPanZoom(target, {
     if (e.pointerType === "mouse" && e.button === 1) e.preventDefault();
     if (!pointers.size) {
       dragged = false;
-      suppressContextMenu = false;
       dragButton = e.pointerType === "mouse" ? e.button : 0;
     }
     origin = { x: e.clientX, y: e.clientY };
@@ -121,7 +119,6 @@ export function bindPanZoom(target, {
       if (!canDrag()) return;
       if (!dragging) {
         dragging = true;
-        if (dragButton === 2) suppressContextMenu = true;
         target.setPointerCapture(e.pointerId);
         target.classList.add(draggingClass);
       }
@@ -172,10 +169,8 @@ export function bindPanZoom(target, {
   };
   const onDragStart = (e) => e.preventDefault();
   const onContextMenu = (e) => {
-    if (suppressContextMenu) {
-      e.preventDefault();
-      suppressContextMenu = false;
-    }
+    // Some browsers open the menu when the button goes down, before it could be a drag. The keyboard still opens it.
+    if (e.button === 2 && dragButtons.includes(2)) e.preventDefault();
   };
   const onWheel = (e) => {
     if (wheelRequiresModifier() && !e.ctrlKey && !e.metaKey) {

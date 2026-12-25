@@ -292,7 +292,7 @@ describe("src/js/viewer.js", () => {
     assert.equal(calls.fit, 1);
   });
 
-  it("supports secondary dragButtons, passes drag/key info, and suppresses contextmenu after right-drag", () => {
+  it("supports secondary dragButtons, passes drag/key info, and suppresses contextmenu for right-drag", () => {
     const target = makeNode("div");
     const drags = [];
     const keyPans = [];
@@ -302,21 +302,16 @@ describe("src/js/viewer.js", () => {
       onKeyPan: (dx, dy, info) => keyPans.push({ dx, dy, ...info }),
     });
 
-    // Right-click without dragging should NOT suppress contextmenu.
-    target.dispatch("pointerdown", { pointerType: "mouse", button: 2, pointerId: 1, clientX: 10, clientY: 10 });
-    target.dispatch("pointerup", { pointerType: "mouse", pointerId: 1 });
+    // Right-drag passes button: 2. The contextmenu is suppressed even before the drag, since that is when
+    // Firefox on Linux and macOS sends it.
     let prevented = false;
-    target.dispatch("contextmenu", { preventDefault: () => { prevented = true; } });
-    assert.equal(prevented, false);
-
-    // Right-drag SHOULD pass button: 2 and suppress contextmenu.
     target.dispatch("pointerdown", { pointerType: "mouse", button: 2, pointerId: 2, clientX: 10, clientY: 10 });
+    target.dispatch("contextmenu", { button: 2, preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true);
     target.dispatch("pointermove", { pointerType: "mouse", pointerId: 2, clientX: 40, clientY: 25, shiftKey: false, altKey: true });
     target.dispatch("pointerup", { pointerType: "mouse", pointerId: 2 });
     assert.equal(drags.length, 1);
     assert.deepEqual(drags[0], { dx: 30, dy: 15, button: 2, shiftKey: false, altKey: true, pointerType: "mouse", clientX: 40, clientY: 25 });
-    target.dispatch("contextmenu", { preventDefault: () => { prevented = true; } });
-    assert.equal(prevented, true);
 
     // Middle-click prevents default (autoscroll) and drags with button: 1.
     let middlePrevented = false;
