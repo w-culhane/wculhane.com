@@ -433,14 +433,10 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   });
   root.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === "q" || e.key === "Q") {
+    const lift = { q: -40, e: 40 }[e.key.toLowerCase()];
+    if (lift) {
       e.preventDefault();
-      change(() => viewer.elevate(-40))();
-      return;
-    }
-    if (e.key === "e" || e.key === "E") {
-      e.preventDefault();
-      change(() => viewer.elevate(40))();
+      change(() => viewer.elevate(lift))();
       return;
     }
     const preset = { 1: VIEWS.fit, 2: VIEWS.top, 3: VIEWS.side }[e.key];
