@@ -153,7 +153,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 <button type="button" aria-pressed="false">same address</button>
 </div>
 <div class="case">
-<!-- figure:_figures/timing/write-read -->
+<!-- figure:_figures/timing case="write-read" -->
 
 1. **Clock high.** The write column decoder starts pulling WBLn low to write a 1.
 2. **Clock low.** The write word line rises and connects the cell to its bit lines. The
@@ -165,7 +165,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 
 </div>
 <div class="case" hidden>
-<!-- figure:_figures/timing/overwrite -->
+<!-- figure:_figures/timing case="overwrite" -->
 
 1. **Clock high.** The write column decoder pulls WBL low instead of WBLn, since it is
    writing a 0.
@@ -176,7 +176,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 
 </div>
 <div class="case" hidden>
-<!-- figure:_figures/timing/other-word -->
+<!-- figure:_figures/timing case="other-word" -->
 
 1. **Clock high.** The first write is to the other word on this row, so this cell’s bit
    lines stay high.
@@ -189,7 +189,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 
 </div>
 <div class="case" hidden>
-<!-- figure:_figures/timing/same-column -->
+<!-- figure:_figures/timing case="same-column" -->
 
 1. **Clock high.** The write column decoder starts pulling WBLn low while the read word
    line for row 0 rises.
@@ -199,7 +199,7 @@ The ports are independent, so a read and a write can happen in the same cycle.
 
 </div>
 <div class="case" hidden>
-<!-- figure:_figures/timing/same-address -->
+<!-- figure:_figures/timing case="same-address" -->
 
 1. **Clock high.** A write and a read of the same cell start together. The cell holds a
    1.
@@ -317,7 +317,7 @@ this reduced the clock period from 60 to 49 ps. With the load after the inverter
 <button type="button" aria-pressed="false">same address</button>
 </div>
 <div class="case">
-<!-- figure:_figures/timing/new-write-read -->
+<!-- figure:_figures/timing case="write-read" layout="final" -->
 
 1. **Clock high.** The write address and data arrive. The write decoders aren't clocked,
    so they start switching right away.
@@ -330,7 +330,7 @@ this reduced the clock period from 60 to 49 ps. With the load after the inverter
 
 </div>
 <div class="case" hidden>
-<!-- figure:_figures/timing/new-overwrite -->
+<!-- figure:_figures/timing case="overwrite" layout="final" -->
 
 1. **Clock high.** The write address and data arrive, this time to write a 0.
 2. **Clock low.** The write word line rises as WBL falls, and the cell flips to 0 just
@@ -342,7 +342,7 @@ this reduced the clock period from 60 to 49 ps. With the load after the inverter
 
 </div>
 <div class="case" hidden>
-<!-- figure:_figures/timing/new-other-word -->
+<!-- figure:_figures/timing case="other-word" layout="final" -->
 
 1. **Clock high.** The first write is to the other word on this row, so this cell’s bit
    lines stay high.
@@ -354,7 +354,7 @@ this reduced the clock period from 60 to 49 ps. With the load after the inverter
 
 </div>
 <div class="case" hidden>
-<!-- figure:_figures/timing/new-same-column -->
+<!-- figure:_figures/timing case="same-column" layout="final" -->
 
 1. **Clock high.** Both addresses arrive, and the row decoders start switching.
 2. **Clock low.** The cell on row 0 pulls RBLn low while the cell on row 1 is written.
@@ -362,7 +362,7 @@ this reduced the clock period from 60 to 49 ps. With the load after the inverter
 
 </div>
 <div class="case" hidden>
-<!-- figure:_figures/timing/new-same-address -->
+<!-- figure:_figures/timing case="same-address" layout="final" -->
 
 1. **Clock high.** A write and a read of the same cell start together. The cell holds a
    1.

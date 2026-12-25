@@ -167,7 +167,7 @@
             "$out/transfers.csv"
         '';
 
-      # The redesigned SRAM's layout
+      # The redesigned SRAM's layout, and the simulated waveforms of both
       sramFor =
         pkgs:
         pkgs.runCommand "wculhane-sram"
@@ -180,12 +180,14 @@
                 root = ./src/projects/sram/_simulation;
                 fileset = pkgs.lib.fileset.unions [
                   ./src/projects/sram/_simulation/gds.py
+                  ./src/projects/sram/_simulation/waveforms.py
                 ];
               }
             }
             mkdir "$out"
             results=${vlsi-project}/results
             python3 gds.py "$results"/final/sram_vanilla.{gds,cdl} "$out/layout-final.json"
+            python3 waveforms.py "$results"/{submitted,final}/timing.tr0.gz "$out/waveforms.json"
           '';
 
       # The 3D viewer, as a script and the WebAssembly that it loads
