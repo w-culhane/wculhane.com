@@ -36,7 +36,7 @@ def render(layout: str = "") -> str:
 <span class="layers-3d">
 {groups}
 </span>
-<label>height <input type="range" min="0" max="1" step="0.01" value="0.3" disabled><output>2.0×</output></label>
+<label>stretch <input type="range" min="0" max="1" step="0.01" value="0.3" disabled><output>2.0×</output></label>
 <label class="peel-3d">layers <input type="range" data-action="peel" min="0" max="5" step="1" value="5" disabled><output>all</output></label>
 {button('data-action="rulers" aria-pressed="false"', "rulers")}
 {button('data-action="realistic" aria-pressed="false"', "realistic")}
