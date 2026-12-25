@@ -60,6 +60,15 @@ const bgr = (color) => {
   return ((n & 255) << 16) | (n & 0xff00) | (n >> 16);
 };
 
+// Stack level (0 for silicon/cells, 1..10 for metals and the vias connecting up to them)
+export function layerLevel(name) {
+  if (name === "glass") return METALS.length;
+  const match = name.match(/^(metal|pads|power|dummy|via|cuts)(\d+)$/);
+  if (!match) return 0;
+  const n = Number(match[2]);
+  return match[1] === "via" || match[1] === "cuts" ? n + 1 : n;
+}
+
 // Move every side of a polygon with square corners outward.
 export function grow(points, by) {
   const at = (i) => points.at(i % points.length);
@@ -353,6 +362,10 @@ async function show(host, attempt) {
     start: START,
     floor: -1,
     realistic: { floor: BASE, shows: "dummy", disables: "oxide" }, // the oxide is clear, like the glass
+    peel: {
+      levelOf: layerLevel,
+      labelOf: (n) => (n === METALS.length ? "all" : n ? `≤M${n}` : "cells"),
+    },
   });
   const buttons = [...host.querySelectorAll("[data-version]")];
   for (const button of buttons) {

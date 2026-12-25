@@ -311,10 +311,10 @@ describe("src/js/viewer.js", () => {
 
     // Right-drag SHOULD pass button: 2 and suppress contextmenu.
     target.dispatch("pointerdown", { pointerType: "mouse", button: 2, pointerId: 2, clientX: 10, clientY: 10 });
-    target.dispatch("pointermove", { pointerType: "mouse", pointerId: 2, clientX: 40, clientY: 25, shiftKey: false });
+    target.dispatch("pointermove", { pointerType: "mouse", pointerId: 2, clientX: 40, clientY: 25, shiftKey: false, altKey: true });
     target.dispatch("pointerup", { pointerType: "mouse", pointerId: 2 });
     assert.equal(drags.length, 1);
-    assert.deepEqual(drags[0], { dx: 30, dy: 15, button: 2, shiftKey: false, pointerType: "mouse", clientX: 40, clientY: 25 });
+    assert.deepEqual(drags[0], { dx: 30, dy: 15, button: 2, shiftKey: false, altKey: true, pointerType: "mouse", clientX: 40, clientY: 25 });
     target.dispatch("contextmenu", { preventDefault: () => { prevented = true; } });
     assert.equal(prevented, true);
 
@@ -331,6 +331,36 @@ describe("src/js/viewer.js", () => {
     target.dispatch("keydown", { key: "ArrowRight", ctrlKey: false, metaKey: false, altKey: false, shiftKey: true });
     assert.equal(keyPans.length, 1);
     assert.equal(keyPans[0].shiftKey, true);
+
+    handle.destroy();
+  });
+
+  it("distinguishes trackpad wheel pan from pinch/mouse zoom and notifies on blocked inline wheel", () => {
+    const target = makeNode("div");
+    let blocked = 0;
+    const pans = [];
+    const zooms = [];
+    let requireMod = true;
+    const handle = bindPanZoom(target, {
+      wheelRequiresModifier: () => requireMod,
+      onWheelBlocked: () => { blocked += 1; },
+      onWheelPan: (dx, dy) => pans.push([dx, dy]),
+      onWheelZoom: (factor) => zooms.push(factor),
+    });
+
+    // Inline wheel without modifier fires onWheelBlocked and does not pan/zoom.
+    target.dispatch("wheel", { deltaX: 0, deltaY: 100, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 10, clientY: 10 });
+    assert.equal(blocked, 1);
+    assert.equal(pans.length, 0);
+    assert.equal(zooms.length, 0);
+
+    // Expanded: trackpad two-finger scroll pans; pinch (ctrlKey) and mouse wheel notch zoom.
+    requireMod = false;
+    target.dispatch("wheel", { deltaX: 12, deltaY: -8, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 10, clientY: 10 });
+    assert.deepEqual(pans, [[-12, 8]]);
+    target.dispatch("wheel", { deltaX: 0, deltaY: -10, deltaMode: 0, ctrlKey: true, metaKey: false, clientX: 10, clientY: 10 });
+    target.dispatch("wheel", { deltaX: 0, deltaY: -100, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 10, clientY: 10 });
+    assert.equal(zooms.length, 2);
 
     handle.destroy();
   });

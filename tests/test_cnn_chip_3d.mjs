@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { before, describe, it } from "node:test";
 import { HEIGHT, loadChip, loadLibrary } from "../src/projects/cnn-accelerator/cnn-gates.js";
-import { addDummies, grow, rowWidths, sceneOf } from "../src/projects/cnn-accelerator/cnn-chip-3d.js";
+import { addDummies, grow, layerLevel, rowWidths, sceneOf } from "../src/projects/cnn-accelerator/cnn-chip-3d.js";
 
 const METALS = Array.from({ length: 10 }, (_, i) => i + 1);
 const PATHS = { "cnn-cells.json": "cells.json", "cnn-rtl.bin": "rtl/gates.bin", "cnn-hls.bin": "hls/gates.bin" };
@@ -276,6 +276,20 @@ for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () =
           assert.ok(points[i] === x || points[i + 1] === y);
         }
       }
+    }
+  });
+
+  it("maps every layer name to its stack peel level without floating vias", () => {
+    assert.equal(layerLevel("cells"), 0);
+    assert.equal(layerLevel("poly"), 0);
+    assert.equal(layerLevel("metal1"), 1);
+    assert.equal(layerLevel("via1"), 2);
+    assert.equal(layerLevel("cuts4"), 5);
+    assert.equal(layerLevel("power10"), 10);
+    assert.equal(layerLevel("glass"), 10);
+    for (const { name } of scene.layers) {
+      const level = layerLevel(name);
+      assert.ok(level >= 0 && level <= 10, `${name} -> ${level}`);
     }
   });
 });

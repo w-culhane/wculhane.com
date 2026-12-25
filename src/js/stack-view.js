@@ -32,25 +32,50 @@ export async function loadStack3d(attempt) {
 //   later      { group: a function that adds the boxes of it to the scene, and returns the layers that they are on }
 //              for groups that aren't there until they are shown
 //   realistic  what is different with the actual materials: the floor, a group that shows, and one that can't
+//   peel       { levelOf(name), max, labelOf(level) } if the bar has a layer peel slider
 //   alt        what it looks like, if that isn't the same as for the picture
 // This returns a function that changes to another { scene, title, label, alt, fill, later }.
-export function showScene(host, { Viewer, nearest, most, start, floor, realistic: actual, ...first }) {
+export function showScene(host, { Viewer, nearest, most, start, floor, realistic: actual, peel: peelSpec, ...first }) {
   let { scene, title, label, alt, fill, later } = first;
   const root = host.querySelector(".chip");
   const bar = host.querySelector(".viewer-bar");
   const [realistic, rulers, expand, fit] = ["realistic", "rulers", "expand", "fit"].map((name) => bar.querySelector(`[data-action="${name}"]`));
-  const slider = bar.querySelector("input");
+  const slider = bar.querySelector('input:not([data-action="peel"])');
+  const peel = bar.querySelector('[data-action="peel"]');
   const pictured = root.querySelector("img").alt;
   const overlay = svg("svg", { "aria-hidden": "true" });
+  const compassDial = svg(
+    "svg",
+    { viewBox: "-18 -18 36 36", "aria-hidden": "true" },
+    svg("path", { class: "ticks", d: "M0 -14V-11M14 0H11M0 14V11M-14 0H-11" }),
+    svg("path", { class: "north", d: "M0 -11L3.5 -2H-3.5Z" }),
+    svg("path", { class: "south", d: "M0 11L3.5 2H-3.5Z" }),
+    svg("text", { x: "0", y: "-12.5" }, "N"),
+  );
+  const compass = el("button", {
+    type: "button",
+    className: "compass-3d",
+    title: "Align north (click again for top-down)",
+  }, compassDial);
+  compass.setAttribute("aria-label", "Align north");
+  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+  const scrollHint = el("div", {
+    className: "scroll-hint-3d",
+    textContent: `${isMac ? "⌘" : "Ctrl"} + scroll to zoom · or expand`,
+  });
+  scrollHint.setAttribute("aria-hidden", "true");
   const toggles = [...bar.querySelectorAll("[data-group]")];
   const viewBtns = [...bar.querySelectorAll("[data-view]")];
   const hidden = new Set(toggles.filter((toggle) => toggle.getAttribute("aria-pressed") === "false").map((toggle) => toggle.dataset.group));
   const added = new Set();
+  let solo = null;
   let viewer = null;
   let lost = null; // the viewer from before the browser took its context away
   let frame = 0;
   let moveFrame = 0;
   let timer = 0;
+  let hintTimer = 0;
+  let velocity = null;
 
   let canvas = makeCanvas();
   function makeCanvas() {
@@ -79,9 +104,11 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
     const isUnfinished = viewer.draw();
     const level = viewer.level();
     const [minLevel, maxLevel] = viewer.level_bounds();
+    const [, , , yaw, pitch] = viewer.view();
     percent.textContent = `${Math.round(level * 100)}%`;
     zoomOut.disabled = level <= minLevel * 1.01;
     zoomIn.disabled = level >= maxLevel * 0.99;
+    compassDial.style.transform = `rotateX(${((Math.PI / 2 - pitch) * 45).toFixed(1)}deg) rotate(${((yaw * 180) / Math.PI).toFixed(1)}deg)`;
     drawRulers();
     if (isUnfinished) draw();
     clearTimeout(timer);
@@ -146,7 +173,7 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
     step(began);
   }
   const stretch = change(() => {
-    bar.querySelector("output").textContent = `${height().toFixed(height() < 9.95 ? 1 : 0)}×`;
+    slider.nextElementSibling.textContent = `${height().toFixed(height() < 9.95 ? 1 : 0)}×`;
     viewer.set_stretch(height());
   });
   const resize = () => {
@@ -156,10 +183,14 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
     paint(); // now, since this clears the canvas and the next frame would be too late
   };
   const isRealistic = () => realistic?.getAttribute("aria-pressed") === "true";
-  const showLayers = change(() => scene.layers.forEach(({ group, only }, i) => {
-    const isShown = ![group].flat().some((name) => hidden.has(name));
-    viewer.show_layer(i, isShown && (only ?? isRealistic()) === isRealistic());
-  }));
+  const showLayers = change(() => {
+    const top = peel && peelSpec ? Number(peel.value) : Number.POSITIVE_INFINITY;
+    if (peel && peelSpec) peel.nextElementSibling.textContent = peelSpec.labelOf(top);
+    scene.layers.forEach(({ name, group, only }, i) => {
+      const isShown = ![group].flat().some((part) => hidden.has(part)) && (!peelSpec || peelSpec.levelOf(name) <= top);
+      viewer.show_layer(i, isShown && (only ?? isRealistic()) === isRealistic());
+    });
+  });
   const paintLayers = change(() => {
     const isTrue = isRealistic();
     scene.layers.forEach(({ material }, i) => viewer.paint_layer(i, isTrue ? rgb(material) : undefined, isTrue ? SHINE : undefined));
@@ -198,7 +229,7 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
   const hint = el(
     "p",
     { className: "hint-3d" },
-    el("span", { className: "mouse" }, "drag to orbit · right- or shift-drag to pan · scroll to zoom"),
+    el("span", { className: "mouse" }, "drag: orbit · right/shift-drag: pan · alt-drag / Q·E: height · scroll/pinch: zoom · alt-click layer: solo"),
     el("span", { className: "touch" }, "drag to orbit · two fingers to pan and zoom"),
   );
   const body = el("div", { className: "body" }, hint);
@@ -218,7 +249,7 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
     dialog.remove();
     throw error;
   }
-  root.replaceChildren(canvas, overlay);
+  root.replaceChildren(canvas, overlay, compass, scrollHint);
   root.classList.add("pannable");
   root.setAttribute("tabindex", "0");
   // Add the boxes of a group that isn't there until it is shown, and return the layers that they are on.
@@ -227,21 +258,44 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
     added.add(group);
     return later[group]();
   };
+  const syncToggles = () => {
+    for (const toggle of toggles) toggle.setAttribute("aria-pressed", !hidden.has(toggle.dataset.group));
+  };
+  const loadGroup = (group) => {
+    const changed = addLater(group);
+    if (viewer) scene.layers.forEach((layer, i) => { if (changed.includes(layer)) addBoxes(i); });
+  };
   const showGroup = (group, isShown) => {
+    solo = null;
     if (isShown) hidden.delete(group);
     else hidden.add(group);
-    toggles.find((toggle) => toggle.dataset.group === group).setAttribute("aria-pressed", isShown);
-    if (isShown) {
-      const changed = addLater(group);
-      if (viewer) scene.layers.forEach((layer, i) => { if (changed.includes(layer)) addBoxes(i); });
+    if (isShown) loadGroup(group);
+    syncToggles();
+    showLayers();
+  };
+  const soloGroup = (group) => {
+    if (solo?.group === group) {
+      hidden.clear();
+      for (const name of solo.previous) hidden.add(name);
+      solo = null;
+    } else {
+      solo = { group, previous: new Set(hidden) };
+      hidden.clear();
+      for (const toggle of toggles) {
+        if (toggle.dataset.group !== group) hidden.add(toggle.dataset.group);
+      }
+      loadGroup(group);
     }
+    syncToggles();
     showLayers();
   };
   for (const toggle of toggles) {
     const { group } = toggle.dataset;
-    toggle.addEventListener("click", () => showGroup(group, hidden.has(group)));
+    toggle.title = toggle.title ? `${toggle.title} (Alt-click to solo)` : "Alt-click to solo";
+    toggle.addEventListener("click", (e) => (e.altKey ? soloGroup(group) : showGroup(group, hidden.has(group))));
   }
   slider.addEventListener("input", stretch);
+  peel?.addEventListener("input", showLayers);
   const useless = toggles.find((toggle) => toggle.dataset.group === actual?.disables);
   let before = {};
   // The actual proportions and materials
@@ -262,8 +316,19 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
   });
   fit.addEventListener("click", () => lookAt(...VIEWS.fit));
   for (const btn of viewBtns) btn.addEventListener("click", () => lookAt(...VIEWS[btn.dataset.view]));
+  compass.addEventListener("pointerdown", (e) => e.stopPropagation());
+  compass.addEventListener("dblclick", (e) => e.stopPropagation());
+  compass.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!viewer) return;
+    const [, , , yaw, pitch] = viewer.view();
+    if (Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))) > 0.05) lookAt(0, pitch);
+    else if (pitch < Math.PI / 2 - 0.05) lookAt(...VIEWS.top);
+    else lookAt(...VIEWS.fit);
+  });
   const openDialog = () => {
     if (dialog.open) return;
+    scrollHint.classList.remove("shown");
     host.style.minHeight = `${host.getBoundingClientRect().height}px`;
     body.prepend(root, bar);
     root.classList.add("zoomed"); // so that touches don't scroll
@@ -281,18 +346,61 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
     const at = root.getBoundingClientRect();
     return [x - at.left - root.clientLeft, y - at.top - root.clientTop];
   };
+  const applyDrag = (mode, dx, dy, x, y) => {
+    if (mode === "elevate") viewer.elevate(dy);
+    else if (mode === "pan") viewer.pan_at(...place(x, y), dx, dy);
+    else viewer.orbit(dx, dy);
+  };
+  root.addEventListener("pointerdown", () => {
+    stop();
+    velocity = null;
+  });
   bindPanZoom(root, {
     dragButtons: [0, 1, 2],
     panStep: 20,
-    onDrag: change((dx, dy, { button, shiftKey, clientX, clientY }) => {
-      if (button !== 0 || shiftKey) viewer.pan_at(...place(clientX, clientY), dx, dy);
-      else viewer.orbit(dx, dy);
+    onDrag: change((dx, dy, { button, shiftKey, altKey, clientX, clientY }) => {
+      const mode = altKey ? "elevate" : button !== 0 || shiftKey ? "pan" : "orbit";
+      applyDrag(mode, dx, dy, clientX, clientY);
+      const now = performance.now();
+      const dt = velocity && velocity.mode === mode ? Math.min(50, Math.max(8, now - velocity.at)) : 16;
+      const [ivx, ivy] = [dx / dt, dy / dt];
+      velocity = velocity && velocity.mode === mode
+        ? { mode, vx: velocity.vx * 0.55 + ivx * 0.45, vy: velocity.vy * 0.55 + ivy * 0.45, x: clientX, y: clientY, at: now }
+        : { mode, vx: ivx, vy: ivy, x: clientX, y: clientY, at: now };
     }),
+    onGestureEnd: ({ wasDragging }) => {
+      const momentum = velocity;
+      velocity = null;
+      if (!wasDragging || !momentum || !viewer) return;
+      if (performance.now() - momentum.at > 60 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      let { vx, vy } = momentum;
+      if (Math.hypot(vx, vy) < 0.08) return;
+      let last = performance.now();
+      const coast = (now) => {
+        if (!viewer) { moveFrame = 0; return; }
+        const dt = Math.min(40, Math.max(1, now - last));
+        last = now;
+        const decay = Math.exp(-dt / 140);
+        vx *= decay;
+        vy *= decay;
+        if (Math.hypot(vx, vy) < 0.02) { moveFrame = 0; return; }
+        applyDrag(momentum.mode, vx * dt, vy * dt, momentum.x, momentum.y);
+        draw();
+        moveFrame = requestAnimationFrame(coast);
+      };
+      moveFrame = requestAnimationFrame(coast);
+    },
     onPinch: change(({ factor, dx, dy, clientX, clientY }) => {
       viewer.pan(dx, dy);
       viewer.zoom(factor, ...place(clientX, clientY));
     }),
     wheelRequiresModifier: () => !dialog.open,
+    onWheelBlocked: () => {
+      scrollHint.classList.add("shown");
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(() => scrollHint.classList.remove("shown"), 1400);
+    },
+    onWheelPan: change((dx, dy, x, y) => viewer.pan_at(...place(x, y), dx, dy)),
     onWheelZoom: (factor, x, y) => zoomBy(factor, ...place(x, y)),
     onKeyPan: change((dx, dy, { shiftKey }) => (shiftKey ? viewer.pan(dx * 3, dy * 3) : viewer.orbit(dx, dy))),
     onZoomStep: (factor) => animateZoom(factor),
@@ -301,18 +409,29 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
   });
   root.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "q" || e.key === "Q") {
+      e.preventDefault();
+      change(() => viewer.elevate(-40))();
+      return;
+    }
+    if (e.key === "e" || e.key === "E") {
+      e.preventDefault();
+      change(() => viewer.elevate(40))();
+      return;
+    }
     const preset = { 1: VIEWS.fit, 2: VIEWS.top, 3: VIEWS.side }[e.key];
     if (!preset) return;
     e.preventDefault();
     lookAt(...preset);
   });
-  root.addEventListener("dblclick", (e) => animateZoom(2, ...place(e.clientX, e.clientY)));
+  root.addEventListener("dblclick", (e) => animateZoom(e.shiftKey ? 0.5 : 2, ...place(e.clientX, e.clientY)));
   new ResizeObserver(resize).observe(root);
   for (const control of bar.querySelectorAll("button, input")) control.disabled = false;
 
   return (next) => {
     const before = { scene, title, label, alt, fill, later, canvas, viewer, lost, groups: [...added] };
     stop();
+    velocity = null;
     try {
       ({ scene, title, label, alt, fill, later } = next);
       added.clear();

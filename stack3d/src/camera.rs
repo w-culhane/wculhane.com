@@ -293,6 +293,13 @@ impl Camera {
         self.pitch = (self.pitch + dy * TURN).clamp(LOWEST, HIGHEST);
     }
 
+    /// Move the focus height up or down by a vertical drag distance in pixels.
+    pub fn elevate(&mut self, dy: f32) {
+        let size = self.pixel() * self.distance;
+        self.target[2] += dy * size / self.pitch.cos().max(0.25);
+        self.limit();
+    }
+
     /// Move the scene by a distance in pixels.
     pub fn pan(&mut self, dx: f32, dy: f32) {
         let size = self.pixel() * self.distance;
@@ -347,7 +354,7 @@ impl Camera {
         let [w, h, top] = self.scene;
         self.target[0] = self.target[0].clamp(0., w);
         self.target[1] = self.target[1].clamp(-h, 0.);
-        self.target[2] = self.target[2].clamp(0., top / 2.);
+        self.target[2] = self.target[2].clamp(0., top);
         self.fitted = false;
     }
 
@@ -574,6 +581,25 @@ mod tests {
         }
         let after = (camera.target[0] - 130.).hypot(camera.target[1] + 125.);
         assert!(after < off_center * 0.5, "{after} vs {off_center}");
+    }
+
+    #[test]
+    fn elevating_adjusts_focus_height_within_the_stack() {
+        let mut camera = camera();
+        camera.set_ends(0., 200.);
+        camera.look_from(0., 0.2);
+        camera.zoom(4., 400., 250.);
+        let start = camera.target[2];
+        camera.elevate(40.);
+        assert!(camera.target[2] > start);
+        for _ in 0..50 {
+            camera.elevate(100.);
+        }
+        assert_eq!(camera.target[2], 200.);
+        for _ in 0..100 {
+            camera.elevate(-100.);
+        }
+        assert_eq!(camera.target[2], 0.);
     }
 
     #[test]

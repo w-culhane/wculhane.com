@@ -77,6 +77,8 @@ export function bindPanZoom(target, {
   wheelClamp = 120,
   wheelSensitivity = 0.0025,
   onWheelZoom = () => {},
+  onWheelPan = null,
+  onWheelBlocked = null,
   panStep = 60,
   canKey = () => true,
   onKeyPan = () => {},
@@ -126,6 +128,7 @@ export function bindPanZoom(target, {
       onDrag(now.x - last.x, now.y - last.y, {
         button: dragButton,
         shiftKey: e.shiftKey,
+        altKey: e.altKey,
         pointerType: e.pointerType,
         clientX: now.x,
         clientY: now.y,
@@ -175,8 +178,21 @@ export function bindPanZoom(target, {
     }
   };
   const onWheel = (e) => {
-    if (wheelRequiresModifier() && !e.ctrlKey && !e.metaKey) return;
+    if (wheelRequiresModifier() && !e.ctrlKey && !e.metaKey) {
+      onWheelBlocked?.(e);
+      return;
+    }
     e.preventDefault();
+    if (
+      onWheelPan &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      e.deltaMode === 0 &&
+      (e.deltaX !== 0 || Math.abs(e.deltaY) < 40)
+    ) {
+      onWheelPan(-e.deltaX, -e.deltaY, e.clientX, e.clientY);
+      return;
+    }
     const lines = e.deltaMode === 1 ? 16 : 1;
     const delta = clamp(e.deltaY * lines, -wheelClamp, wheelClamp);
     onWheelZoom(Math.exp(-delta * wheelSensitivity), e.clientX, e.clientY);

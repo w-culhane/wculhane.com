@@ -191,11 +191,54 @@ svg.map { --lit: #c48a00; min-width: 0; font-size: 11.5px; }
 .controls-3d, .controls-3d :is(span:not(.key), label) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3em; }
 .controls-3d { gap: 0.3em 0.9em; font-size: 0.9em; }
 .controls-3d input { width: 10em; accent-color: var(--accent); }
+.controls-3d .peel-3d input { width: 7.5em; }
 .controls-3d .key:not([hidden]) { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4em; box-shadow: 0 0 0 1px var(--border); }
 .viewer-bar .controls-3d output:not(:empty):not(:empty) { flex: none; min-width: 4ch; min-height: 0; margin: 0; font-size: 1em; }
 figure > .viewer-bar .controls-3d :is(label, [data-group="oxide"], .views-3d) { display: none; } /* only expanded, where there is room */
 .viewer-dialog .chip-3d + .viewer-bar { justify-content: center; }
 .viewer-dialog .chip-3d + .viewer-bar > .viewer-btn { display: none; } /* it has its own */
+.chip-3d .compass-3d {
+    position: absolute;
+    top: 0.6em;
+    right: 0.6em;
+    display: grid;
+    place-items: center;
+    width: 2.5em;
+    height: 2.5em;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    cursor: pointer;
+    perspective: 120px;
+}
+.chip-3d .compass-3d:hover,
+.chip-3d .compass-3d:focus-visible {
+    border-color: var(--accent);
+    background: rgba(0, 0, 0, 0.78);
+}
+.chip-3d .compass-3d svg { position: static; width: 100%; height: 100%; pointer-events: none; }
+.chip-3d .compass-3d .north { fill: var(--accent); stroke: none; }
+.chip-3d .compass-3d .south { fill: rgba(255, 255, 255, 0.4); stroke: none; }
+.chip-3d .compass-3d .ticks { stroke: rgba(255, 255, 255, 0.45); stroke-width: 1.2; }
+.chip-3d .compass-3d text { font-size: 7.5px; font-weight: bold; fill: #fff; stroke: none; }
+.chip-3d .scroll-hint-3d {
+    position: absolute;
+    left: 50%;
+    bottom: 0.75em;
+    transform: translateX(-50%);
+    padding: 0.25em 0.7em;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    font-size: 0.8em;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+.chip-3d .scroll-hint-3d.shown { opacity: 1; }
 .hint-3d { margin: 0.35em 0 0; font-size: 0.78em; color: var(--muted); text-align: center; }
 .hint-3d .touch { display: none; }
 @media (pointer: coarse) {

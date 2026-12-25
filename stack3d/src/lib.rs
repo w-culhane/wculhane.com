@@ -249,6 +249,11 @@ impl Viewer {
         self.camera.pan_at(x, y, dx, dy);
     }
 
+    /// Move the vertical focus height by a drag distance in pixels.
+    pub fn elevate(&mut self, dy: f32) {
+        self.camera.elevate(dy);
+    }
+
     /// Zoom in toward a place on the canvas.
     pub fn zoom(&mut self, factor: f32, x: f32, y: f32) {
         self.camera.zoom(factor, x, y);
