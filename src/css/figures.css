@@ -170,8 +170,8 @@ svg.map { --lit: #c48a00; min-width: 0; font-size: 11.5px; }
         display: block;
         position: fixed;
         top: 5rem;
-        left: calc(50% + 21em + 1.25rem);
-        width: min(21rem, 50vw - 21em - 2.75rem);
+        left: calc(50% + var(--content-half) + 1.25rem);
+        width: var(--side-width);
         visibility: hidden;
         opacity: 0;
         transition: opacity 0.15s, visibility 0.15s;
@@ -192,7 +192,7 @@ svg.map { --lit: #c48a00; min-width: 0; font-size: 11.5px; }
 .controls-3d input { width: 10em; accent-color: var(--accent); }
 .controls-3d .peel-3d input { width: 7.5em; }
 .controls-3d .key { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4em; box-shadow: 0 0 0 1px var(--border); }
-.viewer-bar .controls-3d output:not(:empty):not(:empty) { flex: none; min-width: 4ch; min-height: 0; margin: 0; font-size: 1em; }
+.viz .viewer-bar .controls-3d output { flex: none; min-width: 4ch; min-height: 0; margin: 0; font-size: 1em; }
 /* These are only for when it is expanded, where there is room. */
 figure > .viewer-bar .controls-3d :is(label, .layers-3d, [data-action="rulers"], [data-action="reflections"]) { display: none; }
 .viewer-dialog .chip-3d + .viewer-bar { justify-content: center; }

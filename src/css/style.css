@@ -51,6 +51,9 @@
     --sel-bg: #ff0;
     --sel-fg: #000;
     --edge: #7a7a7a;
+    --content-max: 42em;
+    --content-half: 21em;
+    --side-width: min(21rem, 50vw - var(--content-half) - 2.75rem);
 }
 
 @media (prefers-color-scheme: light) {
@@ -86,7 +89,7 @@ html {
 body {
     margin: 1.5em auto 3em;
     padding: 0 1rem;
-    max-width: 42em;
+    max-width: var(--content-max);
     font: 16px/1.6 "Iosevka Curly Slab", "Iosevka Fallback", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
     /* Otherwise, >> looks like a much-greater-than sign */
     font-variant-ligatures: none;

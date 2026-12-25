@@ -12,13 +12,12 @@
 .types { margin: 0.75em 0 0; font-size: 0.8em; }
 .layer .vias { fill: #000; }
 
-.chip .trace { fill: #fff; pointer-events: none; }
 .chip .dim { display: none; pointer-events: none; }
 .chip.tracing .dim { display: inline; fill: #000; fill-opacity: 0.7; }
 .chip .shade { fill: #000; fill-opacity: 0.65; pointer-events: none; }
 .chip .names { pointer-events: none; }
 .chip .names text { fill: #000; font-size: 22px; font-weight: bold; }
-.chip .trace { fill: #ffc53d; fill-opacity: 0.6; }
+.chip .trace { fill: #ffc53d; fill-opacity: 0.6; pointer-events: none; }
 .chip.tracing .trace { fill-opacity: 1; }
 .chip .trace.device { fill-opacity: 0.45; }
 .chip .plan { display: none; }

@@ -210,7 +210,7 @@ figure .pair img {
         position: absolute;
         top: 0;
         left: calc(100% + 2.25rem);
-        width: min(21rem, 50vw - 21rem - 2.75rem);
+        width: var(--side-width);
         margin: 0;
     }
 }
@@ -391,7 +391,7 @@ svg.fig {
         position: absolute;
         top: 0;
         left: calc(100% + 2.25rem);
-        width: min(21rem, 50vw - 21rem - 2.75rem);
+        width: var(--side-width);
     }
 }
 .fig .move { fill: var(--border); }

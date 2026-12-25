@@ -5,8 +5,8 @@
         display: block;
         position: fixed;
         top: 5rem;
-        right: calc(50% + 21em + 0.75rem);
-        width: min(17.5em, 50vw - 21em - 1.75rem);
+        right: calc(50% + var(--content-half) + 0.75rem);
+        width: min(17.5em, 50vw - var(--content-half) - 1.75rem);
         max-height: calc(100vh - 7rem);
         overflow-y: auto;
     }
