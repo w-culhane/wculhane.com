@@ -139,12 +139,16 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
     if (now !== undefined) {
       setSharpness(pacer.part);
       clearTimeout(restTimer);
-      if (sharpness < 1) restTimer = setTimeout(sharpen, REST);
     }
     const isUnfinished = viewer.draw();
     cancelAnimationFrame(tick);
     // The browser is ready for another frame later if this one is slow. Ones that also get something ready don't count.
-    if (now !== undefined && !isUnfinished) tick = requestAnimationFrame((next) => pacer.add(next - now));
+    if (now !== undefined && !isUnfinished) {
+      tick = requestAnimationFrame((next) => {
+        pacer.add(next - now);
+        if (sharpness < 1) restTimer = setTimeout(sharpen, REST); // from here, since a slow frame can take longer than that
+      });
+    }
     const level = viewer.level();
     const [minLevel, maxLevel] = viewer.level_bounds();
     const [, , , yaw, pitch] = viewer.view();
@@ -164,7 +168,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
     fitCanvas();
   }
   function sharpen() {
-    if (!viewer) return;
+    if (!viewer || frame) return; // it is still moving
     setSharpness(1);
     cancelAnimationFrame(frame);
     paint();

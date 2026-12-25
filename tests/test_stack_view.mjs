@@ -215,3 +215,64 @@ test("frames only get less sharp when they are slow and that helps", () => {
   // Limited by something else
   assert.equal(run(() => 33), 1);
 });
+
+// Show a scene on a pretend screen, where each frame takes some time for how sharp it is.
+function withScreen(costOf, act) {
+  const names = ["requestAnimationFrame", "cancelAnimationFrame", "setTimeout", "clearTimeout"];
+  const saved = names.map((name) => globalThis[name]);
+  const REFRESH = 1000 / 60;
+  let [now, id, cost, canvas] = [0, 0, 0, null];
+  let frames = new Map();
+  const timers = new Map();
+  const sizes = []; // how sharp the canvas was made each time
+  globalThis.requestAnimationFrame = (fn) => { frames.set(++id, fn); return id; };
+  globalThis.cancelAnimationFrame = (key) => frames.delete(key);
+  globalThis.setTimeout = (fn, ms = 0) => { timers.set(++id, { fn, at: now + ms }); return id; };
+  globalThis.clearTimeout = (key) => timers.delete(key);
+  class ScreenViewer extends MockViewer {
+    constructor(...values) { super(...values); canvas = this.canvas; }
+    look_like() {}
+    resize(...size) { sizes.push(size[2]); }
+    draw() { cost += costOf(sizes.at(-1) ?? 1); return false; }
+  }
+  const ui = makeStackHost();
+  const handle = showScene(ui.host, {
+    Viewer: ScreenViewer, nearest: 0.1, levelOf: () => 0, lowest: 1, scene: makeScene(), title: "Slow", label: "Slow 3D",
+  });
+  const run = (count, isMoving) => {
+    for (let i = 0; i < count; i += 1) {
+      const next = Math.max(1, Math.ceil((cost - 0.01) / REFRESH)) * REFRESH + now;
+      cost = 0;
+      for (;;) {
+        const [key, timer] = [...timers].sort((a, b) => a[1].at - b[1].at)[0] ?? [];
+        if (!timer || timer.at > next) break;
+        timers.delete(key);
+        now = Math.max(now, timer.at);
+        timer.fn();
+      }
+      now = next;
+      if (isMoving) ui.slider.dispatch("input"); // browsers send these right before a frame
+      const ready = frames;
+      frames = new Map();
+      for (const fn of ready.values()) fn(now);
+    }
+  };
+  try {
+    act({ ui, sizes, move: (count) => run(count, true), rest: (count) => run(count, false), canvas: () => canvas });
+  } finally {
+    handle.destroy();
+    names.forEach((name, i) => { globalThis[name] = saved[i]; });
+  }
+}
+
+test("a slow view stays less sharp until it stops", () => {
+  withScreen((sharp) => 800 * sharp ** 2, ({ sizes, move, rest }) => {
+    move(40);
+    assert.ok(sizes.at(-1) < 0.6);
+    const count = sizes.length;
+    move(40); // over 150 ms each
+    assert.equal(sizes.length, count);
+    rest(30);
+    assert.equal(sizes.at(-1), 1);
+  });
+});
