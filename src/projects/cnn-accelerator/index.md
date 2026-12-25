@@ -404,7 +404,7 @@ for the clock and long wires.
 
 <figure class="viz" id="cnn-chip-3d">
 <!-- figure:_figures/chip-3d -->
-<figcaption>The core of each version, which is stretched upward unless it is set to realistic since the RTL version is 264 µm wide and only 12 µm tall. The layouts are from before filler cells are added, so the ones here are approximate. The block in the corner of the HLS version is its image RAM.</figcaption>
+<figcaption>The core of each version, stretched to three times its height at first since the RTL version is 264 µm wide and only 12 µm tall. The heights are from the NanGate library's extraction rules. They don't have the materials, junctions, or spacers, so those are typical for transistors and wires of this size. The layouts don't have filler cells, so the ones here are approximate. The block in the corner of the HLS version is its image RAM.</figcaption>
 </figure>
 
 <aside class="map-side" id="cnn-map" aria-label="Current block">
