@@ -22,8 +22,8 @@ export async function loadStack3d(attempt) {
 //   Viewer     from loadStack3d
 //   scene      { width, height, layers }. The layers have { group, bottom, top, color, boxes }, and can have
 //              { colors, detail, isClear, isRound, material, only }. Boxes are flat lists of x, y, width, and
-//              height. A layer with more than one group only shows when all of them do. One with `only` is just
-//              for the actual materials (true) or the colors (false).
+//              height. A layer with more than one group only shows when all of them do, or when the last one is
+//              soloed. One with `only` is just for the actual materials (true) or the colors (false).
 //   title, label   for the expanded view
 //   nearest    that the view gets to the ground
 //   most, start    how much taller than it actually is it can be, and is at first
@@ -187,7 +187,9 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
     const top = peel && peelSpec ? Number(peel.value) : Number.POSITIVE_INFINITY;
     if (peel && peelSpec) peel.nextElementSibling.textContent = peelSpec.labelOf(top);
     scene.layers.forEach(({ name, group, only }, i) => {
-      const isShown = ![group].flat().some((part) => hidden.has(part)) && (!peelSpec || peelSpec.levelOf(name) <= top);
+      const groups = [group].flat();
+      const isOn = solo ? groups.at(-1) === solo.group : !groups.some((part) => hidden.has(part));
+      const isShown = isOn && (!peelSpec || peelSpec.levelOf(name) <= top);
       viewer.show_layer(i, isShown && (only ?? isRealistic()) === isRealistic());
     });
   });
@@ -278,8 +280,10 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
       hidden.clear();
       for (const name of solo.previous) hidden.add(name);
       solo = null;
+      // The scene could have changed since then.
+      for (const toggle of toggles) if (!hidden.has(toggle.dataset.group)) loadGroup(toggle.dataset.group);
     } else {
-      solo = { group, previous: new Set(hidden) };
+      solo = { group, previous: solo?.previous ?? new Set(hidden) };
       hidden.clear();
       for (const toggle of toggles) {
         if (toggle.dataset.group !== group) hidden.add(toggle.dataset.group);
