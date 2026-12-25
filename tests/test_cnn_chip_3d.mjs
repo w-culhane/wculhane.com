@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 import { HEIGHT, loadChip, loadLibrary } from "../src/projects/cnn-accelerator/cnn-gates.js";
 import { layerLevel } from "../src/projects/cnn-accelerator/cnn-chip-3d.js";
-import { grow, rowWidths, sceneOf } from "../src/projects/cnn-accelerator/cnn-chip-scene.js";
+import { grow, packScene, partsOf, rowWidths, sceneOf } from "../src/projects/cnn-accelerator/cnn-chip-scene.js";
 import { baseFetch } from "./cnn_test_helpers.mjs";
 
 const METALS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () => {
   let chip;
+  let library;
   let scene;
   const usedPins = () => chip.places.filter(({ net }) => net >= 0);
   const boxesOf = (name) => {
@@ -21,7 +22,7 @@ for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () =
     const original = globalThis.fetch;
     globalThis.fetch = baseFetch;
     try {
-      const library = await loadLibrary();
+      library = await loadLibrary();
       chip = await loadChip(version);
       scene = sceneOf(chip, library);
     } finally {
@@ -207,6 +208,21 @@ for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () =
       }
     });
   }
+
+  it("is the same from a worker, which only gets a copy of the data", () => {
+    const { layers, places } = packScene(structuredClone(partsOf(chip)), library);
+    assert.equal(layers.length, scene.layers.length);
+    for (const [i, { boxes, colors }] of layers.entries()) {
+      assert.deepEqual(boxes, Float32Array.from(scene.layers[i].boxes));
+      assert.deepEqual(colors, Uint32Array.from(scene.layers[i].colors));
+    }
+    const { gaps } = scene;
+    assert.ok(gaps.length > 0);
+    for (const list of Object.values(places)) assert.equal(list.length, chip.count + gaps.length);
+    assert.equal(places.kinds[0], chip.kind[0]);
+    assert.equal(places.kinds.at(-1), chip.kinds.length + gaps.at(-1).kind);
+    assert.equal(places.x.at(-1), Math.fround(gaps.at(-1).x));
+  });
 
   it("grows polygons on every side", () => {
     // An L, with a point in the middle of a side

@@ -289,6 +289,7 @@
           ./src/projects/cnn-accelerator/_figures/meta.json
           ./src/projects/cnn-accelerator/cnn-chip-3d.js
           ./src/projects/cnn-accelerator/cnn-chip-scene.js
+          ./src/projects/cnn-accelerator/cnn-chip-worker.js
           ./src/projects/cnn-accelerator/cnn-gates.js
           ./src/projects/cnn-accelerator/cnn-gates-gl.js
           ./src/projects/cnn-accelerator/cnn-gates-worker.js

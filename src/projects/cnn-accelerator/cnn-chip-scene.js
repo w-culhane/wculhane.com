@@ -1,4 +1,5 @@
 // The placed and routed layouts as layers and boxes for the 3D viewer, which doesn't know anything about chips.
+// Nothing here needs the page, since a worker runs it.
 import { hexInt } from "/js/dom.js";
 import { LOOKS } from "/js/looks.js";
 import { COLORS } from "./cnn-colors.js";
@@ -240,3 +241,26 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
   }));
   return { width, height, layers, block, cells: [...cells, ...between], gaps: fillGaps(chip, fillers) };
 }
+
+// The same with typed arrays, which a worker can hand over instead of copying, and with where all of the cells are
+export function packScene(chip, library) {
+  const { gaps, layers, ...scene } = sceneOf(chip, library);
+  const all = (type, list, key) => {
+    const both = new type(list.length + gaps.length);
+    both.set(list);
+    gaps.forEach((gap, i) => { both[list.length + i] = gap[key]; });
+    return both;
+  };
+  const kinds = all(Uint16Array, chip.kind, "kind");
+  for (let i = chip.kind.length; i < kinds.length; i += 1) kinds[i] += chip.kinds.length;
+  return {
+    ...scene,
+    layers: layers.map((layer) => ({ ...layer, boxes: new Float32Array(layer.boxes), colors: new Uint32Array(layer.colors) })),
+    places: { kinds, x: all(Float32Array, chip.x, "x"), y: all(Float32Array, chip.y, "y"), turns: all(Uint8Array, chip.turn, "turn") },
+  };
+}
+
+// What this needs from a chip. The rest has functions, which can't be sent to a worker.
+export const partsOf = ({ size, origin, rows, rails, count, kinds, kind, x, y, turn, group, groups, wire, patches, places, via, power, block }) => (
+  { size, origin, rows, rails, count, kinds, kind, x, y, turn, group, groups, wire, patches, places, via, power, block }
+);

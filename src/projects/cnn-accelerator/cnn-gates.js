@@ -38,7 +38,7 @@ export const loadLibrary = () => once("cnn-cells.json", async (r) => {
 });
 
 export const loadChip = (version) => once(`cnn-${version}.bin`, async (r) => {
-  const reader = startReader(); // while the file downloads
+  const reader = startWorker("./cnn-gates-worker.js"); // while the file downloads
   try {
     const [{ kinds, vias }, file] = await Promise.all([loadLibrary(), r.arrayBuffer()]);
     const needed = kinds.map(({ width, register }) => ({ width, register }));
@@ -49,11 +49,11 @@ export const loadChip = (version) => once(`cnn-${version}.bin`, async (r) => {
   }
 });
 
-// cnn-gates-worker.js, or null if there can't be one. It reads null if it fails or doesn't answer.
-function startReader() {
+// A worker that answers one message, or null if there can't be one. It reads null if it fails or doesn't answer.
+export function startWorker(path) {
   let worker;
   try {
-    worker = new Worker(new URL("./cnn-gates-worker.js", import.meta.url), { type: "module" });
+    worker = new Worker(new URL(path, import.meta.url), { type: "module" });
   } catch {
     return null; // Some browsers don't have workers or don't allow them.
   }
