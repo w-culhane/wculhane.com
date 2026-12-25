@@ -3,18 +3,22 @@
 //! The camera is always above, so solid boxes are drawn from the highest layer to the lowest, which skips
 //! the shading of what is hidden. Then the rest is drawn from the lowest to the highest. That way, the
 //! see-through boxes of things that are thinner than a pixel blend with what is under them.
+//!
+//! Crowded layers have a picture from above (sheet.rs), which is drawn instead of their boxes from far away.
 
 use std::collections::HashMap;
 
 use js_sys::Float32Array;
 use web_sys::{
-    WebGl2RenderingContext as Gl, WebGlBuffer, WebGlProgram, WebGlShader, WebGlUniformLocation,
+    WebGl2RenderingContext as Gl, WebGlBuffer, WebGlProgram, WebGlShader, WebGlTexture,
+    WebGlUniformLocation,
 };
 
 use crate::camera::{Camera, Sight};
 use crate::geometry::{Bounds, Grid, Rect, sort};
 use crate::relief::{Contents, Relief, overlaps, region, whole};
 use crate::scene::{FLOOR, Kind, Layer, Place, Places, exposure, flip, light, linear};
+use crate::sheet::{self, Painter};
 
 /// Two triangles for each of three faces, which have four corners each
 const CORNERS: [u8; 18] = [0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7, 8, 9, 10, 10, 9, 11];
@@ -43,6 +47,10 @@ struct Batch {
     thinnest: f32,
     /// Tiles are left out where this length is too small to see. 0 is for never.
     detail: f32,
+    /// A picture of them from above, once it is made
+    sheet: Option<WebGlTexture>,
+    width: f32, // of most of them
+    upright: bool,
 }
 
 /// How to draw some boxes
@@ -84,7 +92,14 @@ pub struct Renderer {
     round: Option<WebGlUniformLocation>,
     reflecting: Option<WebGlUniformLocation>,
     fade: Option<WebGlUniformLocation>,
-    extent: [f32; 2], // of the ground
+    is_sheet: Option<WebGlUniformLocation>,
+    has_colors: Option<WebGlUniformLocation>,
+    swap: Option<WebGlUniformLocation>,
+    sides: Option<WebGlUniformLocation>,
+    is_under: Option<WebGlUniformLocation>,
+    painter: Painter,
+    cells: WebGlBuffer, // of the grid
+    extent: [f32; 2],   // of the ground
     area: f32,
     grid: Grid,
     pub layers: Vec<Layer>,
@@ -140,7 +155,13 @@ fn upload(gl: &Gl, rects: &[Rect]) -> Result<WebGlBuffer, Error> {
 }
 
 impl Renderer {
-    pub fn new(gl: Gl, width: f32, height: f32, tile: f32) -> Result<Renderer, Error> {
+    /// `sheet` is how many pixels the pictures of crowded layers have along each side.
+    pub fn new(
+        gl: Gl,
+        [width, height]: [f32; 2],
+        tile: f32,
+        sheet: i32,
+    ) -> Result<Renderer, Error> {
         let program = link(
             &gl,
             include_str!("shader.vert"),
@@ -153,6 +174,11 @@ impl Renderer {
         )?;
         let relief = Relief::new(&gl, flat.clone(), 0)?;
         let all_relief = Relief::new(&gl, flat, 1)?;
+        let painter = link(&gl, include_str!("sheet.vert"), include_str!("sheet.frag"))?;
+        let painter = Painter::new(&gl, painter, sheet)?;
+        let grid = Grid::new(width, height, tile);
+        let cells: Vec<Rect> = (0..grid.len()).map(|tile| grid.cell(tile)).collect();
+        let cells = upload(&gl, &cells)?;
         gl.use_program(Some(&program));
         for location in 0..2 {
             gl.vertex_attrib_divisor(location, 1);
@@ -170,6 +196,7 @@ impl Renderer {
         gl.uniform1f(uniform("seen").as_ref(), SEEN);
         gl.uniform1i(uniform("heights").as_ref(), 0);
         gl.uniform1i(uniform("all_heights").as_ref(), 1);
+        gl.uniform1i(uniform("sheet").as_ref(), sheet::UNIT as i32);
         let [x, y, size] = whole([width, height]);
         gl.uniform3f(uniform("whole").as_ref(), x, y, size);
         Ok(Renderer {
@@ -185,6 +212,13 @@ impl Renderer {
             round: uniform("is_round"),
             reflecting: uniform("is_reflecting"),
             fade: uniform("fade"),
+            is_sheet: uniform("is_sheet"),
+            has_colors: uniform("has_colors"),
+            swap: uniform("swap"),
+            sides: uniform("sides"),
+            is_under: uniform("is_under"),
+            painter,
+            cells,
             region: uniform("region"),
             focus: uniform("focus"),
             highest: uniform("highest"),
@@ -193,7 +227,7 @@ impl Renderer {
             program,
             extent: [width, height],
             area: width * height,
-            grid: Grid::new(width, height, tile),
+            grid,
             layers: vec![],
             batches: vec![],
             kinds: vec![],
@@ -258,6 +292,12 @@ impl Renderer {
             starts: sorted.starts,
             bounds: sorted.bounds,
             detail,
+            sheet: None,
+            upright: {
+                let Layer { bottom, top, .. } = self.layers[layer];
+                sheet::is_upright(&rects, top - bottom)
+            },
+            width: rects.iter().map(|r| r[2].min(r[3])).sum::<f32>() / rects.len() as f32,
         });
         Ok(())
     }
@@ -299,6 +339,7 @@ impl Renderer {
         let unfinished = self.fill_in(&tiles, BUILDS)?;
         tiles.retain(|tile| self.insides.contains_key(tile));
 
+        self.draw_sheets()?;
         let order = self.order();
         self.draw_relief(camera, &sight, &order);
 
@@ -322,6 +363,8 @@ impl Renderer {
         let runs: Vec<Vec<Run>> = (self.batches.iter())
             .map(|batch| self.runs(batch, camera.pixel(), &sight))
             .collect();
+        let far = self.far(&sight, camera.pixel());
+        let tall = camera.pitch().cos() / (camera.pixel() * camera.distance());
         // Where boxes on two layers are at the same depth, the lower layer shows.
         let put_back = |place: usize| gl.polygon_offset(0., APART * place as f32);
         gl.disable(Gl::BLEND);
@@ -332,7 +375,7 @@ impl Renderer {
                 .flat_map(|(_, runs)| runs);
             if has_opaque.any(|(.., how)| how.opaque) {
                 self.start_layer(layer, 0., exposure, [cut, low]);
-                self.draw_batches(layer, true, &runs);
+                self.draw_batches(layer, true, &runs, &far, tall);
             }
         }
         gl.enable(Gl::BLEND);
@@ -364,7 +407,7 @@ impl Renderer {
                 gl.disable(Gl::DEPTH_TEST);
             }
             self.start_layer(layer, fade, exposure, [cut, low]);
-            self.draw_batches(layer, false, &runs);
+            self.draw_batches(layer, false, &runs, &far, tall);
             gl.uniform1f(self.size.as_ref(), self.detail);
             for tile in &tiles {
                 let inside = &self.insides[tile];
@@ -424,12 +467,28 @@ impl Renderer {
     }
 
     /// Draw the boxes on a layer that nothing shows through, or the rest of them.
-    fn draw_batches(&self, layer: usize, opaque: bool, runs: &[Vec<Run>]) {
+    fn draw_batches(
+        &self,
+        layer: usize,
+        opaque: bool,
+        runs: &[Vec<Run>],
+        far: &[(usize, usize)],
+        tall: f32,
+    ) {
         for (batch, runs) in self.batches.iter().zip(runs) {
             if batch.layer != layer {
                 continue;
             }
+            let swap = if batch.sheet.is_some() {
+                self.painter.swap(whole(self.extent))
+            } else {
+                0.
+            };
+            self.gl.uniform1f(self.swap.as_ref(), swap);
             self.gl.uniform1f(self.size.as_ref(), batch.detail);
+            if !opaque && swap > 0. {
+                self.draw_sheet(batch, far, tall);
+            }
             let paint = self.layers[layer].paint;
             let colors = batch.colors.as_ref().filter(|_| paint.is_none());
             for &(from, to, how) in runs.iter().filter(|(.., how)| how.opaque == opaque) {
@@ -437,7 +496,100 @@ impl Renderer {
                 self.draw_run(&batch.rects, colors, from, to, how.round);
             }
         }
+        self.gl.uniform1f(self.swap.as_ref(), 0.);
         self.gl.depth_mask(true);
+    }
+
+    /// Make the pictures of the layers that have a lot on them.
+    fn draw_sheets(&mut self) -> Result<(), Error> {
+        let gl = &self.gl;
+        let mut has_new = false;
+        for batch in &mut self.batches {
+            let Layer { base, clear, .. } = self.layers[batch.layer];
+            let count = batch.starts[batch.starts.len() - 1];
+            let is_crowded = count as usize >= sheet::LEAST && batch.detail == 0. && !batch.upright;
+            if batch.sheet.is_some() || base || clear || !is_crowded {
+                continue;
+            }
+            let has_colors = batch.colors.is_some();
+            let texture = self.painter.start(gl, whole(self.extent), has_colors);
+            batch.sheet = Some(texture.ok_or("no texture")?);
+            gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&batch.rects));
+            gl.vertex_attrib_pointer_with_i32(0, 4, Gl::FLOAT, false, 0, 0);
+            if let Some(colors) = &batch.colors {
+                gl.bind_buffer(Gl::ARRAY_BUFFER, Some(colors));
+                gl.enable_vertex_attrib_array(1);
+                gl.vertex_attrib_pointer_with_i32(1, 3, Gl::UNSIGNED_BYTE, true, COLOR_BYTES, 0);
+            }
+            gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, count as i32);
+            gl.disable_vertex_attrib_array(1);
+            self.painter.finish(gl);
+            has_new = true;
+        }
+        if has_new {
+            gl.use_program(Some(&self.program));
+        }
+        Ok(())
+    }
+
+    /// The tiles in view that need the pictures of layers, from the first ones to before the last ones
+    fn far(&self, sight: &Sight, pixel: f32) -> Vec<(usize, usize)> {
+        let mut far: Vec<(usize, usize)> = vec![];
+        if !self.batches.iter().any(|batch| batch.sheet.is_some()) {
+            return far;
+        }
+        let least = sheet::GONE * self.painter.swap(whole(self.extent));
+        let heights = [0., self.highest() * self.stretch];
+        for tile in 0..self.grid.len() {
+            let mut bounds = Bounds::EMPTY;
+            bounds.add(&self.grid.cell(tile));
+            let most = pixel * (sight.distance_to(&bounds, heights) + bounds.across(heights));
+            if most <= least || !sight.sees(&bounds, heights) {
+                continue;
+            }
+            match far.last_mut() {
+                Some((_, to)) if *to == tile => *to += 1,
+                _ => far.push((tile, tile + 1)),
+            }
+        }
+        far
+    }
+
+    /// Draw the picture of a layer in the tiles where some of its boxes are too small.
+    /// `tall` is about how many pixels tall something with a height of 1 looks.
+    fn draw_sheet(&self, batch: &Batch, far: &[(usize, usize)], tall: f32) {
+        let gl = &self.gl;
+        let Layer {
+            bottom, top, paint, ..
+        } = self.layers[batch.layer];
+        let heights = [bottom, top].map(|z| z * self.stretch);
+        gl.active_texture(Gl::TEXTURE0 + sheet::UNIT);
+        gl.bind_texture(Gl::TEXTURE_2D, batch.sheet.as_ref());
+        gl.uniform1i(self.is_sheet.as_ref(), 1);
+        gl.uniform1i(
+            self.has_colors.as_ref(),
+            (batch.colors.is_some() && paint.is_none()).into(),
+        );
+        gl.uniform1i(self.round.as_ref(), 0);
+        gl.depth_mask(false);
+        gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&self.cells));
+        let height = heights[1] - heights[0];
+        let slices = sheet::slices(height * tall);
+        let step = height / slices as f32;
+        gl.uniform2f(self.sides.as_ref(), step, batch.width);
+        for slice in (0..slices).rev() {
+            gl.uniform1i(self.is_under.as_ref(), i32::from(slice > 0));
+            let z = heights[1] - step * slice as f32;
+            gl.uniform2f(self.span.as_ref(), heights[0], z);
+            for &(from, to) in far {
+                let start = from as i32 * RECT_BYTES;
+                gl.vertex_attrib_pointer_with_i32(0, 4, Gl::FLOAT, false, 0, start);
+                // Only the top, which is the last of the faces
+                let count = (to - from) as i32;
+                gl.draw_elements_instanced_with_i32(Gl::TRIANGLES, 6, Gl::UNSIGNED_BYTE, 12, count);
+            }
+        }
+        gl.uniform1i(self.is_sheet.as_ref(), 0);
     }
 
     /// The layers in the order to draw them, from the lowest and with the clear ones last
@@ -581,6 +733,16 @@ impl Renderer {
             return runs;
         }
         let heights = [bottom, top].map(|z| z * self.stretch);
+        let swap = if batch.sheet.is_some() {
+            self.painter.swap(whole(self.extent))
+        } else {
+            f32::INFINITY
+        };
+        let mut ground = Bounds::EMPTY;
+        ground.add(&flip([0., 0., self.extent[0], self.extent[1]]));
+        if pixel * sight.distance_to(&ground, heights) >= swap {
+            return runs; // only the picture
+        }
         for (tile, ends) in batch.starts.windows(2).enumerate() {
             let bounds = &batch.bounds[tile];
             if ends[0] == ends[1] || !sight.sees(bounds, heights) {
@@ -588,15 +750,15 @@ impl Renderer {
             }
             let away = sight.distance_to(bounds, heights);
             let size = pixel * away;
-            if batch.detail > 0. && batch.detail <= SEEN * size {
+            if size >= swap || batch.detail > 0. && batch.detail <= SEEN * size {
                 continue;
             }
             // The farthest part of it can still be thin, or be fading in.
             let most = pixel * (away + bounds.across(heights));
             let whole = batch.detail == 0. || batch.detail > 2. * SEEN * most;
             let how = How {
-                opaque: !clear && !base && whole && batch.thinnest > most,
-                solid: batch.thinnest > size,
+                opaque: !clear && !base && whole && most < 0.65 * swap && batch.thinnest > most,
+                solid: batch.thinnest > size && most < 0.65 * swap,
                 round: round && batch.thinnest > ROUND * size,
             };
             match runs.last_mut() {

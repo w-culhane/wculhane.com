@@ -315,7 +315,8 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   };
 
   function build() {
-    viewer = new Viewer(canvas, scene.width, scene.height, nearest);
+    const sheet = matchMedia("(pointer: coarse)").matches ? 1024 : 2048; // less memory on phones
+    viewer = new Viewer(canvas, scene.width, scene.height, nearest, sheet);
     for (const { bottom, top, color } of scene.layers) viewer.add_layer(bottom, top, rgb(color));
     scene.layers.forEach((layer, i) => {
       if (layer.isClear) viewer.clear_layer(i);

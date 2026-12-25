@@ -16,9 +16,10 @@ uniform vec3 light; // how much gets to the bottom and top of the sides, and to 
 uniform mediump float clear; // above 0 for a clear layer
 uniform vec2 fade; // the bottom of the base and where it starts to fade out, or the same for others
 uniform bool is_round; // whether to draw cylinders
+uniform bool is_sheet; // whether the box is part of a picture of the layer from above, and only its top is drawn
 uniform float seen; // how many pixels long that is when it starts to show
 
-out vec4 shade;
+out vec4 shaded;
 out vec3 normal; // to the face
 out vec3 within; // where it is from the middle of the box
 flat out vec3 half_box;
@@ -66,16 +67,20 @@ void main() {
     vec2 even = max(half_size.xy, 0.5 * size);
     vec2 part = half_size.xy / even;
 
+    if (is_sheet) {
+        wide = half_size.xy;
+        part = vec2(1);
+    }
     vec3 point = middle + vec3(wide, half_size.z) * place;
     gl_Position = matrix * vec4(point, 1);
     // The top hides the sides that face away from the viewer, unless it is clear or fades out. Neither needs its bottom.
     if ((clear > 0.0 || fade.y > fade.x) && (normal.z < 0.0 || dot(abs(normal), abs(eye - middle) - half_size) < 0.0)) gl_Position = vec4(2, 2, 2, 1);
-    shade = vec4(shine > 0.0 ? color : color * dot(normal * normal, LIGHT), part.x * part.y);
+    shaded = vec4(shine > 0.0 ? color : color * dot(normal * normal, LIGHT), part.x * part.y);
     toward = eye - point;
     within = half_size * place;
     half_box = half_size;
     spot = point;
     bright = is_top ? light.z : place.z > 0.0 ? light.y : light.x;
     // Details fade in, so that they don't appear all at once.
-    if (detail > 0.0) shade.a *= smoothstep(seen, 2.0 * seen, detail / (pixel * distance(eye, middle)));
+    if (detail > 0.0) shaded.a *= smoothstep(seen, 2.0 * seen, detail / (pixel * distance(eye, middle)));
 }

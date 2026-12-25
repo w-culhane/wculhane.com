@@ -12,6 +12,7 @@ mod geometry;
 mod relief;
 mod renderer;
 mod scene;
+mod sheet;
 
 use wasm_bindgen::prelude::*;
 use web_sys::{HtmlCanvasElement, WebGl2RenderingContext, WebGlContextAttributes};
@@ -48,18 +49,21 @@ fn rgb(color: u32) -> [f32; 3] {
 
 #[wasm_bindgen]
 impl Viewer {
-    /// The camera can get as close as `nearest` to the ground.
+    /// The camera can get as close as `nearest` to the ground. `sheet` is how many
+    /// pixels the pictures of crowded layers have along each side.
     #[wasm_bindgen(constructor)]
     pub fn new(
         canvas: HtmlCanvasElement,
         width: f32,
         height: f32,
         nearest: f32,
+        sheet: i32,
     ) -> Result<Viewer, JsError> {
         check(
             width > 0. && height > 0. && nearest > 0.,
             "sizes have to be above 0",
         )?;
+        check(sheet > 0, "sizes have to be above 0")?;
         let options = WebGlContextAttributes::new();
         options.set_alpha(false);
         options.set_antialias(true);
@@ -73,7 +77,7 @@ impl Viewer {
         Ok(Viewer {
             canvas,
             camera: Camera::new(width, height, nearest),
-            renderer: Renderer::new(gl, width, height, tile).map_err(error)?,
+            renderer: Renderer::new(gl, [width, height], tile, sheet).map_err(error)?,
         })
     }
 

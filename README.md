@@ -38,8 +38,9 @@ Pushing to `tonic` deploys the site to GitHub Pages.
     of its anchor.
 - `stack3d/`: a Rust crate that draws layouts in 3D with WebGL2, which the build turns into
   `/js/stack3d.js` and the WebAssembly that it loads (`src/js/_figures/assets.py`). It takes layers
-  with heights, boxes on them, and shapes that repeat, and doesn't know what they are from. A
-  project's own script gives it those, as `cnn-chip-3d.js` and `sram-chip-3d.js` do, and
+  with heights, boxes on them, and shapes that repeat, and doesn't know what they are from. Layers
+  with thousands of long boxes are drawn as flat pictures from far away, to be fast enough on
+  laptops. A project's own script gives it those, as `cnn-chip-3d.js` and `sram-chip-3d.js` do, and
   `src/js/stack-view.js` handles the controls.
   `wasm-bindgen` has to be the same version in `Cargo.toml` and `flake.nix`.
 - `sitegen/`: the code that builds the site. It also fills in the other placeholders: `courses:`

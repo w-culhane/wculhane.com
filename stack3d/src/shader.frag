@@ -13,7 +13,15 @@ uniform highp sampler2D heights;
 uniform highp sampler2D all_heights;
 uniform highp vec2 fade; // the bottom of the base and where it starts to fade out, or the same for others
 
-in vec4 shade;
+uniform bool is_sheet; // whether to draw a picture of the layer from above
+uniform bool has_colors; // whether that has colors, or only how much is covered
+uniform highp sampler2D sheet;
+uniform highp float swap; // how large a pixel is where only the picture is left, or 0 without one
+uniform highp float pixel; // the size of one at a distance of 1
+uniform bool is_under; // whether it is only for the sides, under the one for the top
+uniform highp vec2 sides; // how tall the boxes in the picture are, and how wide most of them are
+
+in vec4 shaded;
 in highp vec3 normal;
 in highp vec3 within;
 flat in highp vec3 half_box;
@@ -21,6 +29,8 @@ in highp vec3 toward;
 in float bright;
 in highp vec3 spot;
 out vec4 result;
+
+vec4 shade; // the color, and how much of the pixel it covers
 
 const float STRIPS = 14.0; // how close together the long lights are
 
@@ -139,7 +149,31 @@ vec2 fading() {
     return vec2(1.0 - smoothstep(0.0, 0.7, down), line * (1.0 - smoothstep(0.04, 0.1, pixel)));
 }
 
+// What a picture of a layer has here, with about as much of the sides of its boxes as would be in view
+vec4 flattened(highp float size) {
+    highp vec4 found = texture(sheet, (spot.xy - whole.xy) / whole.z);
+    float cover = has_colors ? found.a : found.r;
+    vec3 color = has_colors && cover > 0.0 ? found.rgb / cover : shaded.rgb;
+    // Boxes face every way, so on average this much of the width of their sides is in view. They are at least a pixel
+    // wide, as in the vertex shader.
+    highp float side = min(0.64 * sides.x * length(toward.xy) / max(abs(toward.z), 1e-6) / max(sides.y, size), 4.0);
+    float top = is_under ? 0.0 : 1.0;
+    // The sides are darker, as LIGHT is in the vertex shader. Shiny ones reflect less from above.
+    color *= (top + (shine > 0.0 ? 0.35 : 0.62) * side) / (top + side);
+    return vec4(color, min(cover * (top + side), 1.0) * smoothstep(0.55 * swap, 0.9 * swap, size));
+}
+
 void main() {
+    shade = shaded;
+    if (swap > 0.0) {
+        highp float size = pixel * length(toward);
+        if (is_sheet) shade = flattened(size);
+        else shade.a *= 1.0 - smoothstep(0.65 * swap, swap, size);
+        if (shade.a < 0.002) {
+            result = vec4(0);
+            return;
+        }
+    }
     vec2 left = fading();
     vec4 outline = vec4(GLOW, 1) * left.y * shade.a;
     float cover = shade.a * left.x;

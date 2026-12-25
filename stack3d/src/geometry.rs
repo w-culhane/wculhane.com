@@ -98,6 +98,17 @@ impl Grid {
         self.across * self.down
     }
 
+    /// Where a tile is
+    pub fn cell(&self, tile: usize) -> Rect {
+        let [column, row] = [tile % self.across, tile / self.across].map(|i| i as f32);
+        [
+            column * self.size,
+            -(row + 1.) * self.size,
+            self.size,
+            self.size,
+        ]
+    }
+
     /// The tile that the middle of a box is in, or the closest one to it
     pub fn tile_of(&self, r: &Rect) -> usize {
         // Casting to an integer turns negative numbers into 0.
@@ -176,6 +187,13 @@ mod tests {
         let backward: Vec<f32> = points.chunks(2).rev().flatten().copied().collect();
         assert_eq!(area(&cut(&points)), 4.);
         assert_eq!(cut(&points), cut(&backward));
+    }
+
+    #[test]
+    fn a_tile_has_what_is_in_its_cell() {
+        let grid = Grid::new(20., 30., 10.);
+        assert_eq!(grid.cell(3), [10., -20., 10., 10.]);
+        assert!((0..grid.len()).all(|tile| grid.tile_of(&grid.cell(tile)) == tile));
     }
 
     #[test]

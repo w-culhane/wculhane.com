@@ -151,6 +151,10 @@ impl Camera {
         [self.target[0], self.target[1]]
     }
 
+    pub fn pitch(&self) -> f32 {
+        self.pitch
+    }
+
     pub fn distance(&self) -> f32 {
         self.distance
     }
