@@ -322,8 +322,16 @@ class TestCnnDataContracts(unittest.TestCase):
         self.assertEqual(colors["layers"], meta["layers"])
         self.assertEqual(colors["blocks"], meta["blocks"])
         image = assets.layouts(meta, LAYOUTS)
-        self.assertGreater(image.width, 0)
-        self.assertGreater(image.height, 0)
+        # It has to have the same shades as the cells that the page draws over it.
+        shades = {color for _, color in image.getcolors()}
+        background = assets.ImageColor.getrgb(meta["shades"]["background"])
+        self.assertIn(background, shades)
+        for name, color in colors["parts"].items():
+            if name == "image RAM":  # which layouts.py draws
+                continue
+            if name != "clock":  # which only has buffers
+                self.assertIn(assets.ImageColor.getrgb(color), shades, f"No registers in {name}")
+            self.assertIn(assets.mix(color, meta["shades"]["background"], meta["shades"]["logic"]), shades, f"No logic in {name}")
 
     def test_data_file_names_have_their_hashes(self) -> None:
         assets = _load_module("cnn_assets_test", FIGURES / "assets.py")

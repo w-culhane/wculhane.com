@@ -4,8 +4,8 @@
 
 The site build runs this and the other extract_*.py scripts on the layouts from Innovus. They write
 to the directory that $LAYOUTS has. This one writes rtl/layout.json and hls/layout.json. Each has the
-area in µm² of each part of the design, one SVG path of its cells, and one that also has the gaps
-between them. extract_gates.py makes the data for what is inside of the parts.
+area in µm² of each part of the design, and SVG paths of its logic, of its registers, and of all
+of its cells with the gaps between them. extract_gates.py makes the data for what is inside of the parts.
 """
 
 import collections
@@ -437,7 +437,8 @@ def export(version, source):
     cells = {name: cell for name, cell in cells.items() if not cell[0].startswith("FILL")}
     parts, _ = sort_all(version, cells, nets)
 
-    boxes, area, count = collections.defaultdict(list), collections.Counter(), collections.Counter()
+    logic, registers = collections.defaultdict(list), collections.defaultdict(list)
+    area, count = collections.Counter(), collections.Counter()
     ram = None
     for name, (kind, x, y, orientation) in cells.items():
         w, h = sizes[kind]
@@ -446,19 +447,27 @@ def export(version, source):
             continue
         if orientation[-1] in "WE":
             w, h = h, w
-        boxes[parts[name]].append([round(n * SCALE) for n in (x, height - y - h, x + w, height - y)])
+        box = [round(n * SCALE) for n in (x, height - y - h, x + w, height - y)]
+        (registers if kind.startswith("DFF") else logic)[parts[name]].append(box)
         area[parts[name]] += w * h
         count[parts[name]] += 1
 
     print(f"{version}: {sum(count.values())} cells, {sum(area.values()):,.0f} µm², die {width:.1f} × {height:.1f} µm")
     for part in PARTS:
         print(f"  {part:22}{count[part]:7}{area[part]:10,.0f} µm²{area[part] / sum(area.values()):7.1%}")
-    filled = fill_gaps(boxes)
+    filled = fill_gaps({part: logic[part] + registers[part] for part in PARTS})
     layout = {
         "w": round(width * SCALE),
         "h": round(height * SCALE),
         "parts": [
-            {"name": part, "area": round(area[part]), "cells": count[part], "region": path_data(filled[part]), "d": path_data(boxes[part])}
+            {
+                "name": part,
+                "area": round(area[part]),
+                "cells": count[part],
+                "region": path_data(filled[part]),
+                "logic": path_data(logic[part]),
+                "registers": path_data(registers[part]),
+            }
             for part in PARTS
         ],
     }

@@ -32,7 +32,7 @@ def covers(layout: dict) -> str:
     paths = []
     for part in layout["parts"]:
         if part["name"] == CLOCK:
-            paths.append(f'<path d="{part["d"]}" class="cover clock" data-part="{CLOCK}"/>')
+            paths.append(f'<path d="{part["logic"]}" class="cover clock" data-part="{CLOCK}"/>')
             continue
         paths.append(
             f'<path d="{part["region"]}" class="cover" data-part="{part["name"]}" '

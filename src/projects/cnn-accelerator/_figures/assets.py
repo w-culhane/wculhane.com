@@ -65,31 +65,38 @@ def data_files(files: dict[str, bytes]) -> dict[str, bytes]:
     return {**hashed, "cnn-files.js": module.encode()}
 
 
+def mix(color: str, background: str, strength: float) -> tuple[int, ...]:
+    """A color at some strength over the background, as in cnn-shades.js."""
+    pairs = zip(ImageColor.getrgb(color), ImageColor.getrgb(background), strict=True)
+    return tuple(int(back + (value - back) * strength + 0.5) for value, back in pairs)
+
+
 def layouts(meta: dict, source: Path) -> Image.Image:
-    """The cells of both layouts at the same scale, which layouts.py puts labels on."""
+    """The cells of both layouts at the same scale, which layouts.py puts labels on. The page's script draws
+    them over this once they are large enough, so they have to look the same as when nothing is selected there."""
     gap = meta["layout"]["gap"]
     header = meta["layout"]["header"]
     zoom = meta["layout"]["zoom"]
     colors = meta["colors"]
+    background, logic = meta["shades"]["background"], meta["shades"]["logic"]
     versions = [json.loads((source / f"{name}/layout.json").read_text(encoding="utf-8")) for name in ("rtl", "hls")]
     width, height = sum(layout["w"] for layout in versions) + gap, header + max(layout["h"] for layout in versions)
-    image = Image.new("RGB", (round(width * zoom), round(height * zoom)))
+    image = Image.new("RGB", (width, height))
     draw, left = ImageDraw.Draw(image), 0
     for layout in versions:
         top = height - layout["h"]
-        # The gaps between cells are a little darker.
-        for kind, light in (("region", 0.85), ("d", 1)):
-            for part in layout["parts"]:
-                if part["name"] == "clock":
-                    continue  # a few cells all over the others
-                color = tuple(round(light * value) for value in ImageColor.getrgb(colors[re.sub(r"\W+", "-", part["name"])]))
+        draw.rectangle([left, top, left + layout["w"] - 1, height - 1], fill=background)
+        for part in layout["parts"]:
+            color = colors[re.sub(r"\W+", "-", part["name"])]
+            for kind, strength in (("logic", logic), ("registers", 1)):
                 x, y = left, top
                 for box in re.findall(r"m(-?\d+) (-?\d+)h(\d+)v(\d+)", part[kind]):
                     dx, dy, across, down = map(int, box)
                     x, y = x + dx, y + dy
-                    draw.rectangle([x * zoom, y * zoom, (x + across) * zoom - 1, (y + down) * zoom - 1], fill=color)
+                    draw.rectangle([x, y, x + across - 1, y + down - 1], fill=mix(color, background, strength))
         left += layout["w"] + gap
-    return image
+    # Without smoothing, since the edges of cells are sharp and the file is much smaller
+    return image.resize((round(width * zoom), round(height * zoom)), Image.Resampling.NEAREST)
 
 
 def files(inputs: dict[str, Path]) -> dict[str, bytes]:
