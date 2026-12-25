@@ -18,6 +18,7 @@ from playwright.sync_api import Route, sync_playwright
 SRC = Path(__file__).parents[2]
 SIZE = (1200, 750)
 TRIES = 20
+TIMEOUT = 180_000  # in ms, since drawing without a GPU can take over 30 s when the computer is slow or busy
 PAGE = """<!DOCTYPE html>
 <style>
 body { margin: 0; background: #000; }
@@ -61,6 +62,7 @@ def capture(stack3d: Path, script: str, attributes: str, figure: str, generated:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         page = browser.new_page(viewport={"width": SIZE[0], "height": SIZE[1] + 100})
+        page.set_default_timeout(TIMEOUT)
         page.on("console", lambda message: print(f"{message.type}: {message.text}", file=sys.stderr))
         page.on("pageerror", lambda error: errors.append(error))
         page.route("**/*", respond)
