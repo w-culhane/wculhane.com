@@ -238,7 +238,7 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
   const hint = el(
     "p",
     { className: "hint-3d" },
-    el("span", { className: "mouse" }, "drag: orbit · right/shift-drag: pan · alt-drag / Q·E: height · scroll/pinch: zoom · alt-click layer: solo"),
+    el("span", { className: "mouse" }, "drag: orbit · right/shift-drag: pan · alt-drag / Q·E: height · scroll/pinch: zoom"),
     el("span", { className: "touch" }, "drag to orbit · two fingers to pan and zoom"),
   );
   const body = el("div", { className: "body" }, hint);
