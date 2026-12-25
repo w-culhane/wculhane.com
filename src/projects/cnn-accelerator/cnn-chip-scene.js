@@ -1,0 +1,242 @@
+// The placed and routed layouts as layers and boxes for the 3D viewer, which doesn't know anything about chips.
+import { hexInt } from "/js/dom.js";
+import { LOOKS } from "/js/looks.js";
+import { COLORS } from "./cnn-colors.js";
+import { groupOf, HEIGHT, SITE, WIDTHS, wireBox } from "./cnn-gates.js";
+
+// The bottom and top of each metal in µm, from the parasitic extraction rules of the NanGate library's
+// process (calibrexRC.rul). Vias fill the space between them.
+export const METALS = [
+  [0.37, 0.5], [0.62, 0.76], [0.88, 1.02], [1.14, 1.42], [1.71, 1.99],
+  [2.28, 2.56], [2.85, 3.65], [4.47, 5.27], [6.09, 8.09], [10.09, 12.09],
+];
+// That file has 0.2 of oxide between the silicon and poly that isn't on a transistor, which is how deep the
+// trenches around the transistors are. The silicon between them comes up to the same height, SURFACE.
+const [SURFACE, POLY] = [0.2, 0.285];
+// These aren't in the layout. The junctions and spacers are what the 2007 ITRS has for a half-pitch of 45 nm.
+const JUNCTION = 0.02; // depth of the sources and drains
+const SPACER = 20; // width in nm
+const DIP = 0.003; // of the trench oxide, which is assumed and keeps it from flickering with the silicon
+const SHOULDER = 0.015; // from the top of the poly down to the spacers, assumed
+const WELL = 0.812; // from the side of a cell with the PMOS, in the GDS files
+const { SILICON, SILICIDE, TUNGSTEN, COPPER, NITRIDE, GLASS } = LOOKS;
+const MATERIALS = {
+  silicon: SILICON, "nmos-well": SILICON, "pmos-well": SILICON, channel: SILICON, base: SILICON,
+  nmos: SILICIDE, pmos: SILICIDE, poly: SILICIDE, spacer: NITRIDE, plug: TUNGSTEN, contact: TUNGSTEN, glass: GLASS,
+};
+const [P_WELL, N_WELL] = ["#15181d", "#33291f"];
+const [P_SIDE, N_SIDE] = ["#46525f", "#7a5f45"]; // of the wells between trenches, lighter to stand out
+const GAP = 0.05; // between the colors of cells
+const GLASS_TOP = 14.09; // of the glass over the wires, from the same file as the metals
+// The bottom of the silicon with the colors and the actual materials. It is cut off, since chips are about 100 thick.
+const BASES = [-9, -20];
+const RAM_METALS = 4; // that the image RAM uses, as in the file that it was placed with
+const RAM_EDGE = 1.2; // around the RAM, where wires go to its pins, also from that file
+const bgr = (color) => {
+  const n = hexInt(color);
+  return ((n & 255) << 16) | (n & 0xff00) | (n >> 16);
+};
+
+// Move every side of a polygon with square corners outward.
+export function grow(points, by) {
+  const at = (i) => points.at(i % points.length);
+  let area = 0;
+  for (let i = 0; i < points.length; i += 2) area += at(i) * at(i + 3) - at(i + 2) * at(i + 1);
+  const out = by * Math.sign(area);
+  return points.map((n, i) => {
+    // x moves with the vertical side at this corner, and y with the horizontal one.
+    const [across, sign] = i % 2 ? [i - 1, -out] : [i + 1, out];
+    return n + sign * Math.sign(at(across + 2) - at(across) || at(across) - at(across - 2));
+  });
+}
+
+// How wide each row is. The ones beside the RAM are shorter.
+export function rowWidths(chip) {
+  const left = chip.origin[0];
+  const widthAt = new Map(); // of the rail at each y, without the pieces that go out to the rings
+  const key = (y) => Math.round(y * 100);
+  for (const [x, y, long] of chip.rails) if (Math.abs(x - left) < 0.01) widthAt.set(key(y), long);
+  return chip.rows.slice(0, -1).map((_, row) => {
+    const y = chip.origin[1] + row * HEIGHT;
+    return Math.min(widthAt.get(key(y)), widthAt.get(key(y + HEIGHT)));
+  });
+}
+
+// What fills the gaps in the rows of cells, as { kind, x, y, turn }. The layout is from before that step,
+// so this puts in the widest ones that fit, from left to right.
+function fillGaps(chip, fillers) {
+  const placed = [];
+  const [left] = chip.origin;
+  const widths = rowWidths(chip);
+  const sites = fillers.map(({ width }) => Math.round(width / SITE));
+  const largest = sites.map((_, kind) => kind).sort((a, b) => sites[b] - sites[a]);
+  chip.rows.slice(0, -1).forEach((from, row) => {
+    const cells = Array.from({ length: chip.rows[row + 1] - from }, (_, i) => from + i).sort((a, b) => chip.x[a] - chip.x[b]);
+    const y = chip.origin[1] + row * HEIGHT;
+    const fill = (start, end) => {
+      let at = Math.round((start - left) / SITE);
+      let room = Math.round((end - left) / SITE) - at;
+      for (const kind of largest) {
+        for (; room >= sites[kind]; room -= sites[kind]) {
+          placed.push({ kind, x: left + at * SITE, y, turn: chip.turn[from] & 1 });
+          at += sites[kind];
+        }
+      }
+    };
+    let x = left;
+    for (const cell of cells) {
+      fill(x, chip.x[cell]);
+      x = chip.x[cell] + chip.kinds[chip.kind[cell]].width;
+    }
+    fill(x, left + widths[row]);
+  });
+  return placed;
+}
+
+// Everything in the chip, as layers with { name, group, bottom, top, color, material, boxes, colors, detail }, and
+// cells with the layer of each of their shapes, and then the ones in the gaps between them. Boxes are flat lists of x, y, width, and height. A layer with
+// more than one group only shows when all of them do. One with `only` is just for the actual materials
+// (true) or the colors (false).
+export function sceneOf(chip, { kinds, fillers, vias }) {
+  const layers = [];
+  const layer = (name, group, [bottom, top], color, rest) => {
+    layers.push({ name, group, bottom, top, color, material: MATERIALS[name] ?? COPPER, boxes: [], colors: [], detail: 0, ...rest });
+    return layers.at(-1);
+  };
+  const { layers: colors, parts } = COLORS;
+  const [width, height] = chip.size;
+  const everywhere = [0, 0, width, height];
+
+  layer("poly", "transistors", [SURFACE, POLY], colors.poly); // first, since the button has its color
+  BASES.forEach((bottom, i) => layer("base", null, [bottom, -1], P_WELL, { only: i === 1 }).boxes.push(...everywhere));
+  // Each row has an N-well under its PMOS, and the rest is P-type.
+  const silicon = layer("silicon", null, [-1, 0], P_WELL);
+  const fillSilicon = (x, y, w, h, color = P_WELL) => { silicon.boxes.push(x, y, w, h); silicon.colors.push(bgr(color)); };
+  const [left, first] = chip.origin;
+  const widths = rowWidths(chip);
+  const rows = chip.rows.slice(0, -1);
+  const last = first + rows.length * HEIGHT;
+  rows.forEach((cell, i) => {
+    const y = first + i * HEIGHT;
+    const isFlipped = chip.turn[cell] & 1;
+    const across = widths[i];
+    fillSilicon(left, isFlipped ? y + HEIGHT - WELL : y, across, WELL, N_WELL);
+    fillSilicon(left, isFlipped ? y : y + WELL, across, HEIGHT - WELL);
+    fillSilicon(left + across, y, width - left - across, HEIGHT);
+  });
+  fillSilicon(0, 0, width, first);
+  fillSilicon(0, last, width, height - last);
+  fillSilicon(0, first, left, last - first);
+
+  // The trench oxide is one piece with the silicon of the transistors in it. Its top has the colors of the cells.
+  const junction = SURFACE - JUNCTION;
+  layer("oxide", "oxide", [0, junction], P_WELL, { only: false }).boxes.push(...everywhere);
+  layer("nmos-well", "transistors", [0, junction], P_SIDE);
+  layer("pmos-well", "transistors", [0, junction], N_SIDE);
+  const floor = layer("cells", ["transistors", "oxide"], [junction, SURFACE - DIP], "#ffffff", { only: false });
+  for (let i = 0; i < chip.count; i += 1) {
+    floor.boxes.push(chip.x[i] + GAP / 2, chip.y[i] + GAP / 2, chip.kinds[chip.kind[i]].width - GAP, HEIGHT - GAP);
+    floor.colors.push(bgr(parts[groupOf(chip, i).part]));
+  }
+  layer("nmos", "transistors", [junction, SURFACE], colors.nmos);
+  layer("pmos", "transistors", [junction, SURFACE], colors.pmos);
+  layer("channel", "transistors", [junction, SURFACE], "#f0c94a"); // the oxide between this and the gate is too thin to see
+  layer("spacer", "transistors", [SURFACE, POLY - SHOULDER], "#9a6a62"); // around the poly, which hides its middle
+  // The contacts are in two pieces, since the ones on poly start higher.
+  layer("plug", "contact", [SURFACE, POLY], colors.contact, { isRound: true });
+  layer("contact", "contact", [POLY, METALS[0][0]], colors.contact, { isRound: true });
+  const groupAt = (metal) => `metal${Math.min(metal, 4)}`;
+  // The lowest vias are left out from far away. There are few enough above them to always draw, so that
+  // the pins on the edges don't look like they float.
+  // The wide power wires are on Metal 9 and 10, and stacks of vias go from them down to the rails on Metal 1. These
+  // are always drawn too, so that what is between the vias doesn't look like it floats.
+  const [wires, pads, holes, power, cuts] = [[], [], [], [], []];
+  METALS.forEach((span, i) => {
+    const metal = i + 1;
+    const group = groupAt(metal);
+    wires[metal] = layer(`metal${metal}`, group, span, colors[group]);
+    pads[metal] = layer(`pads${metal}`, group, span, colors[group], { detail: metal < 4 ? 0.14 : 0 });
+    power[metal] = layer(`power${metal}`, "power", span, colors.power);
+    if (!i) return;
+    const between = [METALS[i - 1][1], span[0]];
+    holes[i] = layer(`via${i}`, group, between, colors[group], { detail: i < 4 ? 0.07 : 0, isRound: i < 7 });
+    cuts[i] = layer(`cuts${i}`, "power", between, colors.power, { isRound: i < 7 });
+  });
+
+  for (const [x, y, long, wide] of chip.rails) power[1].boxes.push(x, y - wide / 2, long, wide);
+  chip.wire.code.forEach((_, i) => {
+    const [metal, ...box] = wireBox(chip, i);
+    wires[metal].boxes.push(...box);
+  });
+  for (const [metal, ...box] of chip.patches) wires[metal].boxes.push(...box);
+  // The pins are squares that go in from the edges. The ones of unused inputs and outputs would float.
+  for (const { x, y, net, metal } of chip.places) {
+    if (net < 0) continue;
+    const wide = WIDTHS[metal - 1];
+    const inside = (n, size) => Math.min(Math.max(n - wide / 2, 0), size - wide);
+    wires[metal].boxes.push(inside(x, width), inside(y, height), wide, wide);
+  }
+  const shapesOf = (via, metals, between) => Object.entries(via).flatMap(([name, boxes]) => {
+    const [, kind, number] = name.match(/(\D+)(\d+)/);
+    return boxes.map((box) => [(kind === "via" ? between : metals)[number], ...box.map((n) => n / 1000)]);
+  });
+  const place = (shapes, a, b) => {
+    for (const [on, x, y, w, h] of shapes) on.boxes.push(a + x, b + y, w, h);
+  };
+  const shapes = vias.map((via) => shapesOf(via, pads, holes));
+  chip.via.code.forEach((code, i) => place(shapes[code], chip.via.x[i], chip.via.y[i]));
+  const { bars, metals, vias: tops, stacks } = chip.power;
+  bars.forEach((bar, i) => power[metals[i]].boxes.push(...bar));
+  const stackShapes = stacks.kinds.map((kind) => shapesOf(kind, power, cuts));
+  tops.forEach(([x, y, w, h], i) => place(stackShapes[stacks.at[i]], x + w / 2, y + h / 2));
+  for (const [x, y, kind] of stacks.lower) place(stackShapes[kind], x, y);
+
+  // The image RAM, which is an empty block. It is in pieces, since layers can't go past the bottom of the next one.
+  let block = null;
+  if (chip.block) {
+    const [x, y, w, h] = chip.block;
+    block = [x + RAM_EDGE, y + RAM_EDGE, w - 2 * RAM_EDGE, h - 2 * RAM_EDGE];
+    const top = METALS[RAM_METALS - 1][1];
+    const cuts = [...new Set([0, ...layers.map(({ bottom }) => bottom), top])].filter((z) => z >= 0 && z <= top).sort((a, b) => a - b);
+    cuts.slice(1).forEach((end, i) => layer("ram", "transistors", [cuts[i], end], parts["image RAM"], { material: SILICON }).boxes.push(...block));
+  }
+
+  // Around all of the wires. It is only there with the actual materials, from far enough away.
+  layer("glass", null, [0, GLASS_TOP], "#000000", { isClear: true, only: true }).boxes.push(...everywhere);
+
+  const number = Object.fromEntries(layers.map(({ name }, i) => [name, i]));
+  const cells = kinds.map((kind) => {
+    const [active, poly, contact, metal1] = kind.shapes;
+    const typeAt = (y) => (y > HEIGHT * 500 ? "nmos" : "pmos");
+    const middle = (points) => (Math.min(...points.filter((_, i) => i % 2)) + Math.max(...points.filter((_, i) => i % 2))) / 2;
+    const corners = ([x1, y1, x2, y2]) => [x1, y1, x2, y1, x2, y2, x1, y2];
+    const ends = kind.diffusion.flatMap(([, boxes]) => boxes);
+    // The metal that goes past the top or bottom is part of a rail.
+    const isRail = (points) => points.some((n, i) => i % 2 && (n < 0 || n > HEIGHT * 1000));
+    const isOnEnd = ([x1, y1, , , x2, y2]) => {
+      const [x, y] = [(x1 + x2) / 2, (y1 + y2) / 2];
+      return ends.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d);
+    };
+    return {
+      width: kind.width,
+      polygons: [
+        ...active.map((points) => [`${typeAt(middle(points))}-well`, points]),
+        ...ends.map((box) => [typeAt(box[1]), corners(box)]),
+        ...kind.transistors.map(([, , box]) => ["channel", corners(box)]),
+        ...poly.flatMap((points) => [["poly", points], ["spacer", grow(points, SPACER)]]),
+        ...contact.filter(isOnEnd).map((points) => ["plug", points]),
+        ...contact.map((points) => ["contact", points]),
+        ...metal1.map((points) => [isRail(points) ? "power1" : "metal1", points]),
+      ].map(([name, points]) => [number[name], points.map((n) => n / 1000)]),
+    };
+  });
+  const between = fillers.map(({ width: wide, diffusion, contacts }) => ({
+    width: wide,
+    polygons: [
+      // The silicon is doped the same way as the well that it connects to, which is the other way around from transistors.
+      ...diffusion.flatMap((points) => (points[1] < HEIGHT * 500 ? [["pmos-well", points], ["nmos", points]] : [["nmos-well", points], ["pmos", points]])),
+      ...contacts.flatMap((points) => [["plug", points], ["contact", points]]),
+    ].map(([name, points]) => [number[name], points.map((n) => n / 1000)]),
+  }));
+  return { width, height, layers, block, cells: [...cells, ...between], gaps: fillGaps(chip, fillers) };
+}

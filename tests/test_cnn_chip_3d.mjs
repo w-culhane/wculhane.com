@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 import { HEIGHT, loadChip, loadLibrary } from "../src/projects/cnn-accelerator/cnn-gates.js";
-import { grow, layerLevel, rowWidths, sceneOf } from "../src/projects/cnn-accelerator/cnn-chip-3d.js";
+import { layerLevel } from "../src/projects/cnn-accelerator/cnn-chip-3d.js";
+import { grow, rowWidths, sceneOf } from "../src/projects/cnn-accelerator/cnn-chip-scene.js";
 import { baseFetch } from "./cnn_test_helpers.mjs";
 
 const METALS = Array.from({ length: 10 }, (_, i) => i + 1);
