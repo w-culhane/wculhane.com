@@ -45,6 +45,8 @@ pub struct Camera {
     view: [f32; 2],
     /// Whether everything is in view because of fit(), and not where the user moved it to
     fitted: bool,
+    /// Whether the user chose the height of the target, which zooming then goes toward
+    raised: bool,
 }
 
 impl Camera {
@@ -61,6 +63,7 @@ impl Camera {
             bottom: 0.,
             view: [1.; 2],
             fitted: true,
+            raised: false,
         }
     }
 
@@ -242,6 +245,7 @@ impl Camera {
         self.turn(now[0] - self.yaw);
         self.pitch = now[1];
         self.fitted = true;
+        self.raised = false;
     }
 
     /// Turn around the middle of the scene, which stays in the same place in the view.
@@ -301,6 +305,7 @@ impl Camera {
     pub fn elevate(&mut self, dy: f32) {
         let size = self.pixel() * self.distance;
         self.target[2] += dy * size / self.pitch.cos().max(0.25);
+        self.raised = true;
         self.limit();
     }
 
@@ -330,14 +335,16 @@ impl Camera {
         }
     }
 
-    /// Zoom by a factor, keeping what is on the ground at a place in the view (in pixels) there.
-    /// The camera goes toward the ground, and through any layers above it.
+    /// Zoom by a factor, keeping what is on the ground at a place in the view (in pixels) there, or
+    /// what is at the height of the target after `elevate`. The camera goes toward that, and through
+    /// any layers above it.
     pub fn zoom(&mut self, factor: f32, x: f32, y: f32) {
         // It can already be past the furthest if the view or scene changed.
         let furthest = self.furthest.max(self.distance);
         let distance = (self.distance / factor).clamp(self.nearest, furthest);
         let part = 1. - distance / self.distance;
-        let point = self.plane_at(x, y, 0.).unwrap_or(self.target);
+        let height = if self.raised { self.target[2] } else { 0. };
+        let point = self.plane_at(x, y, height).unwrap_or(self.target);
         self.target = std::array::from_fn(|i| self.target[i] + (point[i] - self.target[i]) * part);
         // When zooming back out toward full view, gently recenter so orbiting stays balanced.
         if distance > self.distance {
@@ -604,6 +611,25 @@ mod tests {
             camera.elevate(-100.);
         }
         assert_eq!(camera.target[2], 0.);
+    }
+
+    #[test]
+    fn zooming_in_stays_at_the_height_it_was_moved_to() {
+        let mut camera = camera();
+        camera.elevate(1000.);
+        assert_eq!(camera.target[2], 40.);
+        let point = camera.plane_at(450., 300., 40.).unwrap();
+        for _ in 0..10 {
+            camera.zoom(1.25, 450., 300.);
+        }
+        assert!((camera.target[2] - 40.).abs() < 0.01);
+        let [x, y] = pixels(&camera, point);
+        assert!((x - 450.).abs() < 0.5 && (y - 300.).abs() < 0.5, "{x} {y}");
+        camera.look_from(0.5, 0.8);
+        for _ in 0..10 {
+            camera.zoom(1.25, 400., 250.);
+        }
+        assert!(camera.target[2] < 5.);
     }
 
     #[test]
