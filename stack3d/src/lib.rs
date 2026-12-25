@@ -186,8 +186,8 @@ impl Viewer {
     }
 
     /// Make a layer something clear around everything else, such as glass. Only its tint, edges, and
-    /// reflections show if it is painted with a shine, and those fade as it zooms in. It can go past
-    /// others.
+    /// reflections show if it is painted with a shine, and those fade as the viewer gets close to it.
+    /// It can go past others.
     pub fn clear_layer(&mut self, layer: usize) {
         if let Some(layer) = self.renderer.layers.get_mut(layer) {
             layer.clear = true;

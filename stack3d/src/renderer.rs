@@ -24,6 +24,7 @@ const SEEN: f32 = 0.7; // how many pixels long details are when they start to fa
 const AHEAD: f32 = 4.; // how many times farther away than that to have tiles ready
 const BUILDS: usize = 12; // the most tiles to fill in for a frame
 const CLEAR: f32 = 4.; // how far it is zoomed in when clear layers are gone. They are all there at half of that.
+const NEAR: f32 = 0.2; // how far out of a clear layer to be for all of it to show, as part of how far away the focus is
 const FADED: f32 = 0.75; // how much of the base under everything fades out toward the bottom
 const PREPARED: usize = 4; // the most to fill in ahead at once
 
@@ -280,6 +281,8 @@ impl Renderer {
 
         let exposure = exposure(&self.layers);
         let (cut, low) = (self.ends()[0], self.low());
+        let mut ground = Bounds::EMPTY;
+        ground.add(&flip([0., 0., self.extent[0], self.extent[1]]));
         for layer in order {
             let Layer {
                 bottom,
@@ -294,8 +297,12 @@ impl Renderer {
                 ..
             } = self.layers[layer];
             // It is in front of everything, so it doesn't need the depth either.
-            let fade = if clear && camera.eye()[2] > top * self.stretch {
-                (CLEAR / camera.level() - 1.).clamp(0., 1.)
+            let fade = if clear {
+                let heights = [bottom, top].map(|z| z * self.stretch);
+                let outside = camera.distance_to(&ground, heights) / camera.distance();
+                (CLEAR / camera.level() - 1.)
+                    .min(outside / NEAR)
+                    .clamp(0., 1.)
             } else {
                 0.
             };
