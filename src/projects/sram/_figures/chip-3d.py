@@ -40,6 +40,7 @@ def render(layout: str = "") -> str:
 <label class="peel-3d">layers <input type="range" data-action="peel" min="0" max="5" step="1" value="5" disabled><output>all</output></label>
 {button('data-action="rulers" aria-pressed="false"', "rulers")}
 {button('data-action="realistic" aria-pressed="false"', "realistic")}
+{button('data-action="reflections" aria-pressed="true" title="The lights that move over the glass and metal, when it is set to realistic"', "reflections")}
 </span>
 {button('data-action="fit"', "fit")}
 </div>"""

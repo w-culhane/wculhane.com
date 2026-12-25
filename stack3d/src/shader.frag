@@ -3,6 +3,7 @@ precision mediump float;
 
 uniform highp float shine; // or 0 for flat colors
 uniform float clear; // how much to show of a clear layer, or 0 for others
+uniform bool is_reflecting; // whether to show the long lights in what is shiny or clear
 uniform vec3 lamp; // the direction of it
 uniform highp vec3 region; // the lowest x and y of the picture of the heights, and its size
 uniform highp float highest; // what 1 is in it
@@ -74,7 +75,8 @@ vec3 surroundings(vec3 view, vec3 facing) {
     vec3 way = reflect(-view, facing);
     float near = dot(way, lamp);
     float strip = 0.5 + 0.5 * cos(STRIPS * dot(way.xy, vec2(0.8, 0.6)));
-    float sky = 0.3 + 0.1 * way.z + 0.25 * pow(max(near, 0.0), shine) + 0.55 * strip * strip * strip;
+    float lights = is_reflecting ? strip * strip * strip : 0.3125; // or about as much light from everywhere
+    float sky = 0.3 + 0.1 * way.z + 0.25 * pow(max(near, 0.0), shine) + 0.55 * lights;
     vec3 around = mix(0.2 + 0.2 * shade.rgb, vec3(sky), smoothstep(-0.5, 0.3, way.z));
     return around * (1.0 + 0.3 * near) * bright;
 }
@@ -101,7 +103,8 @@ vec4 glass(vec3 view, vec3 facing) {
     float part = reflected(view, facing).g;
     float side = 1.0 - abs(facing.z);
     float tint = 0.10 + 0.08 * side;
-    float shining = min((0.1 + 0.9 * part) * (0.35 + 1.6 * strip), 0.3) + 0.5 * (1.0 - smoothstep(0.0, line, edge));
+    float lights = is_reflecting ? min((0.1 + 0.9 * part) * (0.35 + 1.6 * strip), 0.3) : 0.0;
+    float shining = lights + 0.5 * (1.0 - smoothstep(0.0, line, edge));
     vec3 color = tint * vec3(0.30, 0.52, 0.55) + shining * vec3(0.90, 0.97, 1.0);
     return vec4(min(color, vec3(1)), min(tint + shining, 1.0));
 }

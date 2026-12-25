@@ -54,7 +54,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   let { scene, title, label, alt, fill, later } = first;
   const root = host.querySelector(".chip");
   const bar = host.querySelector(".viewer-bar");
-  const [realistic, rulers, expand, fit] = ["realistic", "rulers", "expand", "fit"].map((name) => bar.querySelector(`[data-action="${name}"]`));
+  const [realistic, reflections, rulers, expand, fit] = ["realistic", "reflections", "rulers", "expand", "fit"].map((name) => bar.querySelector(`[data-action="${name}"]`));
   const slider = bar.querySelector('input:not([data-action="peel"])');
   const peel = bar.querySelector('[data-action="peel"]');
   const pictured = root.querySelector("img").alt;
@@ -207,6 +207,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   });
   const paintLayers = change(() => {
     const isTrue = isRealistic();
+    viewer.set_reflections(reflections?.getAttribute("aria-pressed") !== "false");
     scene.layers.forEach(({ material }, i) => viewer.paint_layer(i, isTrue ? rgb(material) : undefined, isTrue ? SHINE : undefined));
     for (const toggle of toggles) {
       const key = toggle.querySelector(".key");
@@ -335,9 +336,14 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     slider.value = isOn ? 0 : before.height;
     slider.disabled = isOn;
     useless.disabled = isOn;
+    if (reflections) reflections.disabled = !isOn;
     if (actual.shows) showGroup(actual.shows, isOn || before.wasShown);
     else showLayers();
     stretch(); // after that, since what is shown changes how far down it goes
+    paintLayers();
+  });
+  reflections?.addEventListener("click", () => {
+    reflections.setAttribute("aria-pressed", reflections.getAttribute("aria-pressed") !== "true");
     paintLayers();
   });
   rulers.addEventListener("click", () => {
@@ -450,7 +456,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   });
   root.addEventListener("dblclick", (e) => animateZoom(e.shiftKey ? 0.5 : 2, ...place(e.clientX, e.clientY)));
   new ResizeObserver(resize).observe(root);
-  for (const control of bar.querySelectorAll("button, input")) control.disabled = false;
+  for (const control of bar.querySelectorAll("button, input")) control.disabled = control === reflections; // which is just for the actual materials
 
   return (next) => {
     const before = { scene, title, label, alt, fill, later, canvas, viewer, lost, groups: [...added] };

@@ -64,6 +64,7 @@ pub struct Renderer {
     lamp: Option<WebGlUniformLocation>,
     clear: Option<WebGlUniformLocation>,
     round: Option<WebGlUniformLocation>,
+    reflecting: Option<WebGlUniformLocation>,
     fade: Option<WebGlUniformLocation>,
     extent: [f32; 2], // of the ground
     area: f32,
@@ -76,6 +77,7 @@ pub struct Renderer {
     inside: [f32; 2], // the lowest and highest z of them, before stretching
     insides: HashMap<usize, Inside>,
     pub stretch: f32,
+    pub reflects: bool, // the long lights
 }
 
 fn compile(gl: &Gl, kind: u32, source: &str) -> Result<WebGlShader, Error> {
@@ -154,6 +156,7 @@ impl Renderer {
             lamp: uniform("lamp"),
             clear: uniform("clear"),
             round: uniform("is_round"),
+            reflecting: uniform("is_reflecting"),
             fade: uniform("fade"),
             region: uniform("region"),
             highest: uniform("highest"),
@@ -170,6 +173,7 @@ impl Renderer {
             inside: [0.; 2],
             insides: HashMap::new(),
             stretch: 1.,
+            reflects: true,
             gl,
         })
     }
@@ -277,6 +281,7 @@ impl Renderer {
         gl.uniform3fv_with_f32_array(self.eye.as_ref(), &camera.eye());
         gl.uniform3fv_with_f32_array(self.lamp.as_ref(), &camera.lamp());
         gl.uniform1f(self.pixel.as_ref(), camera.pixel());
+        gl.uniform1i(self.reflecting.as_ref(), self.reflects.into());
         gl.uniform1f(self.highest.as_ref(), self.highest() * self.stretch);
 
         let exposure = exposure(&self.layers);

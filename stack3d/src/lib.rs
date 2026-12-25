@@ -185,6 +185,11 @@ impl Viewer {
         }
     }
 
+    /// Whether the layers with a shine reflect the long lights, which move over them when the view turns
+    pub fn set_reflections(&mut self, are_on: bool) {
+        self.renderer.reflects = are_on;
+    }
+
     /// Make a layer something clear around everything else, such as glass. Only its tint, edges, and
     /// reflections show if it is painted with a shine, and those fade as the viewer gets close to it.
     /// It can go past others.

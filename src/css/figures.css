@@ -194,7 +194,7 @@ svg.map { --lit: #c48a00; min-width: 0; font-size: 11.5px; }
 .controls-3d .key { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4em; box-shadow: 0 0 0 1px var(--border); }
 .viewer-bar .controls-3d output:not(:empty):not(:empty) { flex: none; min-width: 4ch; min-height: 0; margin: 0; font-size: 1em; }
 /* These are only for when it is expanded, where there is room. */
-figure > .viewer-bar .controls-3d :is(label, [data-group]:not([data-group="dummy"]), .layers-3d:not(:has([data-group="dummy"])), [data-action="rulers"]) { display: none; }
+figure > .viewer-bar .controls-3d :is(label, [data-group]:not([data-group="dummy"]), .layers-3d:not(:has([data-group="dummy"])), [data-action="rulers"], [data-action="reflections"]) { display: none; }
 .viewer-dialog .chip-3d + .viewer-bar { justify-content: center; }
 .viewer-dialog .chip-3d + .viewer-bar > .viewer-btn { display: none; } /* it has its own */
 .chip-3d .compass-3d {
