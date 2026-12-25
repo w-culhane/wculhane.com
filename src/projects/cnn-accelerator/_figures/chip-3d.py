@@ -18,6 +18,8 @@ GROUPS = [
 VERSIONS = {"rtl": "RTL", "hls": "HLS"}
 
 
-def render(load_plugin: Callable) -> str:
+def render(load_plugin: Callable, inputs: dict[str, Path]) -> str:
+    """Taking the picture has no inputs, since the compass is also from that."""
     picture = "/projects/cnn-accelerator/cnn-chip-3d"
-    return load_plugin(CONTROLS)["render"](picture, ALT, GROUPS, METALS, VERSIONS, "rtl")
+    compass = (inputs["chip3d"] / "compass.svg").read_text(encoding="utf-8") if inputs else ""
+    return load_plugin(CONTROLS)["render"](picture, ALT, GROUPS, METALS, VERSIONS, "rtl", compass)

@@ -43,7 +43,8 @@ def load(name: str, path: Path) -> ModuleType:
 def capture(output: Path, name: str, stack3d: Path, script: str, attributes: str, figure: str, generated: dict[str, bytes]) -> None:
     """Save pictures of a figure that has these attributes, and is drawn by a script at this path on the site.
 
-    There is a {name}-{size}.png for each of SIZES.
+    There is a {name}-{size}.png for each of SIZES. compass.svg is what is in the compass, which is the same for all
+    of the figures.
     `generated` has the files that the script needs and the build makes, by their paths on the site.
     """
     shared = load("shared_assets", SRC / "js/_figures/assets.py").files({"stack3d": stack3d})
@@ -66,15 +67,16 @@ def capture(output: Path, name: str, stack3d: Path, script: str, attributes: str
         for size, (width, height, density) in SIZES.items():
             files["/index.html"] = (PAGE % (width, height, attributes, figure, script)).encode()
             page = browser.new_page(viewport={"width": width, "height": height + 100}, device_scale_factor=density)
-            picture = take(page, respond)
+            picture, compass = take(page, respond)
             check(picture, (width * density, height * density))
             (output / f"{name}-{size}.png").write_bytes(picture)
+            (output / "compass.svg").write_text(compass, encoding="utf-8")
             page.close()
         browser.close()
 
 
-def take(page: Page, respond: Callable[[Route], None]) -> bytes:
-    """The picture of the figure on a page"""
+def take(page: Page, respond: Callable[[Route], None]) -> tuple[bytes, str]:
+    """The picture of the figure on a page, and what is in its compass"""
     errors = []
     page.set_default_timeout(TIMEOUT)
     page.on("console", lambda message: print(f"{message.type}: {message.text}", file=sys.stderr))
@@ -83,6 +85,9 @@ def take(page: Page, respond: Callable[[Route], None]) -> bytes:
     page.goto("http://localhost/index.html")
     canvas = page.locator("figure canvas")
     canvas.wait_for()
+    compass = page.locator("figure .compass-3d")
+    # The page puts this over the picture.
+    compass.evaluate("(button) => { button.style.visibility = 'hidden'; }")
     # It can take a few frames to draw everything.
     last = None
     for _ in range(TRIES):
@@ -95,7 +100,7 @@ def take(page: Page, respond: Callable[[Route], None]) -> bytes:
         raise RuntimeError("The 3D view keeps changing")
     if errors:
         raise RuntimeError(f"The 3D view had errors: {errors}")
-    return picture
+    return picture, compass.inner_html()
 
 
 def check(picture: bytes, size: tuple[int, int]) -> None:

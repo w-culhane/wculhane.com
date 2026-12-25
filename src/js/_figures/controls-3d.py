@@ -15,11 +15,12 @@ def render(
     metals: int,
     versions: dict[str, str] | None = None,
     shown: str = "",
+    compass: str = "",
 ) -> str:
     """Each group has the name that its layers have in the scene, a label, and the class of its color.
 
     `metals` is how many layers of metal there are. `versions` has a label for each layout that it can switch
-    between, and the picture is of the one with the name in `shown`.
+    between, and the picture is of the one with the name in `shown`. `compass` is what is in the compass at first.
     """
     toggles = "\n".join(
         button(f'data-group="{group}" aria-pressed="true"', f'<span class="key {color}"></span>{label}')
@@ -31,12 +32,14 @@ def render(
     if switch:
         switch = f'<span class="versions-3d">\n{switch}\n</span>\n'
     top = metals + 1  # after the transistors and contacts
+    if compass:
+        compass = f'<span class="compass-3d">{compass}</span>\n'
     return f"""<div class="chip chip-3d">
 <picture>
 <source media="(max-width: 40em)" srcset="{picture}-phone.webp" width="341" height="212">
 <img src="{picture}-1x.webp" srcset="{picture}-2x.webp 2x" width="606" height="378" loading="lazy" alt="{alt}">
 </picture>
-</div>
+{compass}</div>
 <div class="viewer-bar">
 {button('data-action="expand"', "expand")}
 <span class="controls-3d">

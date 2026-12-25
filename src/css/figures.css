@@ -72,7 +72,8 @@
 
 @media (scripting: none) {
     .viz .viewer-bar,
-    .viz .controls { display: none; }
+    .viz .controls,
+    .viz .compass-3d { display: none; }
 }
 
 .viz .viewer-bar output {
@@ -205,6 +206,7 @@ figure > .viewer-bar .controls-3d :is(label, .layers-3d, [data-action="rulers"],
     place-items: center;
     width: 3.7em;
     height: 3.7em;
+    font-size: 0.8333rem;
     padding: 0;
     border: 1px solid transparent;
     border-radius: 50%;
@@ -217,6 +219,7 @@ figure > .viewer-bar .controls-3d :is(label, .layers-3d, [data-action="rulers"],
     border-color: var(--accent);
     background: rgba(0, 0, 0, 0.5);
 }
+.chip-3d span.compass-3d { pointer-events: none; } /* before it loads */
 .chip-3d .compass-3d svg { position: static; width: 100%; height: 100%; pointer-events: none; }
 .chip-3d .compass-3d .rim { fill: #8b94a0; stroke: none; }
 .chip-3d .compass-3d .face { fill: #20252c; stroke: #d5dae0; stroke-width: 1.2; }

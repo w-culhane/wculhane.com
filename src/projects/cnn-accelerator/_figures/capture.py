@@ -15,7 +15,7 @@ if __name__ == "__main__":
     data = {"cnn-cells.json": (layouts / "cells.json").read_bytes(), "cnn-rtl.bin": (layouts / "rtl/gates.bin").read_bytes()}
     files = {"cnn-colors.js": cnn.colors_js(cnn.load_meta(), layouts).encode(), **cnn.data_files(data)}
     folder = "/projects/cnn-accelerator"
-    figure = shared.load("chip_3d", HERE / "chip-3d.py").render(run_path)
+    figure = shared.load("chip_3d", HERE / "chip-3d.py").render(run_path, {})
     shared.capture(
         output, "chip-3d", stack3d, f"{folder}/cnn-chip-3d.js", 'id="cnn-chip-3d"', figure, {f"{folder}/{name}": content for name, content in files.items()}
     )
