@@ -22,7 +22,7 @@ const GATE_VIA = [26, 30];
 const VIAS = { m1: [20, 28], m2: [28, 28], m3: [28, 28] };
 const [SILICON, TRENCH] = ["#20242b", "#4a5360"];
 // FreePDK3 doesn't say what anything is made of, so these are typical for wires and transistors of this size.
-const MATERIALS = { bpr: LOOKS.TUNGSTEN, transistors: LOOKS.TUNGSTEN, contact: LOOKS.TUNGSTEN, "m0-vias": LOOKS.TUNGSTEN };
+const MATERIALS = { power: LOOKS.TUNGSTEN, transistors: LOOKS.TUNGSTEN, contact: LOOKS.TUNGSTEN, "m0-vias": LOOKS.TUNGSTEN };
 const materialOf = (name, group) => {
   if (!group || name.startsWith("fin")) return LOOKS.SILICON;
   return MATERIALS[name] ?? MATERIALS[group] ?? LOOKS.COPPER;
@@ -30,9 +30,7 @@ const materialOf = (name, group) => {
 // What the slider for the layers goes through, from the bottom
 const LEVELS = ["transistors", "contact", ...Object.keys(METALS)];
 export const levelOf = (name) => (name === "glass" ? LEVELS.length - 1 : Math.max(0, LEVELS.indexOf(name.replace("-vias", ""))));
-const labelOf = (level) => (level === LEVELS.length - 1 ? "all" : ["transistors", "contacts"][level] ?? `≤${LEVELS[level].toUpperCase()}`);
 const NEAREST = 0.12; // that the view gets to the ground, in µm
-const [MOST, START] = [10, 2]; // times the actual height
 
 const overlaps = ([x, y, w, h], [a, b, c, d]) => x < a + c && a < x + w && y < b + d && b < y + h;
 const resize = ([x, y, w, h], [wide, tall]) => [x + (w - wide) / 2, y + (h - tall) / 2, wide, tall];
@@ -66,7 +64,7 @@ export function sceneOf(data) {
   const open = around(rails, width, height);
   BASES.forEach((bottom, i) => add("base", null, [bottom, RAIL[0]], SILICON, [[0, 0, width, height]], { only: i === 1 }));
   add("silicon", null, RAIL, SILICON, open);
-  add("bpr", "bpr", RAIL, LAYER_COLORS.bpr, rails);
+  add("bpr", "power", RAIL, LAYER_COLORS.bpr, rails);
   add("oxide", "oxide", OXIDE, TRENCH, open, { only: false }); // with gaps, so that the rails aren't hidden
 
   addCut("dummy", "transistors", GATE, LAYER_COLORS.dummy, shapes("gate", "dummy"));
@@ -98,10 +96,8 @@ async function show(host, attempt) {
     title,
     label: `${title} in 3D`,
     nearest: NEAREST,
-    most: MOST,
-    start: START,
-    realistic: { disables: "oxide" }, // the oxide is clear, like the glass
-    peel: { levelOf, labelOf },
+    levelOf,
+    lowest: 0,
   });
 }
 

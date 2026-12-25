@@ -212,6 +212,7 @@
                   [
                     ./src/js/_figures/assets.py
                     ./src/js/_figures/capture.py
+                    ./src/js/_figures/controls-3d.py
                     ./src/js/compass.js
                     ./src/js/dom.js
                     ./src/js/rulers.js
@@ -229,7 +230,7 @@
         capture pkgs "cnn-accelerator" [
           ./src/projects/cnn-accelerator/_figures/assets.py
           ./src/projects/cnn-accelerator/_figures/capture.py
-          ./src/projects/cnn-accelerator/_figures/chip-3d.html
+          ./src/projects/cnn-accelerator/_figures/chip-3d.py
           ./src/projects/cnn-accelerator/_figures/meta.json
           ./src/projects/cnn-accelerator/cnn-chip-3d.js
           ./src/projects/cnn-accelerator/cnn-gates.js

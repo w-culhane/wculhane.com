@@ -8,6 +8,7 @@ import { bindExpand, bindPanZoom, createViewerDialog, ZOOM_STEP } from "/js/view
 const SHINE = 12; // like brushed metal
 const VIEW = [-0.5, 0.75]; // which way it faces and how far down it looks at first, in radians
 const VIEWS = { fit: VIEW, top: [0, Math.PI / 2], side: [0, 0], low: [-0.5, 0.14] };
+const [MOST, START] = [10, 3]; // how much taller than it actually is it can be, and is at first
 const MOVE = 280; // how long moving to a view takes, in ms
 const LONGEST = 32; // that a frame counts for, so that slow ones don't skip the rest of a move
 
@@ -31,8 +32,7 @@ export async function loadStack3d(attempt) {
   return Viewer;
 }
 
-// Show a scene in a figure that has the picture and the buttons, as cnn-accelerator/_figures/chip-3d.html does.
-// The figure doesn't need to have all of the buttons.
+// Show a scene in a figure that has the picture and the buttons, as _figures/controls-3d.py makes.
 //   Viewer     from loadStack3d
 //   scene      { width, height, layers }. The layers have { group, bottom, top, color, boxes }, and can have
 //              { colors, detail, isClear, isRound, material, only }. Boxes are flat lists of x, y, width, and
@@ -41,13 +41,13 @@ export async function loadStack3d(attempt) {
 //              just for the actual materials (true) or the colors (false).
 //   title, label   for the expanded view
 //   nearest    that the view gets to the ground
-//   most, start    how much taller than it actually is it can be, and is at first
 //   fill       adds anything else to a new viewer
-//   realistic  what is different with the actual materials: { disables: a group that can't show }
-//   peel       { levelOf(name), labelOf(level) } if the bar has a layer peel slider
+//   levelOf    a function for how far up a layer is by its name, for the slider: 0 for the transistors, 1 for the
+//              contacts, and then the metals
+//   lowest     the number of the lowest metal
 //   alt        what it looks like, if that isn't the same as for the picture
 // This returns a function that changes to another { scene, title, label, alt, fill }.
-export function showScene(host, { Viewer, nearest, most, start, realistic: actual, peel: peelSpec, ...first }) {
+export function showScene(host, { Viewer, nearest, levelOf, lowest, ...first }) {
   let { scene, title, label, alt, fill } = first;
   const root = host.querySelector(".chip");
   const bar = host.querySelector(".viewer-bar");
@@ -93,7 +93,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     const { boxes, colors = [], detail = 0 } = scene.layers[i];
     if (boxes.length) viewer.add_boxes(i, new Float32Array(boxes), new Uint32Array(colors), detail);
   };
-  const height = () => most ** Number(slider.value);
+  const height = () => MOST ** Number(slider.value);
   const stop = () => { cancelAnimationFrame(moveFrame); moveFrame = 0; going = null; };
   const draw = () => { if (!frame) frame = requestAnimationFrame(paint); };
   function paint() {
@@ -188,22 +188,22 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     cancelAnimationFrame(frame);
     paint(); // now, since this clears the canvas and the next frame would be too late
   };
-  const isRealistic = () => realistic?.getAttribute("aria-pressed") === "true";
+  const isRealistic = () => realistic.getAttribute("aria-pressed") === "true";
   const isUsed = ({ only }) => (only ?? isRealistic()) === isRealistic();
   const showLayers = change(() => {
-    const top = peel && peelSpec ? Number(peel.value) : Number.POSITIVE_INFINITY;
-    if (peel && peelSpec) peel.nextElementSibling.textContent = peelSpec.labelOf(top);
+    const top = Number(peel.value);
+    peel.nextElementSibling.textContent = peel.value === peel.max ? "all" : ["transistors", "contacts"][top] ?? `≤M${top - 2 + lowest}`;
     scene.layers.forEach((layer, i) => {
       const { name, group } = layer;
       const groups = [group].flat();
       const isOn = solo && group ? groups.at(-1) === solo.group : !groups.some((part) => hidden.has(part));
-      const isShown = isOn && (!peelSpec || peelSpec.levelOf(name) <= top);
+      const isShown = isOn && levelOf(name) <= top;
       viewer.show_layer(i, isShown && isUsed(layer));
     });
   });
   const paintLayers = change(() => {
     const isTrue = isRealistic();
-    viewer.set_reflections(reflections?.getAttribute("aria-pressed") !== "false");
+    viewer.set_reflections(reflections.getAttribute("aria-pressed") !== "false");
     scene.layers.forEach(({ material }, i) => viewer.paint_layer(i, isTrue ? rgb(material) : undefined, isTrue ? SHINE : undefined));
     for (const toggle of toggles) {
       const key = toggle.querySelector(".key");
@@ -266,7 +266,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     onFit: () => lookAt(...VIEWS.fit),
   });
 
-  slider.value = Math.log(start) / Math.log(most); // about the same as in the page
+  slider.value = Math.log(START) / Math.log(MOST); // about the same as in the page
   try {
     build(); // before anything on the page changes, in case it fails
   } catch (error) {
@@ -307,23 +307,23 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     toggle.addEventListener("click", (e) => (e.altKey ? soloGroup(group) : showGroup(group, hidden.has(group))));
   }
   slider.addEventListener("input", stretch);
-  peel?.addEventListener("input", showLayers);
-  const useless = toggles.find((toggle) => toggle.dataset.group === actual?.disables);
+  peel.addEventListener("input", showLayers);
+  const useless = toggles.find((toggle) => toggle.dataset.group === "oxide"); // it is clear, like the glass
   let before = 0;
   // The actual proportions and materials
-  realistic?.addEventListener("click", () => {
+  realistic.addEventListener("click", () => {
     const isOn = !isRealistic();
     realistic.setAttribute("aria-pressed", isOn);
     if (isOn) before = slider.value;
     slider.value = isOn ? 0 : before;
     slider.disabled = isOn;
     useless.disabled = isOn;
-    if (reflections) reflections.disabled = !isOn;
+    reflections.disabled = !isOn;
     showLayers();
     stretch(); // after that, since what is shown changes how far down it goes
     paintLayers();
   });
-  reflections?.addEventListener("click", () => {
+  reflections.addEventListener("click", () => {
     reflections.setAttribute("aria-pressed", reflections.getAttribute("aria-pressed") !== "true");
     paintLayers();
   });

@@ -48,7 +48,7 @@ and the bit lines are horizontal.
 
 <figure class="viz sram-3d" id="sram-3d">
 <!-- figure:_figures/chip-3d -->
-<figcaption>The same layout in 3D, stretched to twice its height at first. The heights are from FreePDK3's extraction rules, which have one nanosheet in each transistor. They don't have the materials, so the realistic ones are typical for wires of this size.</figcaption>
+<figcaption>The same layout in 3D, stretched to three times its height at first. The heights are from FreePDK3's extraction rules, which have one nanosheet in each transistor. They don't have the materials, so the realistic ones are typical for wires of this size.</figcaption>
 </figure>
 
 ## Bit cell

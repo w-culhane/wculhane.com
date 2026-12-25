@@ -4,6 +4,7 @@
 import importlib.util
 import sys
 from pathlib import Path
+from runpy import run_path
 from types import ModuleType
 
 HERE = Path(__file__).parent
@@ -23,7 +24,7 @@ if __name__ == "__main__":
     data = {"cnn-cells.json": (layouts / "cells.json").read_bytes(), "cnn-rtl.bin": (layouts / "rtl/gates.bin").read_bytes()}
     files = {"cnn-colors.js": cnn.colors_js(cnn.load_meta(), layouts).encode(), **cnn.data_files(data)}
     folder = "/projects/cnn-accelerator"
-    figure = (HERE / "chip-3d.html").read_text(encoding="utf-8")
+    figure = load("chip_3d", HERE / "chip-3d.py").render(run_path)
     picture = shared.capture(
         stack3d, f"{folder}/cnn-chip-3d.js", 'id="cnn-chip-3d"', figure, {f"{folder}/{name}": content for name, content in files.items()}
     )

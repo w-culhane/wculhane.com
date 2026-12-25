@@ -34,20 +34,18 @@ const RAM_METALS = 4; // that the image RAM uses, as in the file that it was pla
 const RAM_EDGE = 1.2; // around the RAM, where wires go to its pins, also from that file
 const NAMES = { rtl: "RTL", hls: "HLS" };
 const NEAREST = 1.5; // that the view gets to the ground
-const [MOST, START] = [20, 3]; // times the actual height
-
 const bgr = (color) => {
   const n = rgb(color);
   return ((n & 255) << 16) | (n & 0xff00) | (n >> 16);
 };
 
-// Stack level (0 for silicon/cells, 1..10 for metals and the vias connecting up to them)
+// How far up a layer is: 0 for the transistors, 1 for the contacts, and then the metals with the vias below them
 export function layerLevel(name) {
-  if (name === "glass") return METALS.length;
+  if (name === "glass") return METALS.length + 1;
+  if (name === "plug" || name === "contact") return 1;
   const match = name.match(/^(metal|pads|power|via|cuts)(\d+)$/);
   if (!match) return 0;
-  const n = Number(match[2]);
-  return match[1] === "via" || match[1] === "cuts" ? n + 1 : n;
+  return Number(match[2]) + (match[1] === "via" || match[1] === "cuts" ? 2 : 1);
 }
 
 // Move every side of a polygon with square corners outward.
@@ -120,6 +118,7 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
   const [width, height] = chip.size;
   const everywhere = [0, 0, width, height];
 
+  layer("poly", "transistors", [SURFACE, POLY], colors.poly); // first, since the button has its color
   BASES.forEach((bottom, i) => layer("base", null, [bottom, -1], P_WELL, { only: i === 1 }).boxes.push(...everywhere));
   // Each row has an N-well under its PMOS, and the rest is P-type.
   const silicon = layer("silicon", null, [-1, 0], P_WELL);
@@ -143,25 +142,24 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
   // The trench oxide is one piece with the silicon of the transistors in it. Its top has the colors of the cells.
   const junction = SURFACE - JUNCTION;
   layer("oxide", "oxide", [0, junction], P_WELL, { only: false }).boxes.push(...everywhere);
-  layer("nmos-well", "cells", [0, junction], P_SIDE);
-  layer("pmos-well", "cells", [0, junction], N_SIDE);
-  const floor = layer("cells", ["cells", "oxide"], [junction, SURFACE - DIP], "#ffffff", { only: false });
+  layer("nmos-well", "transistors", [0, junction], P_SIDE);
+  layer("pmos-well", "transistors", [0, junction], N_SIDE);
+  const floor = layer("cells", ["transistors", "oxide"], [junction, SURFACE - DIP], "#ffffff", { only: false });
   for (let i = 0; i < chip.count; i += 1) {
     floor.boxes.push(chip.x[i] + GAP / 2, chip.y[i] + GAP / 2, chip.kinds[chip.kind[i]].width - GAP, HEIGHT - GAP);
     floor.colors.push(bgr(parts[groupOf(chip, i).part]));
   }
-  layer("nmos", "cells", [junction, SURFACE], colors.nmos);
-  layer("pmos", "cells", [junction, SURFACE], colors.pmos);
-  layer("channel", "cells", [junction, SURFACE], "#f0c94a"); // the oxide between this and the gate is too thin to see
-  layer("poly", "cells", [SURFACE, POLY], colors.poly);
-  layer("spacer", "cells", [SURFACE, POLY - SHOULDER], "#9a6a62"); // around the poly, which hides its middle
+  layer("nmos", "transistors", [junction, SURFACE], colors.nmos);
+  layer("pmos", "transistors", [junction, SURFACE], colors.pmos);
+  layer("channel", "transistors", [junction, SURFACE], "#f0c94a"); // the oxide between this and the gate is too thin to see
+  layer("spacer", "transistors", [SURFACE, POLY - SHOULDER], "#9a6a62"); // around the poly, which hides its middle
   // The contacts are in two pieces, since the ones on poly start higher.
-  layer("plug", "cells", [SURFACE, POLY], colors.contact, { isRound: true });
-  layer("contact", "cells", [POLY, METALS[0][0]], colors.contact, { isRound: true });
+  layer("plug", "contact", [SURFACE, POLY], colors.contact, { isRound: true });
+  layer("contact", "contact", [POLY, METALS[0][0]], colors.contact, { isRound: true });
   const groupAt = (metal) => `metal${Math.min(metal, 4)}`;
   // The lowest vias are left out from far away. There are few enough above them to always draw, so that
   // the pins on the edges don't look like they float.
-  // The wide power wires are on Metal 9 and 10, and stacks of vias go from them down to the rails. These
+  // The wide power wires are on Metal 9 and 10, and stacks of vias go from them down to the rails on Metal 1. These
   // are always drawn too, so that what is between the vias doesn't look like it floats.
   const [wires, pads, holes, power, cuts] = [[], [], [], [], []];
   METALS.forEach((span, i) => {
@@ -169,14 +167,14 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
     const group = groupAt(metal);
     wires[metal] = layer(`metal${metal}`, group, span, colors[group]);
     pads[metal] = layer(`pads${metal}`, group, span, colors[group], { detail: metal < 4 ? 0.14 : 0 });
-    if (!i) return; // the rails are the only power on Metal 1
+    power[metal] = layer(`power${metal}`, "power", span, colors.power);
+    if (!i) return;
     const between = [METALS[i - 1][1], span[0]];
     holes[i] = layer(`via${i}`, group, between, colors[group], { detail: i < 4 ? 0.07 : 0, isRound: i < 7 });
-    power[metal] = layer(`power${metal}`, "power", span, colors.power);
     cuts[i] = layer(`cuts${i}`, "power", between, colors.power, { isRound: i < 7 });
   });
 
-  for (const [x, y, long, wide] of chip.rails) wires[1].boxes.push(x, y - wide / 2, long, wide);
+  for (const [x, y, long, wide] of chip.rails) power[1].boxes.push(x, y - wide / 2, long, wide);
   chip.wire.code.forEach((_, i) => {
     const [metal, ...box] = wireBox(chip, i);
     wires[metal].boxes.push(...box);
@@ -211,7 +209,7 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
     block = [x + RAM_EDGE, y + RAM_EDGE, w - 2 * RAM_EDGE, h - 2 * RAM_EDGE];
     const top = METALS[RAM_METALS - 1][1];
     const cuts = [...new Set([0, ...layers.map(({ bottom }) => bottom), top])].filter((z) => z >= 0 && z <= top).sort((a, b) => a - b);
-    cuts.slice(1).forEach((end, i) => layer("ram", "cells", [cuts[i], end], parts["image RAM"], { material: SILICON }).boxes.push(...block));
+    cuts.slice(1).forEach((end, i) => layer("ram", "transistors", [cuts[i], end], parts["image RAM"], { material: SILICON }).boxes.push(...block));
   }
 
   // Around all of the wires. It is only there with the actual materials, from far enough away.
@@ -224,6 +222,8 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
     const middle = (points) => (Math.min(...points.filter((_, i) => i % 2)) + Math.max(...points.filter((_, i) => i % 2))) / 2;
     const corners = ([x1, y1, x2, y2]) => [x1, y1, x2, y1, x2, y2, x1, y2];
     const ends = kind.diffusion.flatMap(([, boxes]) => boxes);
+    // The metal that goes past the top or bottom is part of a rail.
+    const isRail = (points) => points.some((n, i) => i % 2 && (n < 0 || n > HEIGHT * 1000));
     const isOnEnd = ([x1, y1, , , x2, y2]) => {
       const [x, y] = [(x1 + x2) / 2, (y1 + y2) / 2];
       return ends.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d);
@@ -237,7 +237,7 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
         ...poly.flatMap((points) => [["poly", points], ["spacer", grow(points, SPACER)]]),
         ...contact.filter(isOnEnd).map((points) => ["plug", points]),
         ...contact.map((points) => ["contact", points]),
-        ...metal1.map((points) => ["metal1", points]),
+        ...metal1.map((points) => [isRail(points) ? "power1" : "metal1", points]),
       ].map(([name, points]) => [number[name], points.map((n) => n / 1000)]),
     };
   });
@@ -289,13 +289,8 @@ async function show(host, attempt) {
     ...first,
     Viewer,
     nearest: NEAREST,
-    most: MOST,
-    start: START,
-    realistic: { disables: "oxide" }, // the oxide is clear, like the glass
-    peel: {
-      levelOf: layerLevel,
-      labelOf: (n) => (n === METALS.length ? "all" : n ? `≤M${n}` : "cells"),
-    },
+    levelOf: layerLevel,
+    lowest: 1,
   });
   const buttons = [...host.querySelectorAll("[data-version]")];
   for (const button of buttons) {

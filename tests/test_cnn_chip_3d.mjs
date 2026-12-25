@@ -33,19 +33,19 @@ for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () =
   it("has every cell, wire, and via", () => {
     assert.equal(boxesOf("cells").length, chip.count);
     const count = (pattern) => scene.layers.filter(({ name }) => pattern.test(name)).reduce((sum, { boxes }) => sum + boxes.length / 4, 0);
-    assert.equal(count(/^metal\d/), chip.wire.code.length + chip.rails.length + chip.patches.length + usedPins().length);
+    assert.equal(count(/^metal\d/), chip.wire.code.length + chip.patches.length + usedPins().length);
     assert.equal(count(/^via\d/), chip.via.code.length);
     assert.equal(count(/^cuts9$/), chip.power.vias.length);
     const { kinds, at, lower } = chip.power.stacks;
     const inStacks = (pattern) => [...at, ...lower.map(([, , kind]) => kind)].reduce((sum, kind) => sum + Object.entries(kinds[kind]).filter(([name]) => pattern.test(name)).flatMap(([, boxes]) => boxes).length, 0);
     assert.equal(count(/^cuts\d/), inStacks(/^via/));
-    assert.equal(count(/^power\d/), inStacks(/^metal/) + chip.power.bars.length);
+    assert.equal(count(/^power\d/), inStacks(/^metal/) + chip.power.bars.length + chip.rails.length);
   });
 
   it("only puts the shapes in cells on layers of the cells", () => {
     for (const [layer] of scene.cells.flatMap(({ polygons }) => polygons)) {
       const { name, group } = scene.layers[layer] ?? {};
-      assert.ok(name === "metal1" || [group].flat().includes("cells"), `${layer} is ${name}`);
+      assert.ok(["metal1", "power1"].includes(name) || ["transistors", "contact"].includes(group), `${layer} is ${name}`);
     }
   });
 
@@ -204,7 +204,7 @@ for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () =
       for (let i = 0; i < chip.count; i += 1) assert.ok(!isIn([chip.x[i], chip.y[i], chip.kinds[chip.kind[i]].width, HEIGHT]));
       for (const gap of scene.gaps) assert.ok(!isIn([gap.x, gap.y, scene.cells[chip.kinds.length + gap.kind].width, HEIGHT]));
       for (const metal of [1, 2, 3, 4]) {
-        for (const name of ["metal", "pads", ...(metal > 1 ? ["power"] : [])]) assert.ok(!boxesOf(`${name}${metal}`).some(isIn), `${name}${metal}`);
+        for (const name of ["metal", "pads", "power"]) assert.ok(!boxesOf(`${name}${metal}`).some(isIn), `${name}${metal}`);
       }
     });
   }
@@ -233,14 +233,15 @@ for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () =
   it("maps every layer name to its stack peel level without floating vias", () => {
     assert.equal(layerLevel("cells"), 0);
     assert.equal(layerLevel("poly"), 0);
-    assert.equal(layerLevel("metal1"), 1);
-    assert.equal(layerLevel("via1"), 2);
-    assert.equal(layerLevel("cuts4"), 5);
-    assert.equal(layerLevel("power10"), 10);
-    assert.equal(layerLevel("glass"), 10);
+    assert.equal(layerLevel("contact"), 1);
+    assert.equal(layerLevel("metal1"), 2);
+    assert.equal(layerLevel("via1"), 3);
+    assert.equal(layerLevel("cuts4"), 6);
+    assert.equal(layerLevel("power10"), 11);
+    assert.equal(layerLevel("glass"), 11);
     for (const { name } of scene.layers) {
       const level = layerLevel(name);
-      assert.ok(level >= 0 && level <= 10, `${name} -> ${level}`);
+      assert.ok(level >= 0 && level <= 11, `${name} -> ${level}`);
     }
   });
 });
