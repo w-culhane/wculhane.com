@@ -11,7 +11,7 @@ use web_sys::{
     WebGl2RenderingContext as Gl, WebGlBuffer, WebGlProgram, WebGlShader, WebGlUniformLocation,
 };
 
-use crate::camera::{Camera, Mat4};
+use crate::camera::{Camera, Sight};
 use crate::geometry::{Bounds, Grid, Rect, sort};
 use crate::relief::{Contents, Relief, overlaps, region, whole};
 use crate::scene::{FLOOR, Kind, Layer, Place, Places, exposure, flip, light, linear};
@@ -54,6 +54,9 @@ struct How {
     solid: bool,
     round: bool,
 }
+
+/// Boxes that are next to each other in a buffer, from the first one to before the last, to draw together
+type Run = (u32, u32, How);
 
 /// The inside of what is repeated in one tile
 struct Inside {
@@ -289,22 +292,22 @@ impl Renderer {
     /// Draw a frame. This returns whether some of the detail still has to be filled in, which the
     /// next frame does.
     pub fn draw(&mut self, camera: &Camera, width: i32, height: i32) -> Result<bool, Error> {
-        let matrix = camera.matrix();
-        let mut tiles = self.close(camera, 1.);
+        let sight = camera.sight();
+        let mut tiles = self.close(camera, &sight, 1.);
         let heights = self.place_heights();
-        tiles.retain(|&tile| camera.sees(&matrix, &self.places.bounds[tile], heights));
+        tiles.retain(|&tile| sight.sees(&self.places.bounds[tile], heights));
         let unfinished = self.fill_in(&tiles, BUILDS)?;
         tiles.retain(|tile| self.insides.contains_key(tile));
 
         let order = self.order();
-        self.draw_relief(camera, &order);
+        self.draw_relief(camera, &sight, &order);
 
         let gl = &self.gl;
         gl.viewport(0, 0, width, height);
         gl.depth_mask(true);
         gl.clear(Gl::COLOR_BUFFER_BIT | Gl::DEPTH_BUFFER_BIT);
-        gl.uniform_matrix4fv_with_f32_array(self.matrix.as_ref(), false, &matrix);
-        gl.uniform3fv_with_f32_array(self.eye.as_ref(), &camera.eye());
+        gl.uniform_matrix4fv_with_f32_array(self.matrix.as_ref(), false, &sight.matrix);
+        gl.uniform3fv_with_f32_array(self.eye.as_ref(), &sight.eye);
         gl.uniform3fv_with_f32_array(self.lamp.as_ref(), &camera.lamp());
         gl.uniform1f(self.pixel.as_ref(), camera.pixel());
         let [x, y] = camera.target();
@@ -316,15 +319,20 @@ impl Renderer {
         let (cut, low) = (self.ends()[0], self.low());
         let mut ground = Bounds::EMPTY;
         ground.add(&flip([0., 0., self.extent[0], self.extent[1]]));
+        let runs: Vec<Vec<Run>> = (self.batches.iter())
+            .map(|batch| self.runs(batch, camera.pixel(), &sight))
+            .collect();
         // Where boxes on two layers are at the same depth, the lower layer shows.
         let put_back = |place: usize| gl.polygon_offset(0., APART * place as f32);
         gl.disable(Gl::BLEND);
         for (place, &layer) in order.iter().enumerate().rev() {
             put_back(place);
-            let Layer { visible, clear, .. } = self.layers[layer];
-            if visible && !clear {
+            let mut has_opaque = (self.batches.iter().zip(&runs))
+                .filter(|(batch, _)| batch.layer == layer)
+                .flat_map(|(_, runs)| runs);
+            if has_opaque.any(|(.., how)| how.opaque) {
                 self.start_layer(layer, 0., exposure, [cut, low]);
-                self.draw_batches(layer, true, camera, &matrix);
+                self.draw_batches(layer, true, &runs);
             }
         }
         gl.enable(Gl::BLEND);
@@ -342,7 +350,7 @@ impl Renderer {
             // It is in front of everything, so it doesn't need the depth either.
             let fade = if clear {
                 let heights = [bottom, top].map(|z| z * self.stretch);
-                let outside = camera.distance_to(&ground, heights) / camera.distance();
+                let outside = sight.distance_to(&ground, heights) / camera.distance();
                 (CLEAR / camera.level() - 1.)
                     .min(outside / NEAR)
                     .clamp(0., 1.)
@@ -356,11 +364,11 @@ impl Renderer {
                 gl.disable(Gl::DEPTH_TEST);
             }
             self.start_layer(layer, fade, exposure, [cut, low]);
-            self.draw_batches(layer, false, camera, &matrix);
+            self.draw_batches(layer, false, &runs);
             gl.uniform1f(self.size.as_ref(), self.detail);
             for tile in &tiles {
                 let inside = &self.insides[tile];
-                let away = camera.distance_to(&self.places.bounds[*tile], heights);
+                let away = sight.distance_to(&self.places.bounds[*tile], heights);
                 self.draw_run(
                     &inside.rects,
                     None,
@@ -416,12 +424,18 @@ impl Renderer {
     }
 
     /// Draw the boxes on a layer that nothing shows through, or the rest of them.
-    fn draw_batches(&self, layer: usize, opaque: bool, camera: &Camera, matrix: &Mat4) {
-        for batch in self.batches.iter().filter(|batch| batch.layer == layer) {
+    fn draw_batches(&self, layer: usize, opaque: bool, runs: &[Vec<Run>]) {
+        for (batch, runs) in self.batches.iter().zip(runs) {
+            if batch.layer != layer {
+                continue;
+            }
             self.gl.uniform1f(self.size.as_ref(), batch.detail);
             let paint = self.layers[layer].paint;
             let colors = batch.colors.as_ref().filter(|_| paint.is_none());
-            self.draw_batch(batch, colors, opaque, camera, matrix);
+            for &(from, to, how) in runs.iter().filter(|(.., how)| how.opaque == opaque) {
+                self.gl.depth_mask(how.solid);
+                self.draw_run(&batch.rects, colors, from, to, how.round);
+            }
         }
         self.gl.depth_mask(true);
     }
@@ -437,7 +451,7 @@ impl Renderer {
     }
 
     /// Update the pictures of the heights, if they aren't still right. Only shiny layers use them.
-    fn draw_relief(&mut self, camera: &Camera, order: &[usize]) {
+    fn draw_relief(&mut self, camera: &Camera, sight: &Sight, order: &[usize]) {
         let is_used = |layer: &Layer| layer.visible && layer.shine > 0.;
         if !self.layers.iter().any(is_used) {
             return;
@@ -450,7 +464,7 @@ impl Renderer {
             return;
         };
         let pixel = SEEN * camera.pixel() * camera.distance();
-        let mut tiles = self.close(camera, 1.);
+        let mut tiles = self.close(camera, sight, 1.);
         tiles.retain(|tile| {
             self.insides.contains_key(tile) && overlaps(region, &self.places.bounds[*tile])
         });
@@ -549,62 +563,48 @@ impl Renderer {
         gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, (to - from) as i32);
     }
 
-    fn draw_batch(
-        &self,
-        batch: &Batch,
-        colors: Option<&WebGlBuffer>,
-        opaque: bool,
-        camera: &Camera,
-        matrix: &Mat4,
-    ) {
+    /// What is in view of a batch, and how to draw it. `pixel` is the size of one at a distance of 1.
+    fn runs(&self, batch: &Batch, pixel: f32, sight: &Sight) -> Vec<Run> {
         // Tiles that are next to each other in the buffer are drawn together. What is thinner than a
         // pixel adds up where it overlaps, so it doesn't hide anything on its layer.
         let Layer {
             bottom,
             top,
             round,
+            visible,
             clear,
             base,
             ..
         } = self.layers[batch.layer];
+        let mut runs: Vec<Run> = vec![];
+        if !visible {
+            return runs;
+        }
         let heights = [bottom, top].map(|z| z * self.stretch);
-        let mut run: Option<(u32, u32, How)> = None;
-        let finish = |run: Option<(u32, u32, How)>| {
-            if let Some((from, to, how)) = run {
-                self.gl.depth_mask(how.solid);
-                self.draw_run(&batch.rects, colors, from, to, how.round);
-            }
-        };
         for (tile, ends) in batch.starts.windows(2).enumerate() {
-            if ends[0] == ends[1] {
+            let bounds = &batch.bounds[tile];
+            if ends[0] == ends[1] || !sight.sees(bounds, heights) {
                 continue;
             }
-            let bounds = &batch.bounds[tile];
-            let state = camera
-                .sees(matrix, bounds, heights)
-                .then(|| camera.distance_to(bounds, heights))
-                .filter(|away| batch.detail == 0. || batch.detail > SEEN * camera.pixel() * away)
-                .map(|away| {
-                    let pixel = camera.pixel() * away;
-                    // The farthest part of it can still be thin, or be fading in.
-                    let most = camera.pixel() * (away + bounds.across(heights));
-                    let whole = batch.detail == 0. || batch.detail > 2. * SEEN * most;
-                    How {
-                        opaque: !clear && !base && whole && batch.thinnest > most,
-                        solid: batch.thinnest > pixel,
-                        round: round && batch.thinnest > ROUND * pixel,
-                    }
-                })
-                .filter(|how| how.opaque == opaque);
-            run = match (run, state) {
-                (Some((from, _, how)), Some(now)) if how == now => Some((from, ends[1], how)),
-                (before, now) => {
-                    finish(before);
-                    now.map(|how| (ends[0], ends[1], how))
-                }
+            let away = sight.distance_to(bounds, heights);
+            let size = pixel * away;
+            if batch.detail > 0. && batch.detail <= SEEN * size {
+                continue;
+            }
+            // The farthest part of it can still be thin, or be fading in.
+            let most = pixel * (away + bounds.across(heights));
+            let whole = batch.detail == 0. || batch.detail > 2. * SEEN * most;
+            let how = How {
+                opaque: !clear && !base && whole && batch.thinnest > most,
+                solid: batch.thinnest > size,
+                round: round && batch.thinnest > ROUND * size,
             };
+            match runs.last_mut() {
+                Some((_, to, last)) if *to == ends[0] && *last == how => *to = ends[1],
+                _ => runs.push((ends[0], ends[1], how)),
+            }
         }
-        finish(run);
+        runs
     }
 
     fn draw_run(
@@ -648,12 +648,12 @@ impl Renderer {
 
     /// The tiles that are close enough to see the inside of, or up to some times farther away, starting
     /// with the closest
-    fn close(&self, camera: &Camera, times: f32) -> Vec<usize> {
+    fn close(&self, camera: &Camera, sight: &Sight, times: f32) -> Vec<usize> {
         let limit = times * self.detail / (SEEN * camera.pixel());
         let heights = self.place_heights();
         let mut close: Vec<(f32, usize)> = (self.places.bounds.iter().enumerate())
             .filter(|(_, bounds)| !bounds.is_empty())
-            .map(|(tile, bounds)| (camera.distance_to(bounds, heights), tile))
+            .map(|(tile, bounds)| (sight.distance_to(bounds, heights), tile))
             .filter(|&(away, _)| away < limit)
             .collect();
         close.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -681,6 +681,6 @@ impl Renderer {
     /// Get some of what is near ready before it comes into view, without drawing it. This returns
     /// whether there is more.
     pub fn prepare(&mut self, camera: &Camera) -> Result<bool, Error> {
-        self.fill_in(&self.close(camera, AHEAD), PREPARED)
+        self.fill_in(&self.close(camera, &camera.sight(), AHEAD), PREPARED)
     }
 }

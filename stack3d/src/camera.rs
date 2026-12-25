@@ -438,26 +438,48 @@ impl Camera {
             .then(|| [eye[0] + ray[0] * long, eye[1] + ray[1] * long, z])
     }
 
+    /// What to find out which parts of the scene are in view and how far away they are with
+    pub fn sight(&self) -> Sight {
+        let matrix = self.matrix();
+        let row = |i: usize| -> [f32; 4] { std::array::from_fn(|column| matrix[4 * column + i]) };
+        let w = row(3);
+        let plane = |i: usize| {
+            let (axis, sign) = (row(i / 2), if i.is_multiple_of(2) { 1. } else { -1. });
+            std::array::from_fn(|column| w[column] + sign * axis[column])
+        };
+        Sight {
+            matrix,
+            eye: self.eye(),
+            planes: std::array::from_fn(plane),
+        }
+    }
+}
+
+/// Where a camera is for a frame, to check many things against
+pub struct Sight {
+    pub matrix: Mat4,
+    pub eye: Vec3,
+    /// The sides of the view. A point is inside of one if its product with it is above 0.
+    planes: [[f32; 4]; 6],
+}
+
+impl Sight {
     /// Whether anything in some bounds could be in view, between the lowest and highest z of it
-    pub fn sees(&self, matrix: &Mat4, bounds: &Bounds, heights: [f32; 2]) -> bool {
+    pub fn sees(&self, bounds: &Bounds, heights: [f32; 2]) -> bool {
         if bounds.is_empty() {
             return false;
         }
         let ends = ends(bounds, heights);
-        let corners: [[f32; 4]; 8] = std::array::from_fn(|i| {
-            let p = [ends[0][i & 1], ends[1][i >> 1 & 1], ends[2][i >> 2]];
-            std::array::from_fn(|row| {
-                (0..3).map(|c| matrix[4 * c + row] * p[c]).sum::<f32>() + matrix[12 + row]
-            })
-        });
-        !(0..3).any(|axis| {
-            corners.iter().all(|c| c[axis] > c[3]) || corners.iter().all(|c| c[axis] < -c[3])
+        self.planes.iter().all(|plane| {
+            // The corner that is the farthest inside
+            let most = (0..3).map(|i| (plane[i] * ends[i][0]).max(plane[i] * ends[i][1]));
+            most.sum::<f32>() + plane[3] >= 0.
         })
     }
 
     /// The distance to the closest point of some bounds that aren't empty, in view or not
     pub fn distance_to(&self, bounds: &Bounds, heights: [f32; 2]) -> f32 {
-        let (eye, ends) = (self.eye(), ends(bounds, heights));
+        let (eye, ends) = (self.eye, ends(bounds, heights));
         let away: Vec3 = std::array::from_fn(|i| eye[i] - eye[i].clamp(ends[i][0], ends[i][1]));
         dot(away, away).sqrt()
     }
@@ -769,13 +791,13 @@ mod tests {
             max: [x + 10., y + 10.],
         };
         let near = tile(125., -130.);
-        assert!(camera.sees(&camera.matrix(), &tile(0., -250.), HEIGHTS));
+        assert!(camera.sight().sees(&tile(0., -250.), HEIGHTS));
         camera.look_from(0., 1.5);
         camera.zoom(20., 400., 250.);
-        let matrix = camera.matrix();
-        assert!(camera.sees(&matrix, &near, HEIGHTS));
-        assert!(!camera.sees(&matrix, &tile(0., -250.), HEIGHTS));
-        assert!(!camera.sees(&matrix, &Bounds::EMPTY, HEIGHTS));
-        assert!(camera.distance_to(&near, HEIGHTS) < camera.distance_to(&tile(0., -250.), HEIGHTS));
+        let sight = camera.sight();
+        assert!(sight.sees(&near, HEIGHTS));
+        assert!(!sight.sees(&tile(0., -250.), HEIGHTS));
+        assert!(!sight.sees(&Bounds::EMPTY, HEIGHTS));
+        assert!(sight.distance_to(&near, HEIGHTS) < sight.distance_to(&tile(0., -250.), HEIGHTS));
     }
 }
