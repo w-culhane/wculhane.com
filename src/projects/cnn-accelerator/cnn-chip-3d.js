@@ -156,8 +156,8 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
   layer("poly", "cells", [SURFACE, POLY], colors.poly);
   layer("spacer", "cells", [SURFACE, POLY - SHOULDER], "#9a6a62"); // around the poly, which hides its middle
   // The contacts are in two pieces, since the ones on poly start higher.
-  layer("plug", "cells", [SURFACE, POLY], "#f4efe2", { isRound: true });
-  layer("contact", "cells", [POLY, METALS[0][0]], "#f4efe2", { isRound: true });
+  layer("plug", "cells", [SURFACE, POLY], colors.contact, { isRound: true });
+  layer("contact", "cells", [POLY, METALS[0][0]], colors.contact, { isRound: true });
   const groupAt = (metal) => `metal${Math.min(metal, 4)}`;
   // The lowest vias are left out from far away. There are few enough above them to always draw, so that
   // the pins on the edges don't look like they float.
