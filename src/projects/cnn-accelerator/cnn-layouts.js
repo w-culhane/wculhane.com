@@ -391,13 +391,17 @@ export function build(host) {
   function load(version) {
     if (chips[version]) return Promise.resolve();
     if (loading.has(version)) return loading.get(version);
-    const promise = Promise.all([loadLibrary(), loadChip(version), statesOf(version), loadAdders()])
-      .then(([library, chip, states, adders]) => {
-        initChip(chip, library, states, adders[version]);
-        painter ??= createPainter(canvas, library, () => {
-          markLayers();
-          repaint();
-        });
+    // The painter compiles its shaders, so make it while the layout is still loading.
+    const library = loadLibrary().then((cells) => {
+      painter ??= createPainter(canvas, cells, () => {
+        markLayers();
+        repaint();
+      });
+      return cells;
+    });
+    const promise = Promise.all([library, loadChip(version), statesOf(version), loadAdders()])
+      .then(([cells, chip, states, adders]) => {
+        initChip(chip, cells, states, adders[version]);
         chips[version] = chip;
         failed.delete(version);
       })
