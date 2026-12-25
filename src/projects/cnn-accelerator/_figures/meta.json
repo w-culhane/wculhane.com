@@ -4,6 +4,10 @@
     "header": 300,
     "zoom": 0.5
   },
+  "shades": {
+    "background": "#0b0b0b",
+    "logic": 0.6
+  },
   "colors": {
     "convolvers": "#00a888",
     "image-rows": "#338ced",

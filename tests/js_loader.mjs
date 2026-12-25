@@ -38,7 +38,7 @@ const hooks = `
         rtlLayout.parts.map((part) => [part.name, meta.colors[part.name.replace(/\\W+/g, "-")]])
       );
       parts["image RAM"] = meta.colors["image-RAM"];
-      const colors = { parts, stages: meta.stages, gates: meta.gates, blocks: meta.blocks, layers: meta.layers };
+      const colors = { parts, stages: meta.stages, gates: meta.gates, blocks: meta.blocks, layers: meta.layers, shades: meta.shades };
       return {
         format: "module",
         source: \`export const COLORS = \${JSON.stringify(colors)};\\n\`,

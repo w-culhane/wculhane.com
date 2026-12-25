@@ -1,7 +1,8 @@
 // How bright things are over the background of the layouts, for both the canvas and the sidebar
 import { rgb } from "/js/dom.js";
+import { COLORS } from "./cnn-colors.js";
 
-export const BACKGROUND = "#0b0b0b";
+export const BACKGROUND = COLORS.shades.background;
 export const LIT = "#ffc53d"; // as in the SRAM's layout
 export const EDGED = 60; // cells that are too many to have edges
 

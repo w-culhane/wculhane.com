@@ -49,7 +49,7 @@ def colors_js(meta: dict, source: Path) -> str:
     """The same colors, for the cells that the scripts draw."""
     parts = {part["name"]: meta["colors"][re.sub(r"\W+", "-", part["name"])] for part in json.loads((source / "rtl/layout.json").read_text(encoding="utf-8"))["parts"]}
     parts["image RAM"] = meta["colors"]["image-RAM"]
-    colors = {"parts": parts, "stages": meta["stages"], "gates": meta["gates"], "blocks": meta["blocks"], "layers": meta["layers"]}
+    colors = {"parts": parts, "stages": meta["stages"], "gates": meta["gates"], "blocks": meta["blocks"], "layers": meta["layers"], "shades": meta["shades"]}
     return f"// Generated from _figures/meta.json\nexport const COLORS = {json.dumps(colors)};\n"
 
 
