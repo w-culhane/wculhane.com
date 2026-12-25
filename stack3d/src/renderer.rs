@@ -15,7 +15,8 @@ use crate::geometry::{Bounds, Grid, Rect, sort};
 use crate::relief::{Contents, Relief, overlaps, region, whole};
 use crate::scene::{FLOOR, Kind, Layer, Place, Places, exposure, flip, light, linear};
 
-const VERTICES: i32 = 18; // two triangles for each of three faces
+/// Two triangles for each of three faces, which have four corners each
+const CORNERS: [u8; 18] = [0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7, 8, 9, 10, 10, 9, 11];
 const ROUND_VERTICES: i32 = 66; // for each of six sides, and ten triangles for the top
 const ROUND: f32 = 4.; // how many pixels wide things have to be to look round
 const RECT_BYTES: i32 = 16;
@@ -142,6 +143,9 @@ impl Renderer {
             gl.vertex_attrib_divisor(location, 1);
         }
         gl.enable_vertex_attrib_array(0);
+        let corners = gl.create_buffer().ok_or("no buffer")?;
+        gl.bind_buffer(Gl::ELEMENT_ARRAY_BUFFER, Some(&corners));
+        gl.buffer_data_with_u8_array(Gl::ELEMENT_ARRAY_BUFFER, &CORNERS, Gl::STATIC_DRAW);
         gl.enable(Gl::DEPTH_TEST);
         gl.enable(Gl::BLEND);
         gl.blend_func(Gl::ONE, Gl::ONE_MINUS_SRC_ALPHA);
@@ -564,9 +568,19 @@ impl Renderer {
             let start = first * COLOR_BYTES;
             gl.vertex_attrib_pointer_with_i32(1, 3, Gl::UNSIGNED_BYTE, true, COLOR_BYTES, start);
         }
-        let vertices = if round { ROUND_VERTICES } else { VERTICES };
+        let (corners, count) = (CORNERS.len() as i32, (to - from) as i32);
         gl.uniform1i(self.round.as_ref(), i32::from(round));
-        gl.draw_arrays_instanced(Gl::TRIANGLES, 0, vertices, (to - from) as i32);
+        if round {
+            gl.draw_arrays_instanced(Gl::TRIANGLES, 0, ROUND_VERTICES, count);
+        } else {
+            gl.draw_elements_instanced_with_i32(
+                Gl::TRIANGLES,
+                corners,
+                Gl::UNSIGNED_BYTE,
+                0,
+                count,
+            );
+        }
         if colors.is_some() {
             gl.disable_vertex_attrib_array(1);
         }

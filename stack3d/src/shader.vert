@@ -50,8 +50,8 @@ void main() {
         place = vec3(cos(turn), sin(turn), is_top ? facing.z : corner.y);
         normal = is_top ? vec3(0, 0, facing.z) : vec3(place.xy, 0);
     } else {
-        int face = gl_VertexID / 6;
-        vec2 corner = CORNERS[gl_VertexID % 6];
+        int face = gl_VertexID / 4;
+        vec2 corner = vec2(gl_VertexID % 2, gl_VertexID % 4 / 2) * 2.0 - 1.0;
         is_top = face == 2;
         place = face == 0 ? vec3(facing.x, corner) : face == 1 ? vec3(corner.x, facing.y, corner.y) : vec3(corner, facing.z);
         normal = vec3(0);
