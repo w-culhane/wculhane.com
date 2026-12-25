@@ -236,7 +236,7 @@ same bit cells, using Opus 5.6 to draw and simulate the changes. The new version
 
 <figure class="viz sram-3d" id="sram-3d-final" data-layout="final">
 <!-- figure:_figures/chip-3d layout="final" -->
-<figcaption>The new layout in 3D, with the same heights and materials.</figcaption>
+<figcaption>Both layouts in 3D, with the same heights and materials as above.</figcaption>
 </figure>
 
 ### Static decoders

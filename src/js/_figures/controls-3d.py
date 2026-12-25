@@ -8,15 +8,28 @@ def button(attributes: str, label: str) -> str:
     return f'<button type="button" class="viewer-btn" {attributes} disabled>{label}</button>'
 
 
-def render(picture: str, alt: str, groups: list[tuple[str, str, str]], metals: int, versions: str = "") -> str:
+def render(
+    picture: str,
+    alt: str,
+    groups: list[tuple[str, str, str]],
+    metals: int,
+    versions: dict[str, str] | None = None,
+    shown: str = "",
+) -> str:
     """Each group has the name that its layers have in the scene, a label, and the class of its color.
 
-    `metals` is how many layers of metal there are, and `versions` has buttons for other layouts.
+    `metals` is how many layers of metal there are. `versions` has a label for each layout that it can switch
+    between, and the picture is of the one with the name in `shown`.
     """
     toggles = "\n".join(
         button(f'data-group="{group}" aria-pressed="true"', f'<span class="key {color}"></span>{label}')
         for group, label, color in groups
     )
+    switch = "\n".join(
+        button(f'data-version="{name}" aria-pressed="{str(name == shown).lower()}"', label) for name, label in (versions or {}).items()
+    )
+    if switch:
+        switch = f'<span class="versions-3d">\n{switch}\n</span>\n'
     top = metals + 1  # after the transistors and contacts
     return f"""<div class="chip chip-3d">
 <img src="{picture}" width="1200" height="750" loading="lazy" alt="{alt}">
@@ -24,7 +37,7 @@ def render(picture: str, alt: str, groups: list[tuple[str, str, str]], metals: i
 <div class="viewer-bar">
 {button('data-action="expand"', "expand")}
 <span class="controls-3d">
-{versions}<span class="layers-3d">
+{switch}<span class="layers-3d">
 {button(f'data-group="oxide" aria-pressed="true" title="{OXIDE}"', "oxide")}
 {toggles}
 </span>

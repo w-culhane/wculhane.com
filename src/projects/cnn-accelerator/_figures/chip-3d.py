@@ -15,12 +15,9 @@ GROUPS = [
     ("metal4", "M4+", "cl-metal4"),
     ("power", "power", "cl-power"),
 ]
-VERSIONS = """<span class="versions-3d">
-<button type="button" class="viewer-btn" data-version="rtl" aria-pressed="true" disabled>RTL</button>
-<button type="button" class="viewer-btn" data-version="hls" aria-pressed="false" disabled>HLS</button>
-</span>
-"""
+VERSIONS = {"rtl": "RTL", "hls": "HLS"}
 
 
 def render(load_plugin: Callable) -> str:
-    return load_plugin(CONTROLS)["render"]("/projects/cnn-accelerator/cnn-chip-3d.webp", ALT, GROUPS, METALS, VERSIONS)
+    picture = "/projects/cnn-accelerator/cnn-chip-3d.webp"
+    return load_plugin(CONTROLS)["render"](picture, ALT, GROUPS, METALS, VERSIONS, "rtl")

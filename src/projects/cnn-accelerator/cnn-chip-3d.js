@@ -285,27 +285,7 @@ async function prepare(version) {
 
 async function show(host, attempt) {
   const [Viewer, first] = await Promise.all([loadStack3d(attempt), prepare("rtl")]);
-  const change = showScene(host, {
-    ...first,
-    Viewer,
-    nearest: NEAREST,
-    levelOf: layerLevel,
-    lowest: 1,
-  });
-  const buttons = [...host.querySelectorAll("[data-version]")];
-  for (const button of buttons) {
-    button.addEventListener("click", async () => {
-      if (button.getAttribute("aria-pressed") === "true") return;
-      for (const other of buttons) other.disabled = true;
-      try {
-        change(await prepare(button.dataset.version));
-        for (const other of buttons) other.setAttribute("aria-pressed", other === button);
-      } catch (error) {
-        console.error(error); // the other version stays
-      }
-      for (const other of buttons) other.disabled = false;
-    });
-  }
+  showScene(host, { ...first, Viewer, nearest: NEAREST, levelOf: layerLevel, lowest: 1, getVersion: prepare });
 }
 
 const host = typeof document === "undefined" ? null : document.getElementById("cnn-chip-3d");

@@ -86,19 +86,20 @@ export function sceneOf(data) {
   return { width: width * UNIT, height: height * UNIT, layers };
 }
 
-async function show(host, attempt) {
-  const isFinal = host.dataset.layout === "final";
-  const [Viewer, data] = await Promise.all([loadStack3d(attempt), loadLayout(host.dataset.layout)]);
+async function prepare(version) {
+  const isFinal = version === "final";
   const title = isFinal ? "New SRAM layout" : "SRAM layout";
-  showScene(host, {
-    Viewer,
-    scene: sceneOf(data),
+  return {
+    scene: sceneOf(await loadLayout(isFinal ? version : undefined)),
     title,
     label: `${title} in 3D`,
-    nearest: NEAREST,
-    levelOf,
-    lowest: 0,
-  });
+    alt: `${isFinal ? "The redesigned SRAM" : "The SRAM"}'s layout at an angle, with four layers of wires stacked above the transistors.`,
+  };
+}
+
+async function show(host, attempt) {
+  const [Viewer, first] = await Promise.all([loadStack3d(attempt), prepare(host.dataset.layout)]);
+  showScene(host, { ...first, Viewer, nearest: NEAREST, levelOf, lowest: 0, getVersion: prepare });
 }
 
 const hosts = typeof document === "undefined" ? [] : document.querySelectorAll(".sram-3d");

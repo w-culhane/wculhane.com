@@ -46,8 +46,9 @@ export async function loadStack3d(attempt) {
 //              contacts, and then the metals
 //   lowest     the number of the lowest metal
 //   alt        what it looks like, if that isn't the same as for the picture
-// This returns a function that changes to another { scene, title, label, alt, fill }.
-export function showScene(host, { Viewer, nearest, levelOf, lowest, ...first }) {
+//   getVersion an async function that gets the { scene, title, label, alt, fill } of a version, if there are
+//              buttons for them
+export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, ...first }) {
   let { scene, title, label, alt, fill } = first;
   const root = host.querySelector(".chip");
   const bar = host.querySelector(".viewer-bar");
@@ -439,7 +440,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, ...first }) 
   new ResizeObserver(resize).observe(root);
   for (const control of bar.querySelectorAll("button, input")) control.disabled = control === reflections; // which is just for the actual materials
 
-  return (next) => {
+  const changeTo = (next) => {
     const before = { scene, title, label, alt, fill, canvas, viewer, lost };
     stop();
     velocity = null;
@@ -466,6 +467,20 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, ...first }) 
     for (const old of [before.viewer, before.lost]) old?.free();
     before.canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
   };
+  const versions = [...bar.querySelectorAll("[data-version]")];
+  for (const button of versions) {
+    button.addEventListener("click", async () => {
+      if (button.getAttribute("aria-pressed") === "true") return;
+      for (const other of versions) other.disabled = true;
+      try {
+        changeTo(await getVersion(button.dataset.version));
+        for (const other of versions) other.setAttribute("aria-pressed", other === button);
+      } catch (error) {
+        console.error(error); // the other version stays
+      }
+      for (const other of versions) other.disabled = false;
+    });
+  }
 }
 
 // Call show(host, attempt) once a figure is near, since there is a lot to load. The picture stays if it doesn't work.
