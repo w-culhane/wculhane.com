@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";
-import { around, sceneOf } from "../src/projects/sram/sram-chip-3d.js";
+import { around, levelOf, sceneOf } from "../src/projects/sram/sram-chip-3d.js";
 
 const UNIT = 0.0005;
 const area = (boxes) => boxes.reduce((sum, [, , w, h]) => sum + w * h, 0);
@@ -46,9 +46,23 @@ for (const file of ["layout", "layout-final"]) {
     });
 
     it("has no layers that go past the bottom of one above them, since the viewer draws them in order", () => {
-      for (const a of scene.layers) {
-        for (const b of scene.layers) assert.ok(a.bottom >= b.bottom || a.top <= b.bottom, `${a.name} and ${b.name}`);
+      const solid = scene.layers.filter(({ isClear }) => !isClear);
+      for (const a of solid) {
+        for (const b of solid) assert.ok(a.bottom >= b.bottom || a.top <= b.bottom, `${a.name} and ${b.name}`);
       }
+    });
+
+    it("has a material for everything, and glass around all of it above the silicon", () => {
+      for (const { name, material } of scene.layers) assert.match(material ?? "", /^#[0-9a-f]{6}$/, name);
+      const { glass } = named;
+      assert.ok(glass.isClear && glass.only);
+      assert.equal(glass.bottom, 0);
+      assert.ok(scene.layers.every(({ top }) => top <= glass.top));
+    });
+
+    it("peels off the layers from the top", () => {
+      const levels = ["silicon", "bpr", "gate", "contact-vias", "contact", "m0-vias", "m0", "m1", "m2", "m3", "glass"].map(levelOf);
+      assert.deepEqual(levels, [0, 0, 0, 1, 1, 2, 2, 3, 4, 5, 5]);
     });
 
     it("has vias that touch the metals above and below them", () => {

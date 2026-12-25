@@ -1,6 +1,6 @@
 // The placed and routed layouts in 3D. This turns it into layers and boxes for the 3D
 // viewer, which doesn't know anything about chips.
-import { loadStack3d, rgb, showScene, showWhenNear } from "/js/stack-view.js";
+import { LOOKS, loadStack3d, rgb, showScene, showWhenNear } from "/js/stack-view.js";
 import { COLORS } from "./cnn-colors.js";
 import { groupOf, HEIGHT, loadChip, loadLibrary, SITE, WIDTHS, wireBox } from "./cnn-gates.js";
 
@@ -19,16 +19,6 @@ const SPACER = 20; // width in nm
 const DIP = 0.003; // of the trench oxide, which is assumed and keeps it from flickering with the silicon
 const SHOULDER = 0.015; // from the top of the poly down to the spacers, assumed
 const WELL = 0.812; // from the side of a cell with the PMOS, in the GDS files
-// The color that each material reflects in daylight, from its measured optical constants
-// (refractiveindex.info). All of them are inside glass, where they reflect less than in air.
-const LOOKS = {
-  SILICON: "#7d8290", // also doped
-  SILICIDE: "#878787", // from CoSi2 in red light, since there isn't more to go by, so it is gray
-  TUNGSTEN: "#a7a39c",
-  COPPER: "#f4c2ae",
-  NITRIDE: "#616775", // on silicon, since it is clear
-  GLASS: "#343535", // in air
-};
 const { SILICON, SILICIDE, TUNGSTEN, COPPER, NITRIDE, GLASS } = LOOKS;
 const MATERIALS = {
   silicon: SILICON, "nmos-well": SILICON, "pmos-well": SILICON, channel: SILICON, base: SILICON,

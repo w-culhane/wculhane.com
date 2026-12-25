@@ -1,5 +1,5 @@
 // The SRAM layouts in 3D. This turns the same data as the flat ones into layers and boxes for the 3D viewer.
-import { loadStack3d, showScene, showWhenNear } from "/js/stack-view.js";
+import { LOOKS, loadStack3d, showScene, showWhenNear } from "/js/stack-view.js";
 import { loadLayout, pathRects } from "./sram-layout.js";
 import { LAYER_COLORS } from "./sram-meta.js";
 
@@ -12,6 +12,7 @@ const GATE = [23, 46];
 const CONTACT = [30, 46];
 const SHEET = [37, 42];
 const METALS = { m0: [69, 96], m1: [126, 156], m2: [186, 216], m3: [246, 276] };
+const GLASS_TOP = 306; // of the insulator that Metal 3 is in
 const BASE = -190; // the bottom of the silicon, which is cut off here
 // The width and height of the vias in units of the layout, from the GDS of the redesign. They are drawn as smaller
 // squares in the flat layouts.
@@ -20,6 +21,16 @@ const CONTACT_VIA = [26, 26];
 const GATE_VIA = [26, 30];
 const VIAS = { m1: [20, 28], m2: [28, 28], m3: [28, 28] };
 const [SILICON, TRENCH] = ["#20242b", "#4a5360"];
+// FreePDK3 doesn't say what anything is made of, so these are typical for wires and transistors of this size.
+const MATERIALS = { bpr: LOOKS.TUNGSTEN, transistors: LOOKS.TUNGSTEN, contact: LOOKS.TUNGSTEN, "m0-vias": LOOKS.TUNGSTEN };
+const materialOf = (name, group) => {
+  if (!group || name.startsWith("fin")) return LOOKS.SILICON;
+  return MATERIALS[name] ?? MATERIALS[group] ?? LOOKS.COPPER;
+};
+// What the slider for the layers goes through, from the bottom
+const LEVELS = ["transistors", "contact", ...Object.keys(METALS)];
+export const levelOf = (name) => (name === "glass" ? LEVELS.length - 1 : Math.max(0, LEVELS.indexOf(name.replace("-vias", ""))));
+const labelOf = (level) => (level === LEVELS.length - 1 ? "all" : ["transistors", "contacts"][level] ?? `≤${LEVELS[level].toUpperCase()}`);
 const NEAREST = 0.12; // that the view gets to the ground, in µm
 const [MOST, START] = [10, 2]; // times the actual height
 
@@ -42,8 +53,8 @@ export function sceneOf(data) {
   const of = Object.fromEntries(data.layers.map((layer) => [layer.id, layer]));
   const shapes = (id, key = "d") => pathRects(of[id][key] ?? "");
   const layers = [];
-  const add = (name, group, [bottom, top], color, boxes) => {
-    layers.push({ name, group, bottom: bottom / 1000, top: top / 1000, color, boxes: boxes.flat().map((n) => n * UNIT) });
+  const add = (name, group, [bottom, top], color, boxes, rest) => {
+    layers.push({ name, group, bottom: bottom / 1000, top: top / 1000, color, material: materialOf(name, group), boxes: boxes.flat().map((n) => n * UNIT), ...rest });
   };
   // The viewer draws layers from the lowest bottom to the highest, so ones that overlap have to be cut there.
   const addCut = (name, group, [bottom, top], ...rest) => {
@@ -56,7 +67,7 @@ export function sceneOf(data) {
   add("base", null, [BASE, RAIL[0]], SILICON, [[0, 0, width, height]]);
   add("silicon", null, RAIL, SILICON, open);
   add("bpr", "bpr", RAIL, LAYER_COLORS.bpr, rails);
-  add("oxide", "oxide", OXIDE, TRENCH, open); // with gaps, so that the rails aren't hidden
+  add("oxide", "oxide", OXIDE, TRENCH, open, { only: false }); // with gaps, so that the rails aren't hidden
 
   addCut("dummy", "transistors", GATE, LAYER_COLORS.dummy, shapes("gate", "dummy"));
   addCut("gate", "transistors", GATE, LAYER_COLORS.gate, shapes("gate"));
@@ -72,6 +83,8 @@ export function sceneOf(data) {
     add(id, id, span, LAYER_COLORS[id], shapes(id));
     below = span[1];
   }
+  // Around everything above the silicon, with the actual materials
+  add("glass", null, [0, GLASS_TOP], "#000000", [[0, 0, width, height]], { material: LOOKS.GLASS, isClear: true, only: true });
   return { width: width * UNIT, height: height * UNIT, layers };
 }
 
@@ -79,7 +92,19 @@ async function show(host, attempt) {
   const isFinal = host.dataset.layout === "final";
   const [Viewer, data] = await Promise.all([loadStack3d(attempt), loadLayout(host.dataset.layout)]);
   const title = isFinal ? "New SRAM layout" : "SRAM layout";
-  showScene(host, { Viewer, scene: sceneOf(data), title, label: `${title} in 3D`, nearest: NEAREST, most: MOST, start: START, floor: BASE / 1000 });
+  const floor = BASE / 1000;
+  showScene(host, {
+    Viewer,
+    scene: sceneOf(data),
+    title,
+    label: `${title} in 3D`,
+    nearest: NEAREST,
+    most: MOST,
+    start: START,
+    floor,
+    realistic: { floor, disables: "oxide" }, // the oxide is clear, like the glass
+    peel: { levelOf, labelOf },
+  });
 }
 
 const hosts = typeof document === "undefined" ? [] : document.querySelectorAll(".sram-3d");

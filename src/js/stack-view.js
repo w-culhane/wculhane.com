@@ -8,6 +8,17 @@ const SHINE = 12; // like brushed metal
 const VIEW = [-0.5, 0.75]; // which way it faces and how far down it looks at first, in radians
 const VIEWS = { fit: VIEW, top: [0, Math.PI / 2], side: [-0.5, 0.14] };
 
+// The color that each material reflects in daylight, from its measured optical constants
+// (refractiveindex.info). All of them are inside glass, where they reflect less than in air.
+export const LOOKS = {
+  SILICON: "#7d8290", // also doped
+  SILICIDE: "#878787", // from CoSi2 in red light, since there isn't more to go by, so it is gray
+  TUNGSTEN: "#a7a39c",
+  COPPER: "#f4c2ae",
+  NITRIDE: "#616775", // on silicon, since it is clear
+  GLASS: "#343535", // in air
+};
+
 export const rgb = (color) => Number.parseInt(color.slice(1), 16);
 
 // Some browsers remember that a script failed, so each try has its own address for it.
@@ -32,7 +43,8 @@ export async function loadStack3d(attempt) {
 //   fill       adds anything else to a new viewer
 //   later      { group: a function that adds the boxes of it to the scene, and returns the layers that they are on }
 //              for groups that aren't there until they are shown
-//   realistic  what is different with the actual materials: the floor, a group that shows, and one that can't
+//   realistic  what is different with the actual materials: the floor, a group that shows if there is one, and
+//              one that can't
 //   peel       { levelOf(name), max, labelOf(level) } if the bar has a layer peel slider
 //   alt        what it looks like, if that isn't the same as for the picture
 // This returns a function that changes to another { scene, title, label, alt, fill, later }.
@@ -317,7 +329,8 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
     slider.value = isOn ? 0 : before.height;
     slider.disabled = isOn;
     useless.disabled = isOn;
-    showGroup(actual.shows, isOn || before.wasShown);
+    if (actual.shows) showGroup(actual.shows, isOn || before.wasShown);
+    else showLayers();
     stretch(); // after that, since what is shown changes how far down it goes
     paintLayers();
   });
