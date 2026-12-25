@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 
 from fontTools import subset
+from PIL import Image
 
 HERE = Path(__file__).parent
 
@@ -181,6 +182,7 @@ def sram_meta_js(meta: dict) -> str:
         {name: [spec["label"], spec["section"]] for name, spec in meta[key].items()} for key in ("blocks", "finalBlocks")
     )
     heights = {name: spec["height"] for name, spec in (meta["circuits"] | meta["finalCircuits"]).items()}
+    layer_colors = {name: spec.get("swatch", spec["fill"]) for name, spec in meta["colors"]["layers"].items()}
     hidden = {
         name: spec["hide"]
         for name, spec in (meta["circuits"] | meta["finalCircuits"]).items()
@@ -189,6 +191,7 @@ def sram_meta_js(meta: dict) -> str:
     return (
         "// Generated from _figures/meta.json\n"
         f"export const LAYER_OF = {json.dumps(layer_order)};\n"
+        f"export const LAYER_COLORS = {json.dumps(layer_colors)};\n"
         f"export const GATE = {layer_order.index('gate')};\n"
         f"export const KIND = {json.dumps(kind)};\n"
         f"export const BLOCKS = {json.dumps(blocks)};\n"
@@ -256,7 +259,21 @@ def sram_picture(layout: dict, blocks: list[dict], meta: dict, font: Path | None
     return "".join([*out, "</g></svg>\n"])
 
 
+def webp(path: Path) -> bytes:
+    file = io.BytesIO()
+    Image.open(path).convert("RGB").save(file, "WEBP", quality=80, method=4)
+    return file.getvalue()
+
+
 def files(inputs: dict[str, Path]) -> dict[str, bytes]:
+    if "sram3d" not in inputs:
+        raise ValueError("SRAM assets require the 'sram3d' input directory")
+    pictures = {f"{name}.webp": webp(inputs["sram3d"] / f"{name}.png") for name in ("sram-3d", "sram-3d-final")}
+    return {**pictures, **layout_files(inputs)}
+
+
+def layout_files(inputs: dict[str, Path]) -> dict[str, bytes]:
+    """Everything but the pictures of the 3D views, which are made with these"""
     meta = load_meta()
     fonts = inputs.get("fonts")
     font = fonts / "iosevka-curly-slab-regular.woff2" if fonts else None

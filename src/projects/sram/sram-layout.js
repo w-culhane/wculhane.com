@@ -132,7 +132,7 @@ export function dim(data) {
   return svg("rect", { x: -data.w, y: -data.w, width: 3 * data.w, height: 3 * data.w, class: "dim" });
 }
 
-const pathRects = (d) => Array.from(d.matchAll(/M(-?\d+) (-?\d+)h(\d+)v(\d+)/g), (m) => m.slice(1).map(Number));
+export const pathRects = (d) => Array.from(d.matchAll(/M(-?\d+) (-?\d+)h(\d+)v(\d+)/g), (m) => m.slice(1).map(Number));
 
 // Shapes are paths of rectangles. Keep the ones that touch a box.
 function clip(d, [x, y, w, h]) {
@@ -353,7 +353,8 @@ export function whenNear(nodes, action) {
   for (const node of Array.isArray(nodes) ? nodes : [nodes]) observer.observe(node);
 }
 
-for (const viewer of document.querySelectorAll("#sram-viewer, #sram-viewer-final")) {
+const viewers = typeof document === "undefined" ? [] : document.querySelectorAll("#sram-viewer, #sram-viewer-final");
+for (const viewer of viewers) {
   const init = () => loadLayout(viewer.dataset.layout).then((data) => buildViewer(viewer, data)).catch((error) => {
     console.error(error);
     // The image stays in place.

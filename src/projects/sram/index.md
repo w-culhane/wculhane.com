@@ -3,7 +3,7 @@ title = "32-bit SRAM"
 description = "A full-custom 1R/1W SRAM in FreePDK3, with an interactive layout and schematics."
 toc = true
 styles = ["viewer", "figures", "/projects/sram/sram-palette.css", "/projects/sram/sram.css"]
-scripts = ["/projects/sram/sram.js"]
+scripts = ["/projects/sram/sram.js", "/projects/sram/sram-chip-3d.js"]
 +++
 
 # 32-bit SRAM
@@ -45,6 +45,11 @@ The layout is rotated a quarter turn to fit the page, so the word lines are vert
 and the bit lines are horizontal.
 
 <!-- figure:_figures/viewer -->
+
+<figure class="viz sram-3d" id="sram-3d">
+<!-- figure:_figures/chip-3d -->
+<figcaption>The same layout in 3D, stretched to twice its height at first. The heights are from FreePDK3's extraction rules, which have one nanosheet in each transistor.</figcaption>
+</figure>
 
 ## Bit cell
 
@@ -228,6 +233,10 @@ same bit cells, using Opus 5.6 to draw and simulate the changes. The new version
 44 ps, uses 55% less energy, and takes up 34% less area.
 
 <!-- figure:_figures/viewer-final -->
+
+<figure class="viz sram-3d" id="sram-3d-final" data-layout="final">
+<!-- figure:_figures/chip-3d layout="final" -->
+</figure>
 
 ### Static decoders
 

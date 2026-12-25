@@ -20,7 +20,7 @@ Pushing to `tonic` deploys the site to GitHub Pages.
       which go in the project's folder on the site. The names of the CNN accelerator's data files
       have a hash of what is in them, so browsers don't mix old and new ones.
       `capture.py` runs the 3D view in a headless browser to take the picture that the page shows
-      before it loads. `nix build .#chip3d` makes only the picture.
+      before it loads. `nix build .#chip3d` and `nix build .#sram3d` make only the pictures.
     - `_simulation/`: scripts that make the data for the CNN accelerator, which the build runs.
       `simulate.py` is for the RTL. The others are for the layouts, and write to `$LAYOUTS`.
   - `css/style.css` is on every page. `styles = ["viewer", "figures"]` in a page's frontmatter
@@ -36,7 +36,7 @@ Pushing to `tonic` deploys the site to GitHub Pages.
 - `stack3d/`: a Rust crate that draws layouts in 3D with WebGL2, which the build turns into
   `/js/stack3d.js` and the WebAssembly that it loads (`src/js/_figures/assets.py`). It takes layers
   with heights, boxes on them, and shapes that repeat, and doesn't know what they are from. A
-  project's own script gives it those, as `cnn-chip-3d.js` does, and
+  project's own script gives it those, as `cnn-chip-3d.js` and `sram-chip-3d.js` do, and
   `src/js/stack-view.js` handles the controls.
   `wasm-bindgen` has to be the same version in `Cargo.toml` and `flake.nix`.
 - `sitegen/`: the code that builds the site. It also fills in the other placeholders: `courses:`

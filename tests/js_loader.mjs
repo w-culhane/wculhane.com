@@ -1,4 +1,4 @@
-// Node ESM loader hook for testing frontend CNN accelerator modules without changing production imports.
+// Node ESM loader hook for testing the projects' modules without changing production imports.
 import { register } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -12,6 +12,7 @@ const hooks = `
   const rootDir = fileURLToPath(${JSON.stringify(rootUrl)});
   const figuresDir = path.join(rootDir, "src/projects/cnn-accelerator/_figures");
   const COLORS_URL = "virtual:cnn-colors.js";
+  const SRAM_META_URL = "virtual:sram-meta.js"; // only what the layouts use
   const FILES_URL = "virtual:cnn-files.js"; // without the hashes that assets.py puts in the names
 
   export async function resolve(specifier, context, nextResolve) {
@@ -24,6 +25,7 @@ const hooks = `
     ) {
       return { url: COLORS_URL, shortCircuit: true };
     }
+    if (specifier === "./sram-meta.js") return { url: SRAM_META_URL, shortCircuit: true };
     if (specifier === "./cnn-files.js" && context.parentURL?.includes("/src/projects/cnn-accelerator/")) return { url: FILES_URL, shortCircuit: true };
     return nextResolve(specifier, context);
   }
@@ -42,6 +44,13 @@ const hooks = `
         source: \`export const COLORS = \${JSON.stringify(colors)};\\n\`,
         shortCircuit: true,
       };
+    }
+    if (url === SRAM_META_URL) {
+      const { layerOrder, colors } = JSON.parse(fs.readFileSync(path.join(rootDir, "src/projects/sram/_figures/meta.json"), "utf8"));
+      const layerColors = Object.fromEntries(Object.entries(colors.layers).map(([id, { fill, swatch }]) => [id, swatch ?? fill]));
+      const values = { LAYER_OF: layerOrder, GATE: layerOrder.indexOf("gate"), LAYER_COLORS: layerColors, KIND: {}, BLOCKS: {}, FINAL_BLOCKS: {} };
+      const source = Object.entries(values).map(([name, value]) => \`export const \${name} = \${JSON.stringify(value)};\\n\`).join("");
+      return { format: "module", source, shortCircuit: true };
     }
     if (url === FILES_URL) {
       const names = ["cnn-cells.json", "cnn-adders.json", "cnn-states.json", "cnn-rtl.bin", "cnn-hls.bin"];

@@ -56,6 +56,8 @@
         "projects/cnn-accelerator/cnn-files.js"
         "projects/cnn-accelerator/cnn-chip-3d.webp"
         "projects/cnn-accelerator/nangate-license.txt"
+        "projects/sram/sram-3d.webp"
+        "projects/sram/sram-3d-final.webp"
         "js/stack3d.js"
       ];
 
@@ -187,6 +189,8 @@
           {
             nativeBuildInputs = [
               (pkgs.python3.withPackages (ps: [
+                ps.brotli
+                ps.fonttools
                 ps.numpy
                 ps.pillow
                 ps.playwright
@@ -233,6 +237,20 @@
           ./src/projects/cnn-accelerator/cnn-shades.js
         ] "${layoutsFor pkgs}";
 
+      sram3dFor =
+        pkgs:
+        capture pkgs "sram" [
+          ./src/projects/sram/_figures/assets.py
+          ./src/projects/sram/_figures/capture.py
+          ./src/projects/sram/_figures/chip-3d.py
+          ./src/projects/sram/_figures/circuit.py
+          ./src/projects/sram/_figures/layout.json
+          ./src/projects/sram/_figures/layout-final.json
+          ./src/projects/sram/_figures/meta.json
+          ./src/projects/sram/sram-chip-3d.js
+          ./src/projects/sram/sram-layout.js
+        ] "";
+
       # The directory that has the sitegen package
       generator = nixpkgs.lib.fileset.toSource {
         root = ./.;
@@ -265,6 +283,10 @@
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "mjs") ./tests)
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src/js)
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src/projects/cnn-accelerator)
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src/projects/sram)
+          ./src/projects/sram/_figures/layout.json
+          ./src/projects/sram/_figures/layout-final.json
+          ./src/projects/sram/_figures/meta.json
           ./src/projects/cnn-accelerator/_figures/meta.json
           ./src/projects/cnn-accelerator/_figures/rtl/convolver-stages.svg
           ./src/projects/cnn-accelerator/_figures/rtl/state-machines.html
@@ -306,6 +328,7 @@
           layouts = layoutsFor pkgs;
           stack3d = stack3dFor pkgs;
           chip3d = chip3dFor pkgs;
+          sram3d = sram3dFor pkgs;
 
           site =
             pkgs.runCommand "wculhane-site"
@@ -321,6 +344,7 @@
                   --input layouts=${layouts} \
                   --input stack3d=${stack3d} \
                   --input chip3d=${chip3d} \
+                  --input sram3d=${sram3d} \
                   --template-dir ${./templates} \
                   --dst "$out" \
                   --base-url "${siteBaseUrl}" \
@@ -336,6 +360,7 @@
             layouts
             stack3d
             chip3d
+            sram3d
             ;
           default = site;
         }
@@ -436,6 +461,7 @@
           layouts = layoutsFor pkgs;
           stack3d = stack3dFor pkgs;
           chip3d = chip3dFor pkgs;
+          sram3d = sram3dFor pkgs;
 
           serve = pkgs.writeShellApplication {
             name = "serve-site";
@@ -448,6 +474,7 @@
                 --input layouts=${layouts} \
                 --input stack3d=${stack3d} \
                 --input chip3d=${chip3d} \
+                --input sram3d=${sram3d} \
                 --package stack3d=stack3d \
                 --base-url "${siteBaseUrl}" \
                 --site-title "${siteTitle}" \
