@@ -71,13 +71,13 @@ export function sceneOf(data) {
   addCut("gate", "transistors", GATE, LAYER_COLORS.gate, shapes("gate"));
   for (const id of ["fin-n", "fin-p"]) add(id, "transistors", SHEET, LAYER_COLORS[id], shapes(id));
   addCut("contact", "contact", CONTACT, LAYER_COLORS.contact, shapes("contact"));
-  addCut("contact-vias", "contact", [RAIL[1], CONTACT[0]], LAYER_COLORS.contact, shapes("contact", "vias").map((box) => resize(box, RAIL_VIA)));
+  addCut("contact-vias", "contact", [RAIL[1], CONTACT[0]], LAYER_COLORS.contact, shapes("contact", "vias").map((box) => resize(box, RAIL_VIA)), { isRound: true });
 
   const gates = shapes("gate");
   let below = GATE[1];
   for (const [id, span] of Object.entries(METALS)) {
     const sizeOf = (box) => VIAS[id] ?? (gates.some((gate) => overlaps(gate, box)) ? GATE_VIA : CONTACT_VIA);
-    add(`${id}-vias`, id, [below, span[0]], LAYER_COLORS[id], shapes(id, "vias").map((box) => resize(box, sizeOf(box))));
+    add(`${id}-vias`, id, [below, span[0]], LAYER_COLORS[id], shapes(id, "vias").map((box) => resize(box, sizeOf(box))), { isRound: true });
     add(id, id, span, LAYER_COLORS[id], shapes(id));
     below = span[1];
   }
