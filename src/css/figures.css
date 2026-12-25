@@ -178,3 +178,30 @@ svg.map { --lit: #c48a00; min-width: 0; font-size: 11.5px; }
     }
     .map-side.shown { visibility: visible; opacity: 1; }
 }
+
+/* The 3D view, which is a picture until it loads */
+.chip-3d { position: relative; aspect-ratio: 8 / 5; }
+.chip-3d.pannable { touch-action: none; }
+.chip-3d img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.chip-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chip-3d svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.chip-3d svg path { fill: none; stroke: #fff; }
+.chip-3d svg text { fill: #fff; stroke: #000; stroke-width: 4; paint-order: stroke; font-size: 0.85rem; text-anchor: middle; dominant-baseline: central; }
+.viewer-dialog .chip-3d { aspect-ratio: auto; }
+.controls-3d, .controls-3d :is(span:not(.key), label) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3em; }
+.controls-3d { gap: 0.3em 0.9em; font-size: 0.9em; }
+.controls-3d input { width: 10em; accent-color: var(--accent); }
+.controls-3d .key:not([hidden]) { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4em; box-shadow: 0 0 0 1px var(--border); }
+.viewer-bar .controls-3d output:not(:empty):not(:empty) { flex: none; min-width: 4ch; min-height: 0; margin: 0; font-size: 1em; }
+figure > .viewer-bar .controls-3d :is(label, [data-group="oxide"], .views-3d) { display: none; } /* only expanded, where there is room */
+.viewer-dialog .chip-3d + .viewer-bar { justify-content: center; }
+.viewer-dialog .chip-3d + .viewer-bar > .viewer-btn { display: none; } /* it has its own */
+.hint-3d { margin: 0.35em 0 0; font-size: 0.78em; color: var(--muted); text-align: center; }
+.hint-3d .touch { display: none; }
+@media (pointer: coarse) {
+    .hint-3d .mouse { display: none; }
+    .hint-3d .touch { display: inline; }
+}
+@media (max-width: 40em) {
+    .viewer-bar .controls-3d { order: 1; flex-basis: 100%; }
+}

@@ -1,0 +1,322 @@
+// The viewer for layouts in 3D, with its controls. stack3d draws the layouts, and each project's script makes
+// the scene.
+import { el, svg } from "/js/dom.js";
+import { rulersOf } from "/js/rulers.js";
+import { bindPanZoom, createViewerDialog, ZOOM_STEP } from "/js/viewer.js";
+
+const SHINE = 12; // like brushed metal
+const VIEW = [-0.5, 0.75]; // which way it faces and how far down it looks at first, in radians
+const VIEWS = { fit: VIEW, top: [0, Math.PI / 2], side: [-0.5, 0.14] };
+
+export const rgb = (color) => Number.parseInt(color.slice(1), 16);
+
+// Some browsers remember that a script failed, so each try has its own address for it.
+export async function loadStack3d(attempt) {
+  const { default: init, Viewer } = await import(`/js/stack3d.js${attempt ? `?try=${attempt}` : ""}`);
+  await init();
+  return Viewer;
+}
+
+// Show a scene in a figure that has the picture and the buttons, as cnn-accelerator/_figures/chip-3d.html does.
+// The figure doesn't need to have all of the buttons.
+//   Viewer     from loadStack3d
+//   scene      { width, height, layers }. The layers have { group, bottom, top, color, boxes }, and can have
+//              { colors, detail, isClear, isRound, material, only }. Boxes are flat lists of x, y, width, and
+//              height. A layer with more than one group only shows when all of them do. One with `only` is just
+//              for the actual materials (true) or the colors (false).
+//   title, label   for the expanded view
+//   nearest    that the view gets to the ground
+//   most, start    how much taller than it actually is it can be, and is at first
+//   floor      the bottom of the scene, for the rulers
+//   fill       adds anything else to a new viewer
+//   later      { group: a function that adds the boxes of it to the scene, and returns the layers that they are on }
+//              for groups that aren't there until they are shown
+//   realistic  what is different with the actual materials: the floor, a group that shows, and one that can't
+export function showScene(host, { Viewer, scene, title, label, nearest, most, start, floor, fill = () => {}, later = {}, realistic: actual }) {
+  const root = host.querySelector(".chip");
+  const bar = host.querySelector(".viewer-bar");
+  const [realistic, rulers, expand, fit] = ["realistic", "rulers", "expand", "fit"].map((name) => bar.querySelector(`[data-action="${name}"]`));
+  const slider = bar.querySelector("input");
+  const canvas = el("canvas", {});
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", root.querySelector("img").alt);
+  const overlay = svg("svg", { "aria-hidden": "true" });
+  const toggles = [...bar.querySelectorAll("[data-group]")];
+  const viewBtns = [...bar.querySelectorAll("[data-view]")];
+  const hidden = new Set(toggles.filter((toggle) => toggle.getAttribute("aria-pressed") === "false").map((toggle) => toggle.dataset.group));
+  const added = new Set();
+  let viewer = null;
+  let lost = null; // the viewer from before the browser took its context away
+  let frame = 0;
+  let moveFrame = 0;
+  let timer = 0;
+
+  const highest = Math.max(...scene.layers.filter(({ isClear }) => !isClear).map(({ top }) => top));
+  const addBoxes = (i) => {
+    const { boxes, colors = [], detail = 0 } = scene.layers[i];
+    if (boxes.length) viewer.add_boxes(i, new Float32Array(boxes), new Uint32Array(colors), detail);
+  };
+  const height = () => most ** Number(slider.value);
+  const stop = () => { cancelAnimationFrame(moveFrame); moveFrame = 0; };
+  const draw = () => { if (!frame) frame = requestAnimationFrame(paint); };
+  function paint() {
+    frame = 0;
+    if (!viewer) return;
+    const isUnfinished = viewer.draw();
+    const level = viewer.level();
+    const [minLevel, maxLevel] = viewer.level_bounds();
+    percent.textContent = `${Math.round(level * 100)}%`;
+    zoomOut.disabled = level <= minLevel * 1.01;
+    zoomIn.disabled = level >= maxLevel * 0.99;
+    drawRulers();
+    if (isUnfinished) draw();
+    clearTimeout(timer);
+    timer = setTimeout(prepare, 50);
+  }
+  function drawRulers() {
+    if (rulers.getAttribute("aria-pressed") !== "true") {
+      overlay.replaceChildren();
+      return;
+    }
+    const [across, down] = [root.clientWidth, root.clientHeight];
+    const lines = rulersOf({
+      width: scene.width,
+      depth: scene.height,
+      height: highest,
+      top: highest * height(),
+      floor: (isRealistic() ? actual.floor : floor) * height(),
+      matrix: viewer.matrix(),
+      eye: viewer.eye(),
+      view: [across, down],
+    });
+    const path = ([a, b, c, d]) => `M${a.toFixed(1)} ${b.toFixed(1)}L${c.toFixed(1)} ${d.toFixed(1)}`;
+    overlay.setAttribute("viewBox", `0 0 ${across} ${down}`);
+    overlay.replaceChildren(...lines.flatMap(({ line, marks, text, place: [x, y] }) => [
+      svg("path", { d: [line, ...marks].map(path).join("") }),
+      svg("text", { x: x.toFixed(1), y: y.toFixed(1) }, text),
+    ]));
+  }
+  // Once it stops moving for a moment, get what is around the view ready.
+  function prepare() {
+    if (viewer?.prepare()) timer = setTimeout(prepare);
+  }
+  // Change the view, if there is one, and draw it.
+  const change = (action) => (...values) => {
+    stop();
+    if (viewer) action(...values);
+    draw();
+  };
+  function animateTo(goal, onDone) {
+    stop();
+    if (!viewer) return;
+    const from = viewer.view();
+    const dyaw = Math.atan2(Math.sin(goal[3] - from[3]), Math.cos(goal[3] - from[3]));
+    const target = [...goal.slice(0, 3), from[3] + dyaw, goal[4], goal[5]];
+    const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
+    const began = performance.now();
+    const step = (now) => {
+      if (!viewer) { moveFrame = 0; return; }
+      const t = ms ? Math.min(1, Math.max(0, now - began) / ms) : 1;
+      const e = 1 - (1 - t) ** 3;
+      if (t < 1) {
+        viewer.set_view(...from.map((v, i) => v + (target[i] - v) * e));
+        moveFrame = requestAnimationFrame(step);
+      } else {
+        moveFrame = 0;
+        if (onDone) onDone();
+        else viewer.set_view(...target);
+      }
+      draw();
+    };
+    step(began);
+  }
+  const stretch = change(() => {
+    bar.querySelector("output").textContent = `${height().toFixed(height() < 9.95 ? 1 : 0)}×`;
+    viewer.set_stretch(height());
+  });
+  const resize = () => {
+    if (!viewer || !root.clientWidth || !root.clientHeight) return;
+    viewer.resize(root.clientWidth, root.clientHeight, Math.min(devicePixelRatio, 2));
+    cancelAnimationFrame(frame);
+    paint(); // now, since this clears the canvas and the next frame would be too late
+  };
+  const isRealistic = () => realistic?.getAttribute("aria-pressed") === "true";
+  const showLayers = change(() => scene.layers.forEach(({ group, only }, i) => {
+    const isShown = ![group].flat().some((name) => hidden.has(name));
+    viewer.show_layer(i, isShown && (only ?? isRealistic()) === isRealistic());
+  }));
+  const paintLayers = change(() => {
+    const isTrue = isRealistic();
+    scene.layers.forEach(({ material }, i) => viewer.paint_layer(i, isTrue ? rgb(material) : undefined, isTrue ? SHINE : undefined));
+    for (const key of bar.querySelectorAll(".key")) key.hidden = isTrue; // all of the metals are copper
+  });
+  const showAll = change(() => viewer.look_from(...VIEW));
+  const lookAt = (yaw, pitch) => {
+    if (!viewer) return;
+    animateTo(viewer.fit_view(yaw, pitch), () => viewer.look_from(yaw, pitch));
+  };
+  const zoomBy = change((factor, x = root.clientWidth / 2, y = root.clientHeight / 2) => viewer.zoom(factor, x, y));
+  const animateZoom = (factor, x = root.clientWidth / 2, y = root.clientHeight / 2) => {
+    if (!viewer) return;
+    animateTo(viewer.zoom_view(factor, x, y));
+  };
+
+  function build() {
+    viewer = new Viewer(canvas, scene.width, scene.height, nearest);
+    for (const { bottom, top, color } of scene.layers) viewer.add_layer(bottom, top, rgb(color));
+    scene.layers.forEach((layer, i) => {
+      if (layer.isClear) viewer.clear_layer(i);
+      if (layer.isRound) viewer.round_layer(i);
+      addBoxes(i);
+    });
+    fill(viewer);
+    if (lost) viewer.look_like(lost);
+    showLayers();
+    stretch();
+    paintLayers();
+    if (!lost) showAll();
+    resize();
+    lost?.free();
+    lost = null;
+  }
+
+  const hint = el(
+    "p",
+    { className: "hint-3d" },
+    el("span", { className: "mouse" }, "drag to orbit · right- or shift-drag to pan · scroll to zoom"),
+    el("span", { className: "touch" }, "drag to orbit · two fingers to pan and zoom"),
+  );
+  const body = el("div", { className: "body" }, hint);
+  const { dialog, percent, buttons: { zoomOut, zoomIn } } = createViewerDialog({
+    label,
+    title,
+    content: [body],
+    onZoomOut: () => animateZoom(1 / ZOOM_STEP),
+    onZoomIn: () => animateZoom(ZOOM_STEP),
+    onFit: () => lookAt(...VIEWS.fit),
+  });
+
+  slider.value = Math.log(start) / Math.log(most); // about the same as in the page
+  try {
+    build(); // before anything on the page changes, in case it fails
+  } catch (error) {
+    dialog.remove();
+    throw error;
+  }
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    lost = viewer ?? lost;
+    viewer = null;
+  });
+  canvas.addEventListener("webglcontextrestored", build);
+
+  root.replaceChildren(canvas, overlay);
+  root.classList.add("pannable");
+  root.setAttribute("tabindex", "0");
+  const showGroup = (group, isShown) => {
+    if (isShown) hidden.delete(group);
+    else hidden.add(group);
+    toggles.find((toggle) => toggle.dataset.group === group).setAttribute("aria-pressed", isShown);
+    if (isShown && later[group] && !added.has(group)) {
+      added.add(group);
+      const changed = later[group]();
+      if (viewer) scene.layers.forEach((layer, i) => { if (changed.includes(layer)) addBoxes(i); });
+    }
+    showLayers();
+  };
+  for (const toggle of toggles) {
+    const { group } = toggle.dataset;
+    toggle.addEventListener("click", () => showGroup(group, hidden.has(group)));
+  }
+  slider.addEventListener("input", stretch);
+  const useless = toggles.find((toggle) => toggle.dataset.group === actual?.disables);
+  let before = {};
+  // The actual proportions and materials
+  realistic?.addEventListener("click", () => {
+    const isOn = !isRealistic();
+    realistic.setAttribute("aria-pressed", isOn);
+    if (isOn) before = { height: slider.value, wasShown: !hidden.has(actual.shows) };
+    slider.value = isOn ? 0 : before.height;
+    slider.disabled = isOn;
+    useless.disabled = isOn;
+    showGroup(actual.shows, isOn || before.wasShown);
+    stretch(); // after that, since what is shown changes how far down it goes
+    paintLayers();
+  });
+  rulers.addEventListener("click", () => {
+    rulers.setAttribute("aria-pressed", rulers.getAttribute("aria-pressed") !== "true");
+    draw();
+  });
+  fit.addEventListener("click", () => lookAt(...VIEWS.fit));
+  for (const btn of viewBtns) btn.addEventListener("click", () => lookAt(...VIEWS[btn.dataset.view]));
+  const openDialog = () => {
+    if (dialog.open) return;
+    host.style.minHeight = `${host.getBoundingClientRect().height}px`;
+    body.prepend(root, bar);
+    root.classList.add("zoomed"); // so that touches don't scroll
+    dialog.showModal();
+    root.focus({ preventScroll: true });
+  };
+  expand.addEventListener("click", openDialog);
+  dialog.addEventListener("close", () => {
+    host.prepend(root, bar);
+    root.classList.remove("zoomed");
+    host.style.minHeight = "";
+    expand.focus({ preventScroll: true });
+  });
+  const place = (x, y) => {
+    const at = root.getBoundingClientRect();
+    return [x - at.left - root.clientLeft, y - at.top - root.clientTop];
+  };
+  bindPanZoom(root, {
+    dragButtons: [0, 1, 2],
+    panStep: 20,
+    onDrag: change((dx, dy, { button, shiftKey, clientX, clientY }) => {
+      if (button !== 0 || shiftKey) viewer.pan_at(...place(clientX, clientY), dx, dy);
+      else viewer.orbit(dx, dy);
+    }),
+    onPinch: change(({ factor, dx, dy, clientX, clientY }) => {
+      viewer.pan(dx, dy);
+      viewer.zoom(factor, ...place(clientX, clientY));
+    }),
+    wheelRequiresModifier: () => !dialog.open,
+    onWheelZoom: (factor, x, y) => zoomBy(factor, ...place(x, y)),
+    onKeyPan: change((dx, dy, { shiftKey }) => (shiftKey ? viewer.pan(dx * 3, dy * 3) : viewer.orbit(dx, dy))),
+    onZoomStep: (factor) => animateZoom(factor),
+    onFit: () => lookAt(...VIEWS.fit),
+    onExpand: openDialog,
+  });
+  root.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const preset = { 1: VIEWS.fit, 2: VIEWS.top, 3: VIEWS.side }[e.key];
+    if (!preset) return;
+    e.preventDefault();
+    lookAt(...preset);
+  });
+  root.addEventListener("dblclick", (e) => animateZoom(2, ...place(e.clientX, e.clientY)));
+  new ResizeObserver(resize).observe(root);
+  for (const control of bar.querySelectorAll("button, input")) control.disabled = false;
+}
+
+// Call show(host, attempt) once a figure is near, since there is a lot to load. The picture stays if it doesn't work.
+export function showWhenNear(host, show) {
+  new IntersectionObserver((entries, observer) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    load(host, show);
+  }, { rootMargin: "600px" }).observe(host);
+}
+
+// Loading can fail for a moment, such as while the preview is built again, so try a few times.
+async function load(host, show) {
+  for (const [attempt, wait] of [500, 2000, 5000, 0].entries()) {
+    try {
+      await show(host, attempt);
+      return;
+    } catch (error) {
+      console.error(error);
+      await new Promise((resolve) => { setTimeout(resolve, wait); });
+    }
+  }
+  host.querySelector(".viewer-bar").remove();
+}

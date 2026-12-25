@@ -29,14 +29,15 @@ Pushing to `tonic` deploys the site to GitHub Pages.
     `scripts = [...]` in frontmatter adds ES module scripts the same way.
     The build adds the styles and scripts for tables of contents and course flowcharts.
   - `js/` has the scripts that aren't for one project. The projects' scripts share `dom.js` and
-    `viewer.js`, the pan and zoom viewer for the layouts.
+    `viewer.js`, the pan and zoom viewer for the layouts, and `stack-view.js`, the one for 3D.
   - `media/` has the videos for `video:` placeholders, with an image to show before each plays.
   - A heading can end with a date in braces, as in `### Title {Spring 2026}`. The date isn't part
     of its anchor.
 - `stack3d/`: a Rust crate that draws layouts in 3D with WebGL2, which the build turns into
   `/js/stack3d.js` and the WebAssembly that it loads (`src/js/_figures/assets.py`). It takes layers
   with heights, boxes on them, and shapes that repeat, and doesn't know what they are from. A
-  project's own script gives it those and handles the controls, as `cnn-chip-3d.js` does.
+  project's own script gives it those, as `cnn-chip-3d.js` does, and
+  `src/js/stack-view.js` handles the controls.
   `wasm-bindgen` has to be the same version in `Cargo.toml` and `flake.nix`.
 - `sitegen/`: the code that builds the site. It also fills in the other placeholders: `courses:`
   (with settings in the page's frontmatter), `resume:`, `player:`, and `video:`.

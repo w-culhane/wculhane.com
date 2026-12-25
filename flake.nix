@@ -179,11 +179,11 @@
           '';
         };
 
-      # The picture of the CNN accelerator that the page shows before its 3D view loads. This runs the
-      # viewer in a browser, so it only has the files that the viewer needs.
-      chip3dFor =
-        pkgs:
-        pkgs.runCommand "wculhane-chip-3d"
+      # The pictures that the pages show before their 3D views load. These run the viewer in a browser, so
+      # they only have the files that the viewer needs.
+      capture =
+        pkgs: name: files: arguments:
+        pkgs.runCommand "wculhane-${name}-3d"
           {
             nativeBuildInputs = [
               (pkgs.python3.withPackages (ps: [
@@ -204,24 +204,34 @@
             HOME="$TMPDIR" python3 ${
               nixpkgs.lib.fileset.toSource {
                 root = ./src;
-                fileset = nixpkgs.lib.fileset.unions [
-                  ./src/js/_figures/assets.py
-                  ./src/js/dom.js
-                  ./src/js/viewer.js
-                  ./src/projects/cnn-accelerator/_figures/assets.py
-                  ./src/projects/cnn-accelerator/_figures/capture.py
-                  ./src/projects/cnn-accelerator/_figures/chip-3d.html
-                  ./src/projects/cnn-accelerator/_figures/meta.json
-                  ./src/projects/cnn-accelerator/cnn-chip-3d.js
-                  ./src/projects/cnn-accelerator/cnn-gates.js
-                  ./src/projects/cnn-accelerator/cnn-gates-gl.js
-                  ./src/projects/cnn-accelerator/cnn-gates-worker.js
-                  ./src/projects/cnn-accelerator/cnn-rulers.js
-                  ./src/projects/cnn-accelerator/cnn-shades.js
-                ];
+                fileset = nixpkgs.lib.fileset.unions (
+                  [
+                    ./src/js/_figures/assets.py
+                    ./src/js/_figures/capture.py
+                    ./src/js/dom.js
+                    ./src/js/rulers.js
+                    ./src/js/stack-view.js
+                    ./src/js/viewer.js
+                  ]
+                  ++ files
+                );
               }
-            }/projects/cnn-accelerator/_figures/capture.py ${stack3dFor pkgs} ${layoutsFor pkgs} "$out/chip-3d.png"
+            }/projects/${name}/_figures/capture.py ${stack3dFor pkgs} ${arguments} "$out"
           '';
+
+      chip3dFor =
+        pkgs:
+        capture pkgs "cnn-accelerator" [
+          ./src/projects/cnn-accelerator/_figures/assets.py
+          ./src/projects/cnn-accelerator/_figures/capture.py
+          ./src/projects/cnn-accelerator/_figures/chip-3d.html
+          ./src/projects/cnn-accelerator/_figures/meta.json
+          ./src/projects/cnn-accelerator/cnn-chip-3d.js
+          ./src/projects/cnn-accelerator/cnn-gates.js
+          ./src/projects/cnn-accelerator/cnn-gates-gl.js
+          ./src/projects/cnn-accelerator/cnn-gates-worker.js
+          ./src/projects/cnn-accelerator/cnn-shades.js
+        ] "${layoutsFor pkgs}";
 
       # The directory that has the sitegen package
       generator = nixpkgs.lib.fileset.toSource {
@@ -253,8 +263,7 @@
         root = ./.;
         fileset = nixpkgs.lib.fileset.unions [
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "mjs") ./tests)
-          ./src/js/dom.js
-          ./src/js/viewer.js
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src/js)
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src/projects/cnn-accelerator)
           ./src/projects/cnn-accelerator/_figures/meta.json
           ./src/projects/cnn-accelerator/_figures/rtl/convolver-stages.svg

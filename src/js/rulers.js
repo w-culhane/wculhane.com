@@ -1,12 +1,17 @@
-// Rulers along the sides of the chip, which are drawn over the 3D view
+// Rulers along the sides of a chip, which are drawn over the 3D view
 import { clamp } from "/js/dom.js";
 
 const AWAY = 0.03; // how far they are from the chip, as a part of its longest side
-const STEPS = [1, 2, 5, 10, 20, 50, 100]; // between marks, in µm
+const STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100]; // between marks, in µm
 const CLOSEST = 7; // that marks get, in pixels
 const [MARK, LONG_MARK] = [5, 9]; // how long they are
 const EDGE = 26; // that the numbers stay away from the edge of the view
 const BEHIND = 1e-3;
+
+const sizeText = (length) => {
+  if (length < 1) return `${Math.round(length * 1000)} nm`;
+  return `${length < 10 ? length.toFixed(2) : Math.round(length)} µm`;
+};
 
 // The part of a line, from 0 to 1, that is in front of the viewer and in view
 function visible(a, b) {
@@ -76,7 +81,7 @@ export function rulersOf({ width, depth, height, top, floor, matrix, eye, view: 
     return [{
       line: [...start, ...end],
       marks,
-      text: `${Math.round(length)} µm`,
+      text: sizeText(length),
       place: [clamp(px + way[0] * 30, EDGE, across - EDGE), clamp(py + way[1] * 22, EDGE / 2, down - EDGE / 2)],
     }];
   });

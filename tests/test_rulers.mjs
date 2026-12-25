@@ -1,7 +1,7 @@
 // The rulers around the 3D view of the chip
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { rulersOf } from "../src/projects/cnn-accelerator/cnn-rulers.js";
+import { rulersOf } from "../src/js/rulers.js";
 
 const VIEW = [800, 500];
 // Looks from the front and above, from `away` and without turning
@@ -20,6 +20,13 @@ const lengthOf = ([a, b, c, d]) => Math.hypot(c - a, d - b);
 describe("rulersOf", () => {
   it("has the actual size of each side, even when the height is stretched", () => {
     assert.deepEqual(rulers(looking(900)).map(({ text }) => text), ["200 µm", "100 µm", "12 µm"]);
+  });
+
+  it("has smaller units for smaller things", () => {
+    const { eye, matrix } = looking(9, 0.8, [2, -1]);
+    const lines = rulersOf({ width: 4.8265, depth: 2.0135, height: 0.371, top: 0.742, floor: -0.1, eye, matrix, view: VIEW });
+    assert.deepEqual(lines.map(({ text }) => text), ["4.83 µm", "2.01 µm", "371 nm"]);
+    assert.ok(lines.every(({ marks }) => marks.length > 1 && marks.length < 250));
   });
 
   it("puts marks along the whole line, at even distances", () => {
