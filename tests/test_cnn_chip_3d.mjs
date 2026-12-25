@@ -4,12 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { before, describe, it } from "node:test";
 import { HEIGHT, loadChip, loadLibrary } from "../src/projects/cnn-accelerator/cnn-gates.js";
-import { addDummies, grow, sceneOf } from "../src/projects/cnn-accelerator/cnn-chip-3d.js";
+import { addDummies, grow, rowWidths, sceneOf } from "../src/projects/cnn-accelerator/cnn-chip-3d.js";
 
 const METALS = Array.from({ length: 10 }, (_, i) => i + 1);
-const PATHS = { "cnn-cells.json": "cells.json", "cnn-rtl.bin": "rtl/gates.bin" };
+const PATHS = { "cnn-cells.json": "cells.json", "cnn-rtl.bin": "rtl/gates.bin", "cnn-hls.bin": "hls/gates.bin" };
 
-describe("cnn-chip-3d.js", () => {
+for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () => {
   let chip;
   let scene;
   const usedPins = () => chip.places.filter(({ net }) => net >= 0);
@@ -23,7 +23,7 @@ describe("cnn-chip-3d.js", () => {
     globalThis.fetch = async (url) => new Response(fs.readFileSync(path.join(process.env.LAYOUTS, PATHS[url.split("/").pop()])));
     try {
       const library = await loadLibrary();
-      chip = await loadChip("rtl");
+      chip = await loadChip(version);
       scene = sceneOf(chip, library);
     } finally {
       globalThis.fetch = original;
@@ -36,8 +36,8 @@ describe("cnn-chip-3d.js", () => {
     assert.equal(count(/^metal\d/), chip.wire.code.length + chip.rails.length + chip.patches.length + usedPins().length);
     assert.equal(count(/^via\d/), chip.via.code.length);
     assert.equal(count(/^cuts9$/), chip.power.vias.length);
-    const { kinds, at } = chip.power.stacks;
-    const inStacks = (pattern) => at.reduce((sum, kind) => sum + Object.entries(kinds[kind]).filter(([name]) => pattern.test(name)).flatMap(([, boxes]) => boxes).length, 0);
+    const { kinds, at, lower } = chip.power.stacks;
+    const inStacks = (pattern) => [...at, ...lower.map(([, , kind]) => kind)].reduce((sum, kind) => sum + Object.entries(kinds[kind]).filter(([name]) => pattern.test(name)).flatMap(([, boxes]) => boxes).length, 0);
     assert.equal(count(/^cuts\d/), inStacks(/^via/));
     assert.equal(count(/^power\d/), inStacks(/^metal/) + chip.power.bars.length);
   });
@@ -226,19 +226,37 @@ describe("cnn-chip-3d.js", () => {
 
   it("fills every gap between cells, without going over any", () => {
     const widths = scene.cells.slice(chip.kinds.length).map(({ width }) => width);
-    const [left, , across] = chip.rails[0];
+    const [left] = chip.origin;
+    const ends = rowWidths(chip);
     const rows = chip.rows.slice(0, -1).map((from, row) => (
       Array.from({ length: chip.rows[row + 1] - from }, (_, i) => [chip.x[from + i], chip.kinds[chip.kind[from + i]].width])));
     for (const { kind, x, y } of scene.gaps) rows[Math.round((y - chip.origin[1]) / HEIGHT)].push([x, widths[kind]]);
-    for (const row of rows) {
+    for (const [i, row] of rows.entries()) {
       let end = left;
       for (const [x, wide] of row.sort(([a], [b]) => a - b)) {
         assert.ok(Math.abs(x - end) < 1e-3, `${x} after ${end}`);
         end = x + wide;
       }
-      assert.ok(Math.abs(end - left - across) < 1e-3);
+      assert.ok(Math.abs(end - left - ends[i]) < 1e-3);
     }
   });
+
+  if (version === "hls") {
+    it("has a block for the image RAM, with no cells, fillers, or dummy metal in it", () => {
+      const [x, y, w, h] = scene.block;
+      const isIn = ([a, b, c, d]) => a < x + w && a + c > x && b < y + h && b + d > y;
+      const ram = scene.layers.filter(({ name }) => name === "ram").sort((a, b) => a.bottom - b.bottom);
+      assert.equal(ram[0].bottom, 0);
+      ram.slice(1).forEach((layer, i) => assert.equal(layer.bottom, ram[i].top));
+      assert.equal(ram.at(-1).top, scene.layers.find(({ name }) => name === "metal4").top);
+      for (let i = 0; i < chip.count; i += 1) assert.ok(!isIn([chip.x[i], chip.y[i], chip.kinds[chip.kind[i]].width, HEIGHT]));
+      for (const gap of scene.gaps) assert.ok(!isIn([gap.x, gap.y, scene.cells[chip.kinds.length + gap.kind].width, HEIGHT]));
+      addDummies(scene);
+      for (const metal of [1, 2, 3, 4]) {
+        for (const name of ["metal", "pads", ...(metal > 1 ? ["power", "dummy"] : [])]) assert.ok(!boxesOf(`${name}${metal}`).some(isIn), `${name}${metal}`);
+      }
+    });
+  }
 
   it("grows polygons on every side", () => {
     // An L, with a point in the middle of a side

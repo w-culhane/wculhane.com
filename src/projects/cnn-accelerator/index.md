@@ -404,7 +404,7 @@ for the clock and long wires.
 
 <figure class="viz" id="cnn-chip-3d">
 <!-- figure:_figures/chip-3d -->
-<figcaption>The core of the RTL version, which is stretched upward unless it is set to realistic since it is 264 µm wide and only 12 µm tall. The layout is from before filler cells and dummy fill are added, so the ones here are approximate.</figcaption>
+<figcaption>The core of each version, which is stretched upward unless it is set to realistic since the RTL version is 264 µm wide and only 12 µm tall. The layouts are from before filler cells and dummy fill are added, so the ones here are approximate. The block in the corner of the HLS version is its image RAM.</figcaption>
 </figure>
 
 <aside class="map-side" id="cnn-map" aria-label="Current block">

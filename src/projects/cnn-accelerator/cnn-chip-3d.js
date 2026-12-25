@@ -1,4 +1,4 @@
-// The placed and routed RTL version in 3D. This turns it into layers and boxes for the 3D
+// The placed and routed layouts in 3D. This turns it into layers and boxes for the 3D
 // viewer, which doesn't know anything about chips.
 import { loadStack3d, rgb, showScene, showWhenNear } from "/js/stack-view.js";
 import { COLORS } from "./cnn-colors.js";
@@ -48,6 +48,9 @@ const FILL_ACTIVE = [[0.07, 0.17, 0.35, 0.6], [0.07, 0.9, 0.35, 1.23]];
 const FILL_POLY = [[0.45, 0.2, 0.5, 1.2], [0.62, 0.2, 0.67, 1.2]];
 const GLASS_TOP = 14.09; // of the glass over the wires, from the same file as the metals
 const BASE = -100; // the bottom of the silicon with the actual materials, which is about as thin as chips are ground down to
+const RAM_METALS = 4; // that the image RAM uses, as in the file that it was placed with
+const RAM_EDGE = 1.2; // around the RAM, where wires go to its pins, also from that file
+const NAMES = { rtl: "RTL", hls: "HLS" };
 const NEAREST = 1.5; // that the view gets to the ground
 const [MOST, START] = [20, 3]; // times the actual height
 
@@ -70,11 +73,24 @@ export function grow(points, by) {
   });
 }
 
+// How wide each row is. The ones beside the RAM are shorter.
+export function rowWidths(chip) {
+  const left = chip.origin[0];
+  const widthAt = new Map(); // of the rail at each y, without the pieces that go out to the rings
+  const key = (y) => Math.round(y * 100);
+  for (const [x, y, long] of chip.rails) if (Math.abs(x - left) < 0.01) widthAt.set(key(y), long);
+  return chip.rows.slice(0, -1).map((_, row) => {
+    const y = chip.origin[1] + row * HEIGHT;
+    return Math.min(widthAt.get(key(y)), widthAt.get(key(y + HEIGHT)));
+  });
+}
+
 // What fills the gaps in the rows of cells, as { kind, x, y, turn }. The layout is from before that step,
 // so this puts in the widest ones that fit, from left to right.
 export function fillGaps(chip, fillers) {
   const placed = [];
-  const [left, , across] = chip.rails[0];
+  const [left] = chip.origin;
+  const widths = rowWidths(chip);
   const sites = fillers.map(({ width }) => Math.round(width / SITE));
   const largest = sites.map((_, kind) => kind).sort((a, b) => sites[b] - sites[a]);
   chip.rows.slice(0, -1).forEach((from, row) => {
@@ -95,20 +111,20 @@ export function fillGaps(chip, fillers) {
       fill(x, chip.x[cell]);
       x = chip.x[cell] + chip.kinds[chip.kind[cell]].width;
     }
-    fill(x, left + across);
+    fill(x, left + widths[row]);
   });
   return placed;
 }
 
 // Metal that isn't connected to anything, which goes in the empty parts of each layer so that they get polished
 // evenly. This puts it on the dummy layers of a scene, as a grid of squares without the ones near wires.
-export function addDummies({ width, height, layers }) {
+export function addDummies({ width, height, layers, block }) {
   DUMMIES.forEach(([size, gap, away], i) => {
     const step = size + gap;
     const [columns, rows] = [width, height].map((n) => Math.floor((n - gap) / step));
     const isNear = new Uint8Array(columns * rows);
-    for (const name of ["metal", "pads", "power"]) {
-      const { boxes } = layers.find((layer) => layer.name === `${name}${i + 2}`);
+    const inRam = block && i + 2 <= RAM_METALS ? block : [];
+    for (const boxes of [inRam, ...["metal", "pads", "power"].map((name) => layers.find((layer) => layer.name === `${name}${i + 2}`).boxes)]) {
       for (let at = 0; at < boxes.length; at += 4) {
         const [x, y, w, h] = [boxes[at], boxes[at + 1], boxes[at + 2], boxes[at + 3]];
         const first = (start) => Math.max(Math.floor((start - away - step) / step) + 1, 0);
@@ -143,19 +159,20 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
   const silicon = layer("silicon", null, [-1, 0], P_WELL);
   const fillSilicon = (x, y, w, h, color = P_WELL) => { silicon.boxes.push(x, y, w, h); silicon.colors.push(bgr(color)); };
   const [left, first] = chip.origin;
-  const [, , across] = chip.rails[0];
+  const widths = rowWidths(chip);
   const rows = chip.rows.slice(0, -1);
   const last = first + rows.length * HEIGHT;
   rows.forEach((cell, i) => {
     const y = first + i * HEIGHT;
     const isFlipped = chip.turn[cell] & 1;
+    const across = widths[i];
     fillSilicon(left, isFlipped ? y + HEIGHT - WELL : y, across, WELL, N_WELL);
     fillSilicon(left, isFlipped ? y : y + WELL, across, HEIGHT - WELL);
+    fillSilicon(left + across, y, width - left - across, HEIGHT);
   });
   fillSilicon(0, 0, width, first);
   fillSilicon(0, last, width, height - last);
   fillSilicon(0, first, left, last - first);
-  fillSilicon(left + across, first, width - left - across, last - first);
 
   // The trench oxide is one piece with the silicon of the transistors in it. Its top has the colors of the cells.
   const junction = SURFACE - JUNCTION;
@@ -223,10 +240,21 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
   };
   const shapes = vias.map((via) => shapesOf(via, pads, holes));
   chip.via.code.forEach((code, i) => place(shapes[code], chip.via.x[i], chip.via.y[i]));
-  const { bars, vias: tops, stacks } = chip.power;
-  for (const bar of bars) power[bar[2] > bar[3] ? 9 : 10].boxes.push(...bar);
+  const { bars, metals, vias: tops, stacks } = chip.power;
+  bars.forEach((bar, i) => power[metals[i]].boxes.push(...bar));
   const stackShapes = stacks.kinds.map((kind) => shapesOf(kind, power, cuts));
   tops.forEach(([x, y, w, h], i) => place(stackShapes[stacks.at[i]], x + w / 2, y + h / 2));
+  for (const [x, y, kind] of stacks.lower) place(stackShapes[kind], x, y);
+
+  // The image RAM, which is an empty block. It is in pieces, since layers can't go past the bottom of the next one.
+  let block = null;
+  if (chip.block) {
+    const [x, y, w, h] = chip.block;
+    block = [x + RAM_EDGE, y + RAM_EDGE, w - 2 * RAM_EDGE, h - 2 * RAM_EDGE];
+    const top = METALS[RAM_METALS - 1][1];
+    const cuts = [...new Set([0, ...layers.map(({ bottom }) => bottom), top])].filter((z) => z >= 0 && z <= top).sort((a, b) => a - b);
+    cuts.slice(1).forEach((end, i) => layer("ram", "cells", [cuts[i], end], parts["image RAM"], { material: SILICON }).boxes.push(...block));
+  }
 
   // Around all of the wires. It is only there with the actual materials, from far enough away.
   layer("glass", null, [0, GLASS_TOP], "#000000", { isClear: true, only: true }).boxes.push(...everywhere);
@@ -275,7 +303,7 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
       }
     }
   }
-  return { width, height, layers, cells: [...cells, ...between], gaps: fillGaps(chip, fillers) };
+  return { width, height, layers, block, cells: [...cells, ...between], gaps: fillGaps(chip, fillers) };
 }
 
 // The cells, which are repeated, and what is in the gaps between them
@@ -292,21 +320,19 @@ function addCells(viewer, scene, chip) {
 
 const pause = () => new Promise((resolve) => { setTimeout(resolve); });
 
-async function show(host, attempt) {
-  const [Viewer, library, chip] = await Promise.all([loadStack3d(attempt), loadLibrary(), loadChip("rtl")]);
+// Get everything that showScene needs for a version.
+async function prepare(version) {
+  const [library, chip] = await Promise.all([loadLibrary(), loadChip(version)]);
   // These take a while on slow devices, so let the page respond in between.
   await pause();
   const scene = sceneOf(chip, library);
   await pause();
-  showScene(host, {
-    Viewer,
+  const title = `${NAMES[version]} version`;
+  return {
     scene,
-    title: "RTL version",
-    label: "RTL version in 3D",
-    nearest: NEAREST,
-    most: MOST,
-    start: START,
-    floor: -1,
+    title,
+    label: `${title} in 3D`,
+    alt: version === "hls" ? "The HLS version's chip at an angle, with a block for its image RAM in one corner." : undefined,
     fill: (viewer) => addCells(viewer, scene, chip),
     later: {
       dummy() {
@@ -314,8 +340,34 @@ async function show(host, attempt) {
         return scene.layers.filter(({ name }) => name.startsWith("dummy"));
       },
     },
+  };
+}
+
+async function show(host, attempt) {
+  const [Viewer, first] = await Promise.all([loadStack3d(attempt), prepare("rtl")]);
+  const change = showScene(host, {
+    ...first,
+    Viewer,
+    nearest: NEAREST,
+    most: MOST,
+    start: START,
+    floor: -1,
     realistic: { floor: BASE, shows: "dummy", disables: "oxide" }, // the oxide is clear, like the glass
   });
+  const buttons = [...host.querySelectorAll("[data-version]")];
+  for (const button of buttons) {
+    button.addEventListener("click", async () => {
+      if (button.getAttribute("aria-pressed") === "true") return;
+      for (const other of buttons) other.disabled = true;
+      try {
+        change(await prepare(button.dataset.version));
+        for (const other of buttons) other.setAttribute("aria-pressed", other === button);
+      } catch (error) {
+        console.error(error); // the other version stays
+      }
+      for (const other of buttons) other.disabled = false;
+    });
+  }
 }
 
 const host = typeof document === "undefined" ? null : document.getElementById("cnn-chip-3d");
