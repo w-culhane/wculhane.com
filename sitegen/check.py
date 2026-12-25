@@ -23,6 +23,7 @@ class HtmlInspection:
     has_charset: bool = False
     titles: list[str] = field(default_factory=list)
     ids: set[str] = field(default_factory=set)
+    duplicate_ids: list[str] = field(default_factory=list)
     links: list[tuple[str, str]] = field(default_factory=list)  # (attr, value)
     is_redirect: bool = False
     is_noindex: bool = False
@@ -34,13 +35,21 @@ class _HtmlInspector(HTMLParser):
         self.result = HtmlInspection()
         self._in_title = False
         self._title_chunks: list[str] = []
+        self._template_depth = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         tag_l = tag.lower()
         attr_map = {k.lower(): (v or "") for k, v in attrs}
 
-        if attr_map.get("id"):
-            self.result.ids.add(attr_map["id"])
+        if tag_l == "template":
+            self._template_depth += 1
+
+        if self._template_depth == 0 and attr_map.get("id"):
+            elem_id = attr_map["id"]
+            if elem_id in self.result.ids:
+                self.result.duplicate_ids.append(elem_id)
+            else:
+                self.result.ids.add(elem_id)
 
         if tag_l == "meta":
             if "charset" in attr_map and attr_map["charset"].strip():
@@ -61,13 +70,29 @@ class _HtmlInspector(HTMLParser):
                 self.result.links.append((attr_name, attr_map[attr_name]))
 
     def handle_endtag(self, tag: str) -> None:
-        if tag.lower() == "title" and self._in_title:
+        tag_l = tag.lower()
+        if tag_l == "template" and self._template_depth > 0:
+            self._template_depth -= 1
+        elif tag_l == "title" and self._in_title:
             self._in_title = False
             self.result.titles.append("".join(self._title_chunks).strip())
 
     def handle_data(self, data: str) -> None:
         if self._in_title:
             self._title_chunks.append(data)
+
+
+def _is_js_object_key(text: str, match: re.Match[str]) -> bool:
+    """Return True when a matched string literal is an object-literal property key like `"./a.js":`."""
+    after = match.end()
+    while after < len(text) and text[after].isspace():
+        after += 1
+    if after >= len(text) or text[after] != ":":
+        return False
+    before = match.start() - 1
+    while before >= 0 and text[before] in " \t":
+        before -= 1
+    return before < 0 or text[before] in ",{\n\r"
 
 
 def _resolve_internal_target(dst_dir: Path, current_html: Path, raw_target: str) -> tuple[Path | None, str]:
@@ -140,6 +165,8 @@ def check_site(
             errors.append(f"{rel_name}: missing <meta charset>")
         if not inspector.result.titles or not any(inspector.result.titles):
             errors.append(f"{rel_name}: missing or empty <title>")
+        for dup in inspector.result.duplicate_ids:
+            errors.append(f"{rel_name}: duplicate id {dup!r}")
 
     # Verify all internal links, assets, and fragment targets
     for html_file, info in inspections.items():
@@ -170,7 +197,10 @@ def check_site(
 
     # Verify the paths in scripts. Relative ones are from the script, as in imports.
     for script in sorted(dst_dir.rglob("*.js")):
-        for match in SCRIPT_PATH_RE.finditer(script.read_text(encoding="utf-8")):
+        text = script.read_text(encoding="utf-8")
+        for match in SCRIPT_PATH_RE.finditer(text):
+            if _is_js_object_key(text, match):
+                continue
             target_path, _ = _resolve_internal_target(dst_dir, script, match[2])
             if target_path is not None and not target_path.is_file():
                 errors.append(f"{script.relative_to(dst_dir)}: broken path {match[2]!r}")

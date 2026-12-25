@@ -36,7 +36,48 @@ PRELOAD_FONTS = ("iosevka-curly-slab-regular.woff2", "iosevka-curly-slab-bold.wo
 MODULE_IMPORT_RE = re.compile(r"""(?:\bfrom|\bimport)\s+(["'])(\.{0,2}/[^"'\s]+\.js)\1""")
 
 
-def _module_preloads(src_dir: Path, entry_scripts: list[str]) -> list[str]:
+def _strip_js_comments(text: str) -> str:
+    """Strip JS block and line comments without disturbing strings."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    quote: str | None = None
+    while i < n:
+        ch = text[i]
+        if quote is not None:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"', "`"):
+            quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "/":
+            i += 2
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            end = text.find("*/", i + 2)
+            i = n if end == -1 else end + 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _module_preloads(
+    src_dir: Path,
+    entry_scripts: list[str],
+    generated_js: dict[str, str] | None = None,
+) -> list[str]:
     """Collect transitive local ES module imports for <link rel="modulepreload">."""
     entries = set(entry_scripts)
     seen = set(entry_scripts)
@@ -45,11 +86,14 @@ def _module_preloads(src_dir: Path, entry_scripts: list[str]) -> list[str]:
     while queue:
         current = queue.popleft()
         src_path = src_dir / current.lstrip("/")
-        if not src_path.is_file():
+        if src_path.is_file():
+            text = src_path.read_text(encoding="utf-8")
+        elif generated_js and current in generated_js:
+            text = generated_js[current]
+        else:
             continue
         base_dir = posixpath.dirname(current)
-        text = src_path.read_text(encoding="utf-8")
-        for match in MODULE_IMPORT_RE.finditer(text):
+        for match in MODULE_IMPORT_RE.finditer(_strip_js_comments(text)):
             spec = match.group(2)
             resolved = posixpath.normpath(spec if spec.startswith("/") else posixpath.join(base_dir, spec))
             if not resolved.startswith("/") or resolved in seen:
@@ -152,6 +196,29 @@ def build_site(
         out_abs.parent.mkdir(parents=True, exist_ok=True)
         return out_abs
 
+    # Generate _figures/assets.py outputs first so modulepreload can inspect generated JS modules.
+    generated_js: dict[str, str] = {}
+    generated_outputs: list[tuple[Path, str, bytes]] = []
+    for assets in sorted(src_dir.rglob("_figures/assets.py")):
+        page_dir = assets.parents[1].relative_to(src_dir)
+        generated: dict[str, bytes]
+        if asset_cache is not None:
+            fingerprint = _assets_fingerprint(assets, figure_inputs)
+            cached = asset_cache.get(assets)
+            if cached is not None and cached[0] == fingerprint:
+                generated = cached[1]
+            else:
+                generated = call_plugin(assets, "files", figure_inputs, plugin_cache=plugin_cache)
+                asset_cache[assets] = (fingerprint, generated)
+        else:
+            generated = call_plugin(assets, "files", figure_inputs, plugin_cache=plugin_cache)
+        origin = str(assets.relative_to(src_dir))
+        for name, data in generated.items():
+            out_rel = page_dir / name
+            generated_outputs.append((out_rel, origin, data))
+            if out_rel.suffix == ".js":
+                generated_js["/" + out_rel.as_posix()] = data.decode("utf-8")
+
     all_files = sorted(p for p in src_dir.rglob("*") if p.is_file())
 
     for src_file in all_files:
@@ -207,7 +274,7 @@ def build_site(
                 *(["/js/toc.js"] if toc else []),
                 *script_urls,
             ]
-            modulepreloads = _module_preloads(src_dir, entry_scripts)
+            modulepreloads = _module_preloads(src_dir, entry_scripts, generated_js)
 
             document = templates.get_template("base.html").render(
                 title=full_title,
@@ -261,22 +328,9 @@ def build_site(
             out_abs = claim_output(rel_path, str(rel_path))
             shutil.copyfile(src_file, out_abs)
 
-    # These go next to the page that the _figures folder belongs to.
-    for assets in sorted(src_dir.rglob("_figures/assets.py")):
-        page_dir = assets.parents[1].relative_to(src_dir)
-        generated: dict[str, bytes]
-        if asset_cache is not None:
-            fingerprint = _assets_fingerprint(assets, figure_inputs)
-            cached = asset_cache.get(assets)
-            if cached is not None and cached[0] == fingerprint:
-                generated = cached[1]
-            else:
-                generated = call_plugin(assets, "files", figure_inputs, plugin_cache=plugin_cache)
-                asset_cache[assets] = (fingerprint, generated)
-        else:
-            generated = call_plugin(assets, "files", figure_inputs, plugin_cache=plugin_cache)
-        for name, data in generated.items():
-            claim_output(page_dir / name, str(assets.relative_to(src_dir))).write_bytes(data)
+    # Write generated files next to the page that each _figures folder belongs to.
+    for out_rel, origin, data in generated_outputs:
+        claim_output(out_rel, origin).write_bytes(data)
 
     if doc_dir is not None:
         if not doc_dir.is_dir():

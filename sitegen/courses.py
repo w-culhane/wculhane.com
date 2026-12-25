@@ -60,37 +60,52 @@ def _term_columns(
 
 def _chart_values(chart_name: str, settings: dict[str, str], data: dict[str, Any]) -> dict[str, Any]:
     """Work out what templates/courses.html needs from a chart's layout."""
-    terms, courses, edges = data["terms"], data["courses"], data["edges"]
+    raw_terms, raw_courses, raw_edges = data["terms"], data["courses"], data["edges"]
     groups = {g["name"]: {**g, "courses": []} for g in data["groups"]}
     catalog = settings.get("catalog", "")
 
-    for course in courses:
-        course["href"] = catalog.replace("{code}", urllib.parse.quote(course["code"]))
-        course["summary"] = (
-            f"{course['code']} — {course['title']} · {course['term']} · "
-            f"{course['instructor_label']} ({course['credits']} cr)"
-        )
+    courses: list[dict[str, Any]] = []
+    for raw_course in raw_courses:
+        course = {
+            **raw_course,
+            "href": catalog.replace("{code}", urllib.parse.quote(raw_course["code"])),
+            "summary": (
+                f"{raw_course['code']} — {raw_course['title']} · {raw_course['term']} · "
+                f"{raw_course['instructor_label']} ({raw_course['credits']} cr)"
+            ),
+        }
+        courses.append(course)
         groups[course["group"]]["courses"].append(course)
     for group in groups.values():
         group["courses"].sort(key=_course_sort_key)
 
     # Lines take the color of the course they start from.
     course_groups = {course["id"]: groups[course["group"]] for course in courses}
-    for edge in edges:
-        edge["from_group"] = course_groups[edge["from"]]
-        edge["to_group"] = course_groups[edge["to"]]
-    for junction in data["junctions"]:
-        junction["from_group"] = course_groups[junction["from"]]
+    edges = [
+        {**edge, "from_group": course_groups[edge["from"]], "to_group": course_groups[edge["to"]]}
+        for edge in raw_edges
+    ]
+    junctions = [
+        {**junction, "from_group": course_groups[junction["from"]]}
+        for junction in data["junctions"]
+    ]
 
     # The page pins one row of term labels, so crop the repeated row at the bottom.
-    repeated = [h["y"] for t in terms for h in t["headers"] if not h["show_credits"]]
+    repeated = [h["y"] for t in raw_terms for h in t["headers"] if not h["show_credits"]]
     height = min([data["height"], *repeated])
 
     # Academic years are for the zoomed-out view.
+    terms: list[dict[str, Any]] = []
     years: dict[str, tuple[float, float]] = {}
-    for term, (x0, x1) in zip(terms, _term_columns(terms, courses, data["width"]), strict=True):
-        term["column"] = (x0, x1)
-        term["header"] = next(h for h in term["headers"] if h["show_credits"])
+    for raw_term, (x0, x1) in zip(
+        raw_terms, _term_columns(raw_terms, courses, data["width"]), strict=True
+    ):
+        term = {
+            **raw_term,
+            "column": (x0, x1),
+            "header": next(h for h in raw_term["headers"] if h["show_credits"]),
+        }
+        terms.append(term)
         year = _academic_year(term["name"])
         years[year] = (years.get(year, (x0, x1))[0], x1)
 
@@ -116,7 +131,7 @@ def _chart_values(chart_name: str, settings: dict[str, str], data: dict[str, Any
         "years": years,
         "courses": courses,
         "edges": edges,
-        "junctions": data["junctions"],
+        "junctions": junctions,
         "line_kinds": line_kinds,
         "has_coreqs": has_coreqs,
     }

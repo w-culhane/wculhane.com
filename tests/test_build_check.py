@@ -226,6 +226,71 @@ class TestBuildAndCheck(unittest.TestCase):
             errors = check_site(dst)
             self.assertTrue(any("poster='/missing.webp'" in e for e in errors))
 
+    def test_check_duplicate_ids_and_template_exclusion(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            dst = root / "dst"
+            self._make_minimal_site(src)
+            (src / "index.md").write_text(
+                "# Home\n\n"
+                '<svg><marker id="dup"></marker></svg>\n'
+                '<svg><marker id="dup"></marker></svg>\n'
+                '<template><div id="tmpl-only"></div><div id="tmpl-only"></div></template>\n'
+                '<div id="tmpl-only"></div>\n',
+                encoding="utf-8",
+            )
+            build_site(src, TEMPLATE_DIR, dst)
+            errors = check_site(dst)
+            self.assertTrue(any("duplicate id 'dup'" in e for e in errors), errors)
+            self.assertFalse(any("tmpl-only" in e for e in errors), errors)
+
+    def test_module_preloads_generated_js_and_comment_stripping(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            dst = root / "dst"
+            self._make_minimal_site(src)
+            (src / "js" / "commented.js").write_text("export const c = 1;\n", encoding="utf-8")
+            (src / "js" / "app.js").write_text(
+                '// import "./commented.js";\n'
+                '/* import "./toc.js"; */\n'
+                'import "./generated-meta.js";\n',
+                encoding="utf-8",
+            )
+            js_figs = src / "js" / "_figures"
+            js_figs.mkdir(parents=True)
+            (js_figs / "assets.py").write_text(
+                "def files():\n"
+                "    return {'generated-meta.js': b'import \"./helper.js\";\\nexport const g = 1;\\n'}\n",
+                encoding="utf-8",
+            )
+            build_site(src, TEMPLATE_DIR, dst)
+            index_html = (dst / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<link rel="modulepreload" href="/js/generated-meta.js">', index_html)
+            self.assertIn('<link rel="modulepreload" href="/js/helper.js">', index_html)
+            self.assertNotIn("commented.js", index_html)
+            self.assertEqual(check_site(dst), [])
+
+    def test_check_skips_js_object_keys_but_checks_ternary_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            dst = root / "dst"
+            self._make_minimal_site(src)
+            (src / "js" / "app.js").write_text(
+                'const map = {\n  "./stack3d_bg.js": {},\n  "./other_missing.js": () => 1,\n};\n'
+                'const url = true ? "/missing-ternary.json" : "/js/app.js";\n'
+                "console.log(map, url);\n",
+                encoding="utf-8",
+            )
+            build_site(src, TEMPLATE_DIR, dst)
+            errors = check_site(dst)
+            joined = "\n".join(errors)
+            self.assertNotIn("stack3d_bg.js", joined)
+            self.assertNotIn("other_missing.js", joined)
+            self.assertIn("broken path '/missing-ternary.json'", joined)
+
 
 if __name__ == "__main__":
     unittest.main()
