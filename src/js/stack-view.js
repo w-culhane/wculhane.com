@@ -8,6 +8,8 @@ import { bindExpand, bindPanZoom, createViewerDialog, ZOOM_STEP } from "/js/view
 const SHINE = 12; // like brushed metal
 const VIEW = [-0.5, 0.75]; // which way it faces and how far down it looks at first, in radians
 const VIEWS = { fit: VIEW, top: [0, Math.PI / 2], side: [0, 0], low: [-0.5, 0.14] };
+const MOVE = 280; // how long moving to a view takes, in ms
+const LONGEST = 32; // that a frame counts for, so that slow ones don't skip the rest of a move
 
 // The color that each material reflects in daylight, from its measured optical constants
 // (refractiveindex.info). All of them are inside glass, where they reflect less than in air.
@@ -72,6 +74,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   let lost = null; // the viewer from before the browser took its context away
   let frame = 0;
   let moveFrame = 0;
+  let going = null; // { view, isFit } of where it is moving to
   let timer = 0;
   let hintTimer = 0;
   let velocity = null;
@@ -95,7 +98,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     if (boxes.length) viewer.add_boxes(i, new Float32Array(boxes), new Uint32Array(colors), detail);
   };
   const height = () => most ** Number(slider.value);
-  const stop = () => { cancelAnimationFrame(moveFrame); moveFrame = 0; };
+  const stop = () => { cancelAnimationFrame(moveFrame); moveFrame = 0; going = null; };
   const draw = () => { if (!frame) frame = requestAnimationFrame(paint); };
   function paint() {
     frame = 0;
@@ -150,29 +153,34 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     if (viewer) action(...values);
     draw();
   };
-  function animateTo(goal, onDone) {
+  function animateTo(goal, onDone = null) {
     stop();
     if (!viewer) return;
     const from = viewer.view();
     const dyaw = Math.atan2(Math.sin(goal[3] - from[3]), Math.cos(goal[3] - from[3]));
     const target = [...goal.slice(0, 3), from[3] + dyaw, goal[4], goal[5]];
-    const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
-    const began = performance.now();
+    const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MOVE;
+    going = { view: target, isFit: onDone !== null };
+    let last = performance.now();
+    let spent = 0;
     const step = (now) => {
       if (!viewer) { moveFrame = 0; return; }
-      const t = ms ? Math.min(1, Math.max(0, now - began) / ms) : 1;
+      spent += Math.min(LONGEST, Math.max(0, now - last));
+      last = now;
+      const t = ms ? Math.min(1, spent / ms) : 1;
       const e = 1 - (1 - t) ** 3;
       if (t < 1) {
         viewer.set_view(...from.map((v, i) => v + (target[i] - v) * e));
         moveFrame = requestAnimationFrame(step);
       } else {
         moveFrame = 0;
+        going = null;
         if (onDone) onDone();
         else viewer.set_view(...target);
       }
       draw();
     };
-    step(began);
+    step(last);
   }
   const stretch = change(() => {
     slider.nextElementSibling.textContent = `${height().toFixed(height() < 9.95 ? 1 : 0)}×`;
@@ -210,8 +218,9 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   // Turn without moving or zooming, unless everything is in view and should stay that way.
   const turnTo = (yaw, pitch) => {
     if (!viewer) return;
-    if (viewer.is_fitted()) lookAt(yaw, pitch);
-    else animateTo([...viewer.view().slice(0, 3), yaw, pitch, viewer.view()[5]]);
+    const [x, y, z, , , distance] = going?.view ?? viewer.view();
+    if (going?.isFit ?? viewer.is_fitted()) lookAt(yaw, pitch);
+    else animateTo([x, y, z, yaw, pitch, distance]);
   };
   const zoomBy = change((factor, x = root.clientWidth / 2, y = root.clientHeight / 2) => viewer.zoom(factor, x, y));
   const animateZoom = (factor, x = root.clientWidth / 2, y = root.clientHeight / 2) => {
@@ -337,7 +346,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   compass.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!viewer) return;
-    const [, , , yaw, pitch] = viewer.view();
+    const [, , , yaw, pitch] = going?.view ?? viewer.view(); // so that quick clicks go on to the next one
     if (Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))) > 0.05) turnTo(0, pitch);
     else if (pitch > VIEWS.top[1] - 0.05) turnTo(...VIEWS.side);
     else if (pitch < 0.05) turnTo(...VIEWS.fit);
