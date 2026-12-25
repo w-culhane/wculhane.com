@@ -15,6 +15,7 @@ const LONGEST = 32; // that a frame counts for, so that slow ones don't skip the
 const SLOW = 24; // ms for each frame that is slow enough to make them less sharp while the view moves
 const SAMPLES = 8; // frames to go by before each change
 const [STEP, LEAST] = [0.8, 0.5]; // how much less sharp that makes them each time, and at most
+const PATIENCE = 4; // changes that could have been, while frames are fast, before it tries sharper ones
 const REST = 150; // ms after it stops until it is sharp again
 
 // The color that each material reflects in daylight, from its measured optical constants
@@ -43,17 +44,31 @@ export function createPacer() {
   let steps = 0; // down from all of the pixels
   let first = 0; // how long frames took before it went down
   let isDone = false; // since fewer pixels didn't help, such as when the browser limits frames to save power
+  let [fast, wait, isTrying] = [0, PATIENCE, false]; // for sharper ones
   let times = [];
   return {
     get part() { return STEP ** steps; },
+    // For when what it draws changes
+    restart() {
+      [steps, first, isDone, times] = [0, 0, false, []];
+      [fast, wait, isTrying] = [0, PATIENCE, false];
+    },
     add(took) {
       if (isDone) return;
       times.push(took);
       if (times.length < SAMPLES) return;
       const pace = times.sort((a, b) => a - b)[SAMPLES / 2];
       times = [];
-      if (pace <= SLOW) {
+      if (pace > SLOW && isTrying) wait *= 2; // so that it doesn't keep going back and forth
+      isTrying = false;
+      fast = pace <= SLOW ? fast + 1 : 0;
+      if (fast) {
         first = 0;
+        if (steps && fast >= wait) {
+          steps -= 1;
+          fast = 0;
+          isTrying = true;
+        }
       } else if (STEP ** (steps + 1) >= LEAST) {
         // Frames wait for the screen, so one step can help without it showing here. Only the last one tells.
         first ||= pace;
@@ -250,6 +265,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   });
   const resize = () => {
     if (!viewer || !root.clientWidth || !root.clientHeight) return;
+    pacer.restart();
     fitCanvas();
     cancelAnimationFrame(frame);
     paint(); // now, since this clears the canvas and the next frame would be too late
@@ -269,6 +285,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   });
   const paintLayers = change(() => {
     const isTrue = isRealistic();
+    pacer.restart();
     viewer.set_reflections(reflections.getAttribute("aria-pressed") !== "false");
     scene.layers.forEach(({ material }, i) => viewer.paint_layer(i, isTrue ? rgb(material) : undefined, isTrue ? SHINE : undefined));
     for (const toggle of toggles) {

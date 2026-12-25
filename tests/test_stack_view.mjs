@@ -219,6 +219,29 @@ test("frames only get less sharp when they are slow and that helps", () => {
   assert.equal(run(() => 33), 1);
 });
 
+test("frames get sharper again once they are fast", () => {
+  const pacer = createPacer();
+  const run = (count, timeOf) => {
+    const parts = [];
+    for (let i = 0; i < count; i += 1) {
+      pacer.add(timeOf(pacer.part));
+      parts.push(pacer.part);
+    }
+    return parts;
+  };
+  assert.ok(run(100, (sharp) => 80 * sharp ** 2).at(-1) < 0.6);
+  assert.equal(run(200, () => 16).at(-1), 1);
+  // It tries sharper ones less and less if they are still slow.
+  const parts = run(4000, (sharp) => 40 * sharp ** 2);
+  assert.ok(parts.filter((part, i) => i && part !== parts[i - 1]).length < 20);
+  // It tries again after a change, even if fewer pixels didn't help before.
+  pacer.restart();
+  assert.equal(run(200, () => 33).at(-1), 1);
+  assert.equal(run(200, (sharp) => 80 * sharp ** 2).at(-1), 1);
+  pacer.restart();
+  assert.ok(run(100, (sharp) => 80 * sharp ** 2).at(-1) < 0.6);
+});
+
 // Show a scene on a pretend screen, where each frame takes some time for how sharp it is.
 function withScreen(costOf, act) {
   const names = ["requestAnimationFrame", "cancelAnimationFrame", "setTimeout", "clearTimeout"];
