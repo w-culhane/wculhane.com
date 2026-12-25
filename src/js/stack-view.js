@@ -266,6 +266,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   const resize = () => {
     if (!viewer || !root.clientWidth || !root.clientHeight) return;
     pacer.restart();
+    sharpness = 1; // since nothing else would make it sharp again if it isn't moving
     fitCanvas();
     cancelAnimationFrame(frame);
     paint(); // now, since this clears the canvas and the next frame would be too late
@@ -485,7 +486,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
     } catch (error) {
       const failed = viewer === before.viewer ? null : viewer;
       ({ scene, title, label, alt, fill, canvas, viewer, lost } = before);
-      draw();
+      resize();
       try {
         failed?.free();
       } catch {

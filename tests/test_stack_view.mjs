@@ -302,3 +302,15 @@ test("a slow view stays less sharp until it stops", () => {
     assert.equal(sizes.at(-1), 1);
   });
 });
+
+test("a view is sharp after it gets its context back", () => {
+  withScreen((sharp) => 60 * sharp ** 2, ({ sizes, move, rest, canvas }) => {
+    move(40);
+    assert.ok(sizes.at(-1) < 1);
+    canvas().dispatch("webglcontextlost");
+    rest(30);
+    canvas().dispatch("webglcontextrestored");
+    rest(30);
+    assert.equal(sizes.at(-1), 1);
+  });
+});
