@@ -441,6 +441,7 @@ class TestCnnDataContracts(unittest.TestCase):
         )
         stacks = extract_gates.read_stacks(def_text, 4000)
         self.assertEqual(stacks["at"], [0])
+        self.assertEqual(stacks["lower"], [])
         self.assertEqual(stacks["kinds"], [{
             "metal2": [[-80, -45, 160, 90]],
             "metal9": [[-50, -25, 100, 50]],
@@ -448,14 +449,21 @@ class TestCnnDataContracts(unittest.TestCase):
             "via9": [[-25, -25, 50, 50]],
         }])
 
-    def test_rtl_has_what_the_3d_view_needs(self) -> None:
-        header = self.headers["rtl"]
-        stacks = header["power"]["stacks"]
-        self.assertEqual(len(stacks["at"]), len(header["power"]["vias"]))
-        self.assertEqual(set(stacks["at"]), set(range(len(stacks["kinds"]))))
-        self.assertTrue(all("via9" in kind for kind in stacks["kinds"]))
-        self.assertTrue(all(1 <= metal <= 10 for *_, metal in header["places"]))
-        self.assertTrue(header["patches"])
+    def test_both_have_what_the_3d_view_needs(self) -> None:
+        for version, header in self.headers.items():
+            with self.subTest(version):
+                power = header["power"]
+                stacks = power["stacks"]
+                self.assertEqual(len(stacks["at"]), len(power["vias"]))
+                lower = {kind for *_, kind in stacks["lower"]}
+                self.assertEqual({*stacks["at"], *lower}, set(range(len(stacks["kinds"]))))
+                self.assertTrue(all("via9" in stacks["kinds"][kind] for kind in stacks["at"]))
+                self.assertFalse(any("via9" in stacks["kinds"][kind] for kind in lower))
+                self.assertEqual(len(power["metals"]), len(power["bars"]))
+                self.assertTrue(all(1 <= metal <= 10 for *_, metal in header["places"]))
+                self.assertTrue(header["patches"])
+        self.assertNotIn("block", self.headers["rtl"])
+        self.assertEqual(len(self.headers["hls"]["block"]), 4)
 
     def test_read_patches_and_pins(self) -> None:
         sim_str = str(SIM)

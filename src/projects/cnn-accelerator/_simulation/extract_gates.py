@@ -26,6 +26,7 @@ from extract_layout import (
     CLOCK_PINS,
     OUTPUT,
     PARTS,
+    RAM,
     read_def,
     read_lef,
     sort_all,
@@ -490,8 +491,9 @@ def is_inside(box, other):
 
 def read_stacks(text, top):
     """What each via in read_power() is on top of, down to the rails, as {"kinds": [{layer: boxes}],
-    "at": the kind of each}. Boxes are in nm from the middle of the via, as in cells.json. Metal that is
-    inside of a rail, ring, or stripe is left out."""
+    "at": the kind of each, "lower": [(x, y, kind)]}. Boxes are in nm from the middle of the via, as in
+    cells.json. Metal that is inside of a rail, ring, or stripe is left out. The lower ones don't go up to
+    Metal 10, and are in µm. Those are beside the RAM, where wires on Metal 5 go over to the other stacks."""
     rules = {}
     numbers = r"((?: -?\d+)+)"
     for name, size, layers, spacing, enclosure, grid in re.findall(
@@ -522,9 +524,8 @@ def read_stacks(text, top):
         for x, y, name in re.findall(r"metal\d+ 0 \+ SHAPE \w+ \( (\S+) (\S+) \) (\S+)", entry):
             stacks[int(x), top - int(y), net].append(name)
 
-    kinds, at = [], []
+    kinds, at, lower = [], [], []
     for (x, y, net), names in sorted(stacks.items()):
-        assert any("via9" in rules[name] for name in names), "a stack that doesn't go up to Metal 10"
         kind = collections.defaultdict(list)
         for name in names:
             for layer, boxes in rules[name].items():
@@ -538,12 +539,16 @@ def read_stacks(text, top):
         kind = {layer: [in_nm(*(n * 1000 / UNITS for n in box)) for box in kind[layer]] for layer in sorted(kind) if kind[layer]}
         if kind not in kinds:
             kinds.append(kind)
-        at.append(kinds.index(kind))
-    return {"kinds": kinds, "at": at}
+        if any("via9" in rules[name] for name in names):
+            at.append(kinds.index(kind))
+        else:
+            lower.append((x / UNITS, y / UNITS, kinds.index(kind)))
+    return {"kinds": kinds, "at": at, "lower": lower}
 
 
 def read_power(path, top, text=None):
-    """The rings and stripes that bring power to the rails, and the vias on them, as boxes in µm.
+    """The rings, stripes, and other wires that bring power to the rails, and the vias to Metal 10, as boxes
+    in µm. "metals" and "nets" are of each wire.
 
     Each via is at the top of a stack that goes down to a rail, which read_stacks() has the rest of.
     """
@@ -568,7 +573,7 @@ def read_power(path, top, text=None):
         c, d = a if x2 == "*" else int(x2), b if y2 == "*" else int(y2)
         across, down = (half, 0) if a == c else (0, half)
         bar = [min(a, c) - across, top - max(b, d) - down, abs(c - a) + 2 * across, abs(d - b) + 2 * down]
-        bar_entries.append((bar, net))
+        bar_entries.append((bar, net, int(layer)))
     for x, y, name in re.findall(r"metal10 0 \+ SHAPE \w+ \( (\S+) (\S+) \) (\S+)", special):
         w, h, gap_x, gap_y, rows, columns = sizes[name]
         for row, column in itertools.product(range(rows), range(columns)):
@@ -576,9 +581,10 @@ def read_power(path, top, text=None):
             vias.append([left, top - int(y) + (row - (rows - 1) / 2) * (h + gap_y) - h / 2, w, h])
     bar_entries.sort()
     return {
-        "bars": [[round(n / UNITS, 4) for n in bar] for bar, _ in bar_entries],
+        "bars": [[round(n / UNITS, 4) for n in bar] for bar, *_ in bar_entries],
         "vias": [[round(n / UNITS, 4) for n in box] for box in sorted(vias)],
-        "nets": [net for _, net in bar_entries],
+        "nets": [net for _, net, _ in bar_entries],
+        "metals": [metal for *_, metal in bar_entries],
     }
 
 
@@ -624,15 +630,17 @@ def pack(version, folder, kinds, via_names):
       (cell since the last one, pin) of each pin; (layer and direction, x and y since the
       last point, length) of each wire; and (type, x and y since the last point) of each via
 
-    Only the RTL version is in 3D, so only it has what just that view needs: the ends of wires that are
-    flush, which are bits 5 and 6 of the layer and direction, patches, the layers of the chip's pins,
-    and what is below the vias for power.
+    Bits 5 and 6 of the layer and direction are for the ends of wires that are flush.
     """
-    is_3d = version == "rtl"
     path = folder / f"{version}.def.gz"
     (width, height), cells, nets = read_def(path)
     top = round(height * UNITS)
     parts, places = sort_all(version, cells, nets)
+    image_ram = [
+        [x, max(0, height - y - RAM[1]), min(RAM[0], width - x), min(RAM[1], height - y)]
+        for kind, x, y, _ in cells.values()
+        if "ram_sync" in kind
+    ]  # x, y, width, and height
     cells = {name: cell for name, cell in cells.items() if cell[0] in kinds}
 
     placed = []
@@ -695,7 +703,7 @@ def pack(version, folder, kinds, via_names):
                 assert a == c or b == d
                 if start > end:
                     flush = flush >> 1 | (flush & 1) << 1
-                wires.append((int(layer) * 2 + (a == c) + is_3d * flush * 32, a, b, c - a + d - b))
+                wires.append((int(layer) * 2 + (a == c) + flush * 32, a, b, c - a + d - b))
             if via and (via, end) not in seen:
                 seen.add((via, end))
                 vias.append((via_names.index(via), *end))
@@ -725,13 +733,14 @@ def pack(version, folder, kinds, via_names):
         "origin": [left / UNITS, upper / UNITS],
         "cells": len(placed),
         "rails": len(rails),
-        "power": read_power(path, top, text=def_text) | ({"stacks": read_stacks(def_text, top)} if is_3d else {}),
-        **({"patches": read_patches(def_text, top)} if is_3d else {}),
+        "power": read_power(path, top, text=def_text) | {"stacks": read_stacks(def_text, top)},
+        "patches": read_patches(def_text, top),
+        **({"block": image_ram[0]} if image_ram else {}),
         **counts,
         "groups": groups,
         "ports": ports,
         "places": [
-            [name, x, y, places.get(name, -1), *([layer] if is_3d else [])]
+            [name, x, y, places.get(name, -1), layer]
             for name, x, y, layer in read_pins(path, top, text=def_text)
         ],
         "ram": [i for i, net in enumerate(ordered) if net[3]],

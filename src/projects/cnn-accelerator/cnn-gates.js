@@ -123,7 +123,8 @@ export async function unpack(file, kinds) {
     groups: groups.map(([part, block, stage, lane]) => ({ part, block, stage, lane })),
     ports: header.ports,
     power: header.power, // the rings and stripes above everything, the vias on them, and what is below those
-    patches: header.patches ?? [], // small pieces of metal on wires
+    patches: header.patches, // small pieces of metal on wires
+    block: header.block ?? null, // the image RAM, as x, y, width, and height
     places: header.places.map(([name, x, y, net, metal]) => ({ name, x, y, net, metal })), // of the pins of the chip
     ram: new Set(header.ram), // the nets that go to the image RAM
     rails: Array.from({ length: header.rails }, () => [next() * WIRE, next() * WIRE, next() * WIRE, next() * WIRE]),
