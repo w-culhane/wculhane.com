@@ -26,22 +26,22 @@ jobs:
         uses: actions/checkout@v7
 
       # The resume flake input (and its resume-template submodule) and the
-      # coursework input are private. RESUME_TOKEN must be a fine-grained PAT
+      # coursework input are private. FLAKE_INPUTS_TOKEN must be a fine-grained PAT
       # with Contents: Read on w-culhane/resume, w-culhane/resume-template, and
       # w-culhane/work-sem-1-fall.
       - name: Configure git auth for private flake inputs
         env:
-          RESUME_TOKEN: ${{ secrets.RESUME_TOKEN }}
+          FLAKE_INPUTS_TOKEN: ${{ secrets.FLAKE_INPUTS_TOKEN }}
         run: |
-          if [ -z "$RESUME_TOKEN" ]; then
-            echo "RESUME_TOKEN secret is not set" >&2
+          if [ -z "$FLAKE_INPUTS_TOKEN" ]; then
+            echo "FLAKE_INPUTS_TOKEN secret is not set" >&2
             exit 1
           fi
           git config --global \
-            "url.https://x-access-token:${RESUME_TOKEN}@github.com/w-culhane/.insteadOf" \
+            "url.https://x-access-token:${FLAKE_INPUTS_TOKEN}@github.com/w-culhane/.insteadOf" \
             "ssh://git@github.com/w-culhane/"
           git config --global --add \
-            "url.https://x-access-token:${RESUME_TOKEN}@github.com/w-culhane/.insteadOf" \
+            "url.https://x-access-token:${FLAKE_INPUTS_TOKEN}@github.com/w-culhane/.insteadOf" \
             "git@github.com:w-culhane/"
 
       - name: Install Nix
