@@ -24,12 +24,12 @@ const RECT_BYTES: i32 = 16;
 const COLOR_BYTES: i32 = 4;
 const SEEN: f32 = 0.7; // how many pixels long details are when they start to fade in
 const AHEAD: f32 = 4.; // how many times farther away than that to have tiles ready
-const BUILDS: usize = 12; // the most tiles to fill in for a frame
+const BUILDS: usize = 60; // the most tiles to fill in for a frame
 const CLEAR: f32 = 4.; // how far it is zoomed in when clear layers are gone. They are all there at half of that.
 const NEAR: f32 = 0.2; // how far out of a clear layer to be for all of it to show, as part of how far away the focus is
 const APART: f32 = 2.; // steps of depth between layers that are at the same height
 const FADED: f32 = 0.75; // how much of the base under everything fades out toward the bottom
-const PREPARED: usize = 4; // the most to fill in ahead at once
+const PREPARED: usize = 20; // the most to fill in ahead at once
 
 type Error = String;
 

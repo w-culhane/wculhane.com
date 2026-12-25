@@ -20,7 +20,7 @@ use camera::Camera;
 use renderer::Renderer;
 use scene::{Kind, Layer, Place};
 
-const TILES: f32 = 16.; // along the longer side
+const TILES: f32 = 28.; // along the longer side
 
 #[wasm_bindgen]
 pub struct Viewer {
