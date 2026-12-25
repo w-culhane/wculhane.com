@@ -3,6 +3,9 @@
 designs.csv has the cycles for 11 images from simulation, the critical path and area
 from Catapult, and the kernels that the output buffer holds. The page's script (designs in
 cnn-steps.js) shows the details of one design at a time.
+
+The CSV is written by hand. Its cycles, critical path, and area are from the table of designs in the
+project's report, in work-sem-3-fall at physical_sys/proj2/report/tex/30-design-evolution.tex.
 """
 
 import csv
