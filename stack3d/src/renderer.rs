@@ -6,6 +6,7 @@
 //!
 //! Crowded layers have a picture from above (sheet.rs), which is drawn instead of their boxes from far away.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 
 use js_sys::Float32Array;
@@ -72,6 +73,15 @@ struct Inside {
     starts: Vec<u32>, // of each layer
 }
 
+/// What the last frame had, without the pictures of heights
+#[derive(Clone, Copy, Default)]
+pub struct Drawn {
+    pub boxes: u32,
+    pub triangles: u32,
+    pub calls: u32,
+    pub sheets: u32,
+}
+
 pub struct Renderer {
     gl: Gl,
     program: WebGlProgram,
@@ -110,6 +120,7 @@ pub struct Renderer {
     inside: [f32; 2], // the lowest and highest z of them, before stretching
     insides: HashMap<usize, Inside>,
     pub stretch: f32,
+    drawn: Cell<Drawn>,
     pub reflects: bool, // the long lights
 }
 
@@ -236,6 +247,7 @@ impl Renderer {
             inside: [0.; 2],
             insides: HashMap::new(),
             stretch: 1.,
+            drawn: Cell::default(),
             reflects: true,
             gl,
         })
@@ -332,6 +344,7 @@ impl Renderer {
     /// Draw a frame. This returns whether some of the detail still has to be filled in, which the
     /// next frame does.
     pub fn draw(&mut self, camera: &Camera, width: i32, height: i32) -> Result<bool, Error> {
+        self.drawn.take();
         let sight = camera.sight();
         let mut tiles = self.close(camera, &sight, 1.);
         let heights = self.place_heights();
@@ -577,6 +590,11 @@ impl Renderer {
         let slices = sheet::slices(height * tall);
         let step = height / slices as f32;
         gl.uniform2f(self.sides.as_ref(), step, batch.width);
+        if !far.is_empty() {
+            let mut drawn = self.drawn.get();
+            drawn.sheets += 1;
+            self.drawn.set(drawn);
+        }
         for slice in (0..slices).rev() {
             gl.uniform1i(self.is_under.as_ref(), i32::from(slice > 0));
             let z = heights[1] - step * slice as f32;
@@ -587,6 +605,7 @@ impl Renderer {
                 // Only the top, which is the last of the faces
                 let count = (to - from) as i32;
                 gl.draw_elements_instanced_with_i32(Gl::TRIANGLES, 6, Gl::UNSIGNED_BYTE, 12, count);
+                self.count(0, 2 * count as u32);
             }
         }
         gl.uniform1i(self.is_sheet.as_ref(), 0);
@@ -806,6 +825,21 @@ impl Renderer {
         if colors.is_some() {
             gl.disable_vertex_attrib_array(1);
         }
+        let corners = if round { ROUND_VERTICES } else { corners };
+        self.count(to - from, corners as u32 / 3 * (to - from));
+    }
+
+    /// Add one call to what this frame has.
+    fn count(&self, boxes: u32, triangles: u32) {
+        let mut drawn = self.drawn.get();
+        drawn.boxes += boxes;
+        drawn.triangles += triangles;
+        drawn.calls += 1;
+        self.drawn.set(drawn);
+    }
+
+    pub fn drawn(&self) -> Drawn {
+        self.drawn.get()
     }
 
     /// The tiles that are close enough to see the inside of, or up to some times farther away, starting

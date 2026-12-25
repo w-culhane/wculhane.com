@@ -321,6 +321,12 @@ impl Viewer {
         self.camera.level()
     }
 
+    /// How many boxes, triangles, draw calls, and layers drawn as pictures the last frame had
+    pub fn stats(&self) -> Vec<u32> {
+        let drawn = self.renderer.drawn();
+        vec![drawn.boxes, drawn.triangles, drawn.calls, drawn.sheets]
+    }
+
     /// Get some of the detail that is near ready ahead of time, and return whether there is more. This
     /// is for between frames.
     pub fn prepare(&mut self) -> Result<bool, JsError> {
