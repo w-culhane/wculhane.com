@@ -99,7 +99,25 @@
         "coursework": "coursework",
         "hls-coursework": "hls-coursework",
         "nixpkgs": "nixpkgs",
-        "resume": "resume"
+        "resume": "resume",
+        "vlsi-project": "vlsi-project"
+      }
+    },
+    "vlsi-project": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798184025,
+        "narHash": "sha256-C6db1ox6zRv7tJr1YNSC8+PbVwu2TmU4SolyYq1jbQ0=",
+        "ref": "refs/heads/tonic",
+        "rev": "66a9134f67b23d8e689b4a92932e58b338c08784",
+        "shallow": true,
+        "type": "git",
+        "url": "ssh://git@github.com/w-culhane/vlsi_project.git"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "ssh://git@github.com/w-culhane/vlsi_project.git"
       }
     }
   },

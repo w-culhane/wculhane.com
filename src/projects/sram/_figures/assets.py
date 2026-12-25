@@ -26,9 +26,9 @@ def load_raw_layout() -> dict:
 
 
 @functools.lru_cache(maxsize=1)
-def load_final_layout() -> dict:
-    # gds.py makes this file.
-    return json.loads((HERE / "layout-final.json").read_text(encoding="utf-8"))
+def load_final_layout(folder: Path) -> dict:
+    # _simulation/gds.py makes this file.
+    return json.loads((folder / "layout-final.json").read_text(encoding="utf-8"))
 
 
 @functools.lru_cache(maxsize=1)
@@ -37,8 +37,8 @@ def get_circuit_boxes() -> dict[str, dict[str, list[int]]]:
 
 
 @functools.lru_cache(maxsize=1)
-def get_final_circuit_boxes() -> dict[str, dict[str, list[int]]]:
-    return circuit_boxes(load_final_layout(), load_meta()["finalCircuits"])
+def get_final_circuit_boxes(folder: Path) -> dict[str, dict[str, list[int]]]:
+    return circuit_boxes(load_final_layout(folder), load_meta()["finalCircuits"])
 
 
 def bounds(boxes: list[list[int]]) -> tuple[int, int, int, int]:
@@ -148,11 +148,11 @@ def sram_data(meta: dict) -> dict:
     return {**layout_data(raw, meta), "circuits": get_circuit_boxes(), "blocks": sram_blocks(raw)}
 
 
-def final_data(meta: dict) -> dict:
+def final_data(meta: dict, folder: Path) -> dict:
     blocks = {name: spec["box"] for name, spec in meta["finalBlocks"].items()}
     return {
-        **layout_data(load_final_layout(), meta),
-        "circuits": get_final_circuit_boxes(),
+        **layout_data(load_final_layout(folder), meta),
+        "circuits": get_final_circuit_boxes(folder),
         "blocks": blocks,
     }
 
@@ -274,12 +274,14 @@ def files(inputs: dict[str, Path]) -> dict[str, bytes]:
 
 def layout_files(inputs: dict[str, Path]) -> dict[str, bytes]:
     """Everything but the pictures of the 3D views, which are made with these"""
+    if "sram" not in inputs:
+        raise ValueError("SRAM layouts require the 'sram' input directory")
     meta = load_meta()
     fonts = inputs.get("fonts")
     font = fonts / "iosevka-curly-slab-regular.woff2" if fonts else None
     sram = sram_data(meta)
     blocks = [{**spec, "box": sram["blocks"][name]} for name, spec in meta["blocks"].items()]
-    final = final_data(meta)
+    final = final_data(meta, inputs["sram"])
     final_blocks = [{**spec, "box": final["blocks"][name]} for name, spec in meta["finalBlocks"].items()]
     return {
         "sram-palette.css": sram_palette_css(meta).encode(),

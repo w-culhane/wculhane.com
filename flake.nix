@@ -20,6 +20,12 @@
       flake = false;
     };
 
+    # The SRAMs' layouts, netlists, and simulated waveforms
+    vlsi-project = {
+      url = "git+ssh://git@github.com/w-culhane/vlsi_project.git?shallow=1";
+      flake = false;
+    };
+
     # The HLS version of the CNN accelerator, with traces of its simulations
     hls-coursework = {
       url = "git+ssh://git@github.com/w-culhane/work-sem-3-fall.git?shallow=1";
@@ -34,6 +40,7 @@
       courses-flowchart,
       resume,
       coursework,
+      vlsi-project,
       hls-coursework,
     }:
     let
@@ -160,6 +167,27 @@
             "$out/transfers.csv"
         '';
 
+      # The redesigned SRAM's layout
+      sramFor =
+        pkgs:
+        pkgs.runCommand "wculhane-sram"
+          {
+            nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.gdstk ])) ];
+          }
+          ''
+            cd ${
+              pkgs.lib.fileset.toSource {
+                root = ./src/projects/sram/_simulation;
+                fileset = pkgs.lib.fileset.unions [
+                  ./src/projects/sram/_simulation/gds.py
+                ];
+              }
+            }
+            mkdir "$out"
+            results=${vlsi-project}/results
+            python3 gds.py "$results"/final/sram_vanilla.{gds,cdl} "$out/layout-final.json"
+          '';
+
       # The 3D viewer, as a script and the WebAssembly that it loads
       stack3dFor =
         pkgs:
@@ -262,11 +290,10 @@
           ./src/projects/sram/_figures/chip-3d.py
           ./src/projects/sram/_figures/circuit.py
           ./src/projects/sram/_figures/layout.json
-          ./src/projects/sram/_figures/layout-final.json
           ./src/projects/sram/_figures/meta.json
           ./src/projects/sram/sram-chip-3d.js
           ./src/projects/sram/sram-layout.js
-        ] "";
+        ] "${sramFor pkgs}";
 
       # The directory that has the sitegen package
       generator = nixpkgs.lib.fileset.toSource {
@@ -302,7 +329,6 @@
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src/projects/cnn-accelerator)
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src/projects/sram)
           ./src/projects/sram/_figures/layout.json
-          ./src/projects/sram/_figures/layout-final.json
           ./src/projects/sram/_figures/meta.json
           ./src/projects/cnn-accelerator/_figures/meta.json
           ./src/projects/cnn-accelerator/_figures/rtl/convolver-stages.svg
@@ -347,6 +373,7 @@
           chip3d = chip3dFor pkgs;
           sram3d = sram3dFor pkgs;
           hls = hlsFor pkgs;
+          sram = sramFor pkgs;
 
           site =
             pkgs.runCommand "wculhane-site"
@@ -364,6 +391,7 @@
                   --input chip3d=${chip3d} \
                   --input sram3d=${sram3d} \
                   --input hls=${hls} \
+                  --input sram=${sram} \
                   --template-dir ${./templates} \
                   --dst "$out" \
                   --base-url "${siteBaseUrl}" \
@@ -381,6 +409,7 @@
             chip3d
             sram3d
             hls
+            sram
             ;
           default = site;
         }
@@ -447,7 +476,7 @@
               }
               ''
                 cd ${jsTestSources}
-                LAYOUTS=${layoutsFor pkgs} node --import ./tests/js_loader.mjs --test tests/test_*.mjs
+                LAYOUTS=${layoutsFor pkgs} SRAM=${sramFor pkgs} node --import ./tests/js_loader.mjs --test tests/test_*.mjs
                 touch "$out"
               '';
 
@@ -483,6 +512,7 @@
           chip3d = chip3dFor pkgs;
           sram3d = sram3dFor pkgs;
           hls = hlsFor pkgs;
+          sram = sramFor pkgs;
 
           serve = pkgs.writeShellApplication {
             name = "serve-site";
@@ -497,6 +527,7 @@
                 --input chip3d=${chip3d} \
                 --input sram3d=${sram3d} \
                 --input hls=${hls} \
+                --input sram=${sram} \
                 --package stack3d=stack3d \
                 --base-url "${siteBaseUrl}" \
                 --site-title "${siteTitle}" \

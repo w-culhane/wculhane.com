@@ -1,4 +1,4 @@
-"""Makes layout-final.json from the redesigned SRAM's GDS and netlist. It needs gdstk, and the build doesn't run it.
+"""Makes layout-final.json from the redesigned SRAM's GDS and netlist. The build runs this. It needs gdstk.
 
     python gds.py sram_vanilla.gds sram_vanilla.cdl layout-final.json
 

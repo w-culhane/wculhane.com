@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Take the pictures that the page shows before the 3D views load: capture.py <stack3d> <output directory>"""
+"""Take the pictures that the page shows before the 3D views load: capture.py <stack3d> <sram> <output directory>"""
 
 import importlib.util
 import sys
@@ -18,10 +18,10 @@ def load(name: str, path: Path) -> ModuleType:
 
 
 if __name__ == "__main__":
-    stack3d, output = map(Path, sys.argv[1:])
+    stack3d, sram, output = map(Path, sys.argv[1:])
     shared = load("capture", HERE.parents[2] / "js/_figures/capture.py")
     folder = "/projects/sram"
-    files = {f"{folder}/{name}": content for name, content in load("sram_assets", HERE / "assets.py").layout_files({}).items()}
+    files = {f"{folder}/{name}": content for name, content in load("sram_assets", HERE / "assets.py").layout_files({"sram": sram}).items()}
     render = load("chip_3d", HERE / "chip-3d.py").render
     for name, layout in (("sram-3d", ""), ("sram-3d-final", "final")):
         attributes = f'class="sram-3d" data-layout="{layout}"' if layout else 'class="sram-3d"'

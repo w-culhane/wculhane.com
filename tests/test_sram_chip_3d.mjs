@@ -1,6 +1,7 @@
 // What the 3D views of the SRAMs give to the viewer, from the real layouts
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { around, levelOf, sceneOf } from "../src/projects/sram/sram-chip-3d.js";
 
@@ -16,9 +17,14 @@ it("covers everything around boxes once", () => {
   all.forEach((one, i) => all.slice(i + 1).forEach((other) => assert.ok(!touches(one, other), `${one} and ${other}`)));
 });
 
-for (const file of ["layout", "layout-final"]) {
-  describe(`3D ${file}`, () => {
-    const raw = JSON.parse(fs.readFileSync(new URL(`../src/projects/sram/_figures/${file}.json`, import.meta.url)));
+const FILES = {
+  original: new URL("../src/projects/sram/_figures/layout.json", import.meta.url),
+  final: path.join(process.env.SRAM, "layout-final.json"),
+};
+
+for (const [name, file] of Object.entries(FILES)) {
+  describe(`3D ${name} layout`, () => {
+    const raw = JSON.parse(fs.readFileSync(file));
     // As layer_paths in assets.py does it
     const path = (boxes) => boxes.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h-${w}z`).join("");
     const layers = raw.layers.map(({ id, name, shapes, ...rest }) => (
