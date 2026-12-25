@@ -29,19 +29,18 @@ export function button(label, action, name) {
 export function createViewerDialog({
   label,
   title = "",
-  actual = false,
   extraActions = [],
   content = [],
   onZoomOut = () => {},
   onZoomIn = () => {},
-  onActual = () => {},
+  onActual = null,
   onFit = () => {},
 }) {
   const percent = el("span", { className: "viewer-zoom" });
   percent.setAttribute("aria-live", "polite");
   const zoomOut = button("\u2212", onZoomOut, "Zoom out");
   const zoomIn = button("+", onZoomIn, "Zoom in");
-  const actualBtn = actual ? button("1:1", onActual) : null;
+  const actualBtn = onActual ? button("1:1", onActual) : null;
   const fit = button("fit", onFit);
   const close = button("close", () => dialog.close());
   const titleEl = el("span", { className: "viewer-dialog-title" }, title);
@@ -75,7 +74,7 @@ export function createViewerDialog({
   });
 
   document.body.append(dialog);
-  return { dialog, titleEl, percent, buttons: { zoomOut, zoomIn, actual: actualBtn, fit, close } };
+  return { dialog, titleEl, percent, buttons: { zoomOut, zoomIn, actual: actualBtn, fit } };
 }
 
 // Shared pointer drag, two-finger pinch, wheel zoom, and keyboard navigation.
@@ -141,7 +140,6 @@ export function bindPanZoom(target, {
         button: dragButton,
         shiftKey: e.shiftKey,
         altKey: e.altKey,
-        pointerType: e.pointerType,
         clientX: now.x,
         clientY: now.y,
       });

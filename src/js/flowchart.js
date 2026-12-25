@@ -82,7 +82,6 @@ function createLightbox() {
 
   const { dialog, titleEl, percent: zoomLabel, buttons } = createViewerDialog({
     label: "Expanded coursework flowchart",
-    actual: true,
     extraActions: [linksEl],
     content: [stage, legendSlot],
     onZoomOut: () => activeViewer?.zoomBy(1 / ZOOM_STEP),

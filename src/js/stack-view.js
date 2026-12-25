@@ -44,7 +44,7 @@ export async function loadStack3d(attempt) {
 //              for groups that aren't there until they are shown
 //   realistic  what is different with the actual materials: a group that shows if there is one, and one that
 //              can't
-//   peel       { levelOf(name), max, labelOf(level) } if the bar has a layer peel slider
+//   peel       { levelOf(name), labelOf(level) } if the bar has a layer peel slider
 //   alt        what it looks like, if that isn't the same as for the picture
 // This returns a function that changes to another { scene, title, label, alt, fill, later }.
 export function showScene(host, { Viewer, nearest, most, start, realistic: actual, peel: peelSpec, ...first }) {

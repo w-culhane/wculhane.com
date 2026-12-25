@@ -311,7 +311,7 @@ describe("src/js/viewer.js", () => {
     target.dispatch("pointermove", { pointerType: "mouse", pointerId: 2, clientX: 40, clientY: 25, shiftKey: false, altKey: true });
     target.dispatch("pointerup", { pointerType: "mouse", pointerId: 2 });
     assert.equal(drags.length, 1);
-    assert.deepEqual(drags[0], { dx: 30, dy: 15, button: 2, shiftKey: false, altKey: true, pointerType: "mouse", clientX: 40, clientY: 25 });
+    assert.deepEqual(drags[0], { dx: 30, dy: 15, button: 2, shiftKey: false, altKey: true, clientX: 40, clientY: 25 });
 
     // Middle-click prevents default (autoscroll) and drags with button: 1.
     let middlePrevented = false;
