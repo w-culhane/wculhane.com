@@ -73,7 +73,7 @@
 @media (scripting: none) {
     .viz .viewer-bar,
     .viz .controls,
-    .viz .compass-3d { display: none; }
+    .viz .chip-3d .compass-3d { display: none; }
 }
 
 .viz .viewer-bar output {
