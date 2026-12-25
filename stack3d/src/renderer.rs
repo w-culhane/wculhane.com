@@ -1,6 +1,7 @@
 //! Draws a scene with WebGL2.
 //!
-//! The camera is always above, so layers are drawn from the lowest to the highest. That way, the
+//! The camera is always above, so solid boxes are drawn from the highest layer to the lowest, which skips
+//! the shading of what is hidden. Then the rest is drawn from the lowest to the highest. That way, the
 //! see-through boxes of things that are thinner than a pixel blend with what is under them.
 
 use std::collections::HashMap;
@@ -26,6 +27,7 @@ const AHEAD: f32 = 4.; // how many times farther away than that to have tiles re
 const BUILDS: usize = 12; // the most tiles to fill in for a frame
 const CLEAR: f32 = 4.; // how far it is zoomed in when clear layers are gone. They are all there at half of that.
 const NEAR: f32 = 0.2; // how far out of a clear layer to be for all of it to show, as part of how far away the focus is
+const APART: f32 = 2.; // steps of depth between layers that are at the same height
 const FADED: f32 = 0.75; // how much of the base under everything fades out toward the bottom
 const PREPARED: usize = 4; // the most to fill in ahead at once
 
@@ -41,6 +43,16 @@ struct Batch {
     thinnest: f32,
     /// Tiles are left out where this length is too small to see. 0 is for never.
     detail: f32,
+}
+
+/// How to draw some boxes
+#[derive(Clone, Copy, PartialEq)]
+struct How {
+    /// Nothing under them shows through, so they can be drawn before that.
+    opaque: bool,
+    /// They hide what is behind them.
+    solid: bool,
+    round: bool,
 }
 
 /// The inside of what is repeated in one tile
@@ -147,6 +159,7 @@ impl Renderer {
         gl.bind_buffer(Gl::ELEMENT_ARRAY_BUFFER, Some(&corners));
         gl.buffer_data_with_u8_array(Gl::ELEMENT_ARRAY_BUFFER, &CORNERS, Gl::STATIC_DRAW);
         gl.enable(Gl::DEPTH_TEST);
+        gl.enable(Gl::POLYGON_OFFSET_FILL);
         gl.enable(Gl::BLEND);
         gl.blend_func(Gl::ONE, Gl::ONE_MINUS_SRC_ALPHA);
         gl.clear_color(0., 0., 0., 1.);
@@ -303,17 +316,27 @@ impl Renderer {
         let (cut, low) = (self.ends()[0], self.low());
         let mut ground = Bounds::EMPTY;
         ground.add(&flip([0., 0., self.extent[0], self.extent[1]]));
-        for layer in order {
+        // Where boxes on two layers are at the same depth, the lower layer shows.
+        let put_back = |place: usize| gl.polygon_offset(0., APART * place as f32);
+        gl.disable(Gl::BLEND);
+        for (place, &layer) in order.iter().enumerate().rev() {
+            put_back(place);
+            let Layer { visible, clear, .. } = self.layers[layer];
+            if visible && !clear {
+                self.start_layer(layer, 0., exposure, [cut, low]);
+                self.draw_batches(layer, true, camera, &matrix);
+            }
+        }
+        gl.enable(Gl::BLEND);
+        for (place, layer) in order.into_iter().enumerate() {
+            put_back(place);
             let Layer {
                 bottom,
                 top,
-                color,
-                paint,
                 shine,
                 visible,
                 clear,
                 round,
-                base,
                 ..
             } = self.layers[layer];
             // It is in front of everything, so it doesn't need the depth either.
@@ -332,35 +355,8 @@ impl Renderer {
             if clear {
                 gl.disable(Gl::DEPTH_TEST);
             }
-            gl.uniform1f(self.clear.as_ref(), fade);
-            let whole = if base { cut + FADED * (low - cut) } else { cut };
-            gl.uniform2f(self.fade.as_ref(), cut, whole);
-            gl.uniform2f(
-                self.span.as_ref(),
-                bottom * self.stretch,
-                top * self.stretch,
-            );
-            let mut color = paint.unwrap_or(color);
-            if shine > 0. {
-                color = linear(color);
-                let [low, high] = [bottom, top].map(|z| exposure * light(&self.layers, z));
-                // What hides everything under it is as wide as the scene, so its sides are in the open.
-                let sides = if self.layers[layer].cover < FLOOR {
-                    [low, high]
-                } else {
-                    [exposure; 2]
-                };
-                gl.uniform3f(self.light.as_ref(), sides[0], sides[1], high);
-            }
-            gl.uniform1f(self.shine.as_ref(), shine);
-            let [r, g, b] = color;
-            gl.vertex_attrib3f(1, r, g, b);
-            for batch in self.batches.iter().filter(|batch| batch.layer == layer) {
-                gl.uniform1f(self.size.as_ref(), batch.detail);
-                let colors = batch.colors.as_ref().filter(|_| paint.is_none());
-                self.draw_batch(batch, colors, camera, &matrix);
-            }
-            gl.depth_mask(true);
+            self.start_layer(layer, fade, exposure, [cut, low]);
+            self.draw_batches(layer, false, camera, &matrix);
             gl.uniform1f(self.size.as_ref(), self.detail);
             for tile in &tiles {
                 let inside = &self.insides[tile];
@@ -378,6 +374,56 @@ impl Renderer {
             }
         }
         Ok(unfinished)
+    }
+
+    /// Set what is the same for everything on a layer. `clear` is how much to show of one that is clear, or
+    /// 0, and `ends` are the lowest z of anything that is shown and of anything on the base.
+    fn start_layer(&self, layer: usize, clear: f32, exposure: f32, [cut, low]: [f32; 2]) {
+        let gl = &self.gl;
+        let Layer {
+            bottom,
+            top,
+            color,
+            paint,
+            shine,
+            base,
+            cover,
+            ..
+        } = self.layers[layer];
+        gl.uniform1f(self.clear.as_ref(), clear);
+        let whole = if base { cut + FADED * (low - cut) } else { cut };
+        gl.uniform2f(self.fade.as_ref(), cut, whole);
+        gl.uniform2f(
+            self.span.as_ref(),
+            bottom * self.stretch,
+            top * self.stretch,
+        );
+        let mut color = paint.unwrap_or(color);
+        if shine > 0. {
+            color = linear(color);
+            let [low, high] = [bottom, top].map(|z| exposure * light(&self.layers, z));
+            // What hides everything under it is as wide as the scene, so its sides are in the open.
+            let sides = if cover < FLOOR {
+                [low, high]
+            } else {
+                [exposure; 2]
+            };
+            gl.uniform3f(self.light.as_ref(), sides[0], sides[1], high);
+        }
+        gl.uniform1f(self.shine.as_ref(), shine);
+        let [r, g, b] = color;
+        gl.vertex_attrib3f(1, r, g, b);
+    }
+
+    /// Draw the boxes on a layer that nothing shows through, or the rest of them.
+    fn draw_batches(&self, layer: usize, opaque: bool, camera: &Camera, matrix: &Mat4) {
+        for batch in self.batches.iter().filter(|batch| batch.layer == layer) {
+            self.gl.uniform1f(self.size.as_ref(), batch.detail);
+            let paint = self.layers[layer].paint;
+            let colors = batch.colors.as_ref().filter(|_| paint.is_none());
+            self.draw_batch(batch, colors, opaque, camera, matrix);
+        }
+        self.gl.depth_mask(true);
     }
 
     /// The layers in the order to draw them, from the lowest and with the clear ones last
@@ -507,20 +553,26 @@ impl Renderer {
         &self,
         batch: &Batch,
         colors: Option<&WebGlBuffer>,
+        opaque: bool,
         camera: &Camera,
         matrix: &Mat4,
     ) {
         // Tiles that are next to each other in the buffer are drawn together. What is thinner than a
         // pixel adds up where it overlaps, so it doesn't hide anything on its layer.
         let Layer {
-            bottom, top, round, ..
+            bottom,
+            top,
+            round,
+            clear,
+            base,
+            ..
         } = self.layers[batch.layer];
         let heights = [bottom, top].map(|z| z * self.stretch);
-        let mut run: Option<(u32, u32, [bool; 2])> = None;
-        let finish = |run: Option<(u32, u32, [bool; 2])>| {
-            if let Some((from, to, [solid, round])) = run {
-                self.gl.depth_mask(solid);
-                self.draw_run(&batch.rects, colors, from, to, round);
+        let mut run: Option<(u32, u32, How)> = None;
+        let finish = |run: Option<(u32, u32, How)>| {
+            if let Some((from, to, how)) = run {
+                self.gl.depth_mask(how.solid);
+                self.draw_run(&batch.rects, colors, from, to, how.round);
             }
         };
         for (tile, ends) in batch.starts.windows(2).enumerate() {
@@ -530,12 +582,20 @@ impl Renderer {
             let bounds = &batch.bounds[tile];
             let state = camera
                 .sees(matrix, bounds, heights)
-                .then(|| camera.pixel() * camera.distance_to(bounds, heights))
-                .filter(|pixel| batch.detail == 0. || batch.detail > SEEN * pixel)
-                .map(|pixel| {
-                    let round = round && batch.thinnest > ROUND * pixel;
-                    [batch.thinnest > pixel, round]
-                });
+                .then(|| camera.distance_to(bounds, heights))
+                .filter(|away| batch.detail == 0. || batch.detail > SEEN * camera.pixel() * away)
+                .map(|away| {
+                    let pixel = camera.pixel() * away;
+                    // The farthest part of it can still be thin, or be fading in.
+                    let most = camera.pixel() * (away + bounds.across(heights));
+                    let whole = batch.detail == 0. || batch.detail > 2. * SEEN * most;
+                    How {
+                        opaque: !clear && !base && whole && batch.thinnest > most,
+                        solid: batch.thinnest > pixel,
+                        round: round && batch.thinnest > ROUND * pixel,
+                    }
+                })
+                .filter(|how| how.opaque == opaque);
             run = match (run, state) {
                 (Some((from, _, how)), Some(now)) if how == now => Some((from, ends[1], how)),
                 (before, now) => {

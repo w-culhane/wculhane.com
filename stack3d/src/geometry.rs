@@ -62,6 +62,12 @@ impl Bounds {
         self.min[0] > self.max[0]
     }
 
+    /// How long it is from one corner to the opposite one, between the lowest and highest z of it
+    pub fn across(&self, [low, high]: [f32; 2]) -> f32 {
+        let [x, y] = std::array::from_fn(|i| self.max[i] - self.min[i]);
+        (x * x + y * y + (high - low).powi(2)).sqrt()
+    }
+
     pub fn add(&mut self, r: &Rect) {
         for axis in 0..2 {
             self.min[axis] = self.min[axis].min(r[axis]);
