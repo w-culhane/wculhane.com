@@ -110,7 +110,10 @@ def files(inputs: dict[str, Path]) -> dict[str, bytes]:
         "cnn-input.webp": webp(photo.resize((720, 720), Image.Resampling.LANCZOS), 80),
         "cnn-output.webp": webp(convolve(photo), 88),
         "cnn-layouts.webp": webp(layouts(meta, source)),
-        "cnn-chip-3d.webp": webp(Image.open(inputs["chip3d"] / "chip-3d.png").convert("RGB"), 80),
+        **{
+            f"cnn-chip-3d-{size}.webp": webp(Image.open(inputs["chip3d"] / f"chip-3d-{size}.png").convert("RGB"), 80)
+            for size in ("1x", "2x", "phone")
+        },
         "cnn-colors.js": colors_js(meta, source).encode(),
         "cnn-steps.json": (inputs["sim"] / "cnn-steps.json").read_bytes(),
         **data_files({

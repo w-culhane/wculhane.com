@@ -19,4 +19,4 @@ def render(load_plugin: Callable, layout: str = "") -> str:
     name = f"sram-3d-{layout}" if layout else "sram-3d"
     about = "The redesigned SRAM" if layout else "The SRAM"
     alt = f"{about}'s layout at an angle, with four layers of wires stacked above the transistors."
-    return load_plugin(CONTROLS)["render"](f"/projects/sram/{name}.webp", alt, GROUPS, len(METALS), VERSIONS if layout else None, layout)
+    return load_plugin(CONTROLS)["render"](f"/projects/sram/{name}", alt, GROUPS, len(METALS), VERSIONS if layout else None, layout)

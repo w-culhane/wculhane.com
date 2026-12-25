@@ -32,7 +32,10 @@ def render(
         switch = f'<span class="versions-3d">\n{switch}\n</span>\n'
     top = metals + 1  # after the transistors and contacts
     return f"""<div class="chip chip-3d">
-<img src="{picture}" width="1200" height="750" loading="lazy" alt="{alt}">
+<picture>
+<source media="(max-width: 40em)" srcset="{picture}-phone.webp" width="341" height="212">
+<img src="{picture}-1x.webp" srcset="{picture}-2x.webp 2x" width="606" height="378" loading="lazy" alt="{alt}">
+</picture>
 </div>
 <div class="viewer-bar">
 {button('data-action="expand"', "expand")}

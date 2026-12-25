@@ -266,7 +266,8 @@ def webp(path: Path) -> bytes:
 def files(inputs: dict[str, Path]) -> dict[str, bytes]:
     if "sram3d" not in inputs:
         raise ValueError("SRAM assets require the 'sram3d' input directory")
-    pictures = {f"{name}.webp": webp(inputs["sram3d"] / f"{name}.png") for name in ("sram-3d", "sram-3d-final")}
+    names = [f"{view}-{size}" for view in ("sram-3d", "sram-3d-final") for size in ("1x", "2x", "phone")]
+    pictures = {f"{name}.webp": webp(inputs["sram3d"] / f"{name}.png") for name in names}
     return {**pictures, **layout_files(inputs)}
 
 

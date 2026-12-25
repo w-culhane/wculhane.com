@@ -19,7 +19,7 @@ Pushing to `tonic` deploys the site to GitHub Pages.
       `files()` in `assets.py` makes image, palette, metadata, and data files that pages load,
       which go in the project's folder on the site. The names of the CNN accelerator's data files
       have a hash of what is in them, so browsers don't mix old and new ones.
-      `capture.py` runs the 3D view in a headless browser to take the picture that the page shows
+      `capture.py` runs the 3D view in a headless browser to take the pictures that the page shows
       before it loads. `nix build .#chip3d` and `nix build .#sram3d` make only the pictures.
     - `_simulation/`: scripts that make the data for the figures, which the build runs. For the CNN
       accelerator, `simulate.py` is for the RTL. The others are for the layouts, and write to

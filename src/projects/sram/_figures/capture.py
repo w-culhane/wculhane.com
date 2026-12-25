@@ -16,5 +16,4 @@ if __name__ == "__main__":
     render = shared.load("chip_3d", HERE / "chip-3d.py").render
     for name, layout in (("sram-3d", ""), ("sram-3d-final", "final")):
         attributes = f'class="sram-3d" data-layout="{layout}"' if layout else 'class="sram-3d"'
-        picture = shared.capture(stack3d, f"{folder}/sram-chip-3d.js", attributes, render(run_path, layout), files)
-        (output / f"{name}.png").write_bytes(picture)
+        shared.capture(output, name, stack3d, f"{folder}/sram-chip-3d.js", attributes, render(run_path, layout), files)

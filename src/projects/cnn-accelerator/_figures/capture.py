@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Take the picture that the page shows before the 3D view loads: capture.py <stack3d> <layouts> <output directory>"""
+"""Take the pictures that the page shows before the 3D view loads: capture.py <stack3d> <layouts> <output directory>"""
 
 import sys
 from pathlib import Path
@@ -16,7 +16,6 @@ if __name__ == "__main__":
     files = {"cnn-colors.js": cnn.colors_js(cnn.load_meta(), layouts).encode(), **cnn.data_files(data)}
     folder = "/projects/cnn-accelerator"
     figure = shared.load("chip_3d", HERE / "chip-3d.py").render(run_path)
-    picture = shared.capture(
-        stack3d, f"{folder}/cnn-chip-3d.js", 'id="cnn-chip-3d"', figure, {f"{folder}/{name}": content for name, content in files.items()}
+    shared.capture(
+        output, "chip-3d", stack3d, f"{folder}/cnn-chip-3d.js", 'id="cnn-chip-3d"', figure, {f"{folder}/{name}": content for name, content in files.items()}
     )
-    (output / "chip-3d.png").write_bytes(picture)

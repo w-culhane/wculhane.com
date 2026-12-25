@@ -19,5 +19,5 @@ VERSIONS = {"rtl": "RTL", "hls": "HLS"}
 
 
 def render(load_plugin: Callable) -> str:
-    picture = "/projects/cnn-accelerator/cnn-chip-3d.webp"
+    picture = "/projects/cnn-accelerator/cnn-chip-3d"
     return load_plugin(CONTROLS)["render"](picture, ALT, GROUPS, METALS, VERSIONS, "rtl")
