@@ -41,7 +41,8 @@ Pushing to `tonic` deploys the site to GitHub Pages.
   with heights, boxes on them, and shapes that repeat, and doesn't know what they are from. Layers
   with thousands of long boxes are drawn as flat pictures from far away, to be fast enough on
   laptops. A project's own script gives it those, as `cnn-chip-3d.js` and `sram-chip-3d.js` do, and
-  `src/js/stack-view.js` handles the controls.
+  `src/js/stack-view.js` handles the controls. Shift+D, or `?debug` in a page's address, shows how
+  fast its 3D views are (`stack-debug.js`).
   `wasm-bindgen` has to be the same version in `Cargo.toml` and `flake.nix`.
 - `sitegen/`: the code that builds the site. It also fills in the other placeholders: `courses:`
   (with settings in the page's frontmatter), `resume:`, `player:`, and `video:`.

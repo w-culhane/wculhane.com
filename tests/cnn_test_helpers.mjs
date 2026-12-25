@@ -469,6 +469,7 @@ globalThis.document = {
   createElement: makeNode,
   createElementNS: (_ns, tag) => makeNode(tag),
   querySelectorAll: () => [],
+  removeEventListener() {},
   addEventListener(type, fn) {
     docListeners.set(type, [...(docListeners.get(type) ?? []), fn]);
   },

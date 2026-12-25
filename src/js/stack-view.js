@@ -132,6 +132,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   let restTimer = 0;
   let sharpness = 1; // of the canvas now, as createPacer() has it
   let tick = 0;
+  let debug = null; // what shows how fast it is, if it is on
   const pacer = createPacer();
 
   let canvas = makeCanvas();
@@ -163,12 +164,13 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
       setSharpness(pacer.part);
       clearTimeout(restTimer);
     }
-    const isUnfinished = viewer.draw();
+    const isUnfinished = debug ? debug.draw(viewer, canvas, sharpness) : viewer.draw();
     cancelAnimationFrame(tick);
     // The browser is ready for another frame later if this one is slow. Ones that also get something ready don't count.
     if (now !== undefined && !isUnfinished) {
       tick = requestAnimationFrame((next) => {
         pacer.add(next - now);
+        debug?.add(next - now);
         if (sharpness < 1) restTimer = setTimeout(sharpen, REST); // from here, since a slow frame can take longer than that
       });
     }
@@ -364,6 +366,26 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
     throw error;
   }
   root.replaceChildren(canvas, overlay, compass, scrollHint);
+  let isDebugging = false;
+  async function setDebugging(isOn) {
+    isDebugging = isOn;
+    if (!isOn) {
+      debug?.destroy();
+      debug = null;
+      return;
+    }
+    const { createDebug } = await import("./stack-debug.js");
+    if (!isDebugging || debug) return; // it changed in the meantime
+    debug = createDebug(root);
+    draw();
+  }
+  const onDebugKey = (e) => {
+    if (e.key !== "D" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target?.matches?.("input:not([type=range]), textarea, select, [contenteditable]")) return;
+    setDebugging(!isDebugging).catch(console.error);
+  };
+  document.addEventListener("keydown", onDebugKey);
+  if (new URLSearchParams(globalThis.location?.search).has("debug")) setDebugging(true).catch(console.error);
   root.classList.add("pannable");
   root.setAttribute("tabindex", "0");
   const syncToggles = () => {
@@ -523,6 +545,8 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
 
   return {
     destroy() {
+      document.removeEventListener("keydown", onDebugKey);
+      setDebugging(false);
       cancelAnimationFrame(frame);
       cancelAnimationFrame(tick);
       frame = 0;
