@@ -214,7 +214,10 @@
                   ./src/projects/cnn-accelerator/_figures/meta.json
                   ./src/projects/cnn-accelerator/cnn-chip-3d.js
                   ./src/projects/cnn-accelerator/cnn-gates.js
+                  ./src/projects/cnn-accelerator/cnn-gates-gl.js
+                  ./src/projects/cnn-accelerator/cnn-gates-worker.js
                   ./src/projects/cnn-accelerator/cnn-rulers.js
+                  ./src/projects/cnn-accelerator/cnn-shades.js
                 ];
               }
             }/projects/cnn-accelerator/_figures/capture.py ${stack3dFor pkgs} ${layoutsFor pkgs} "$out/chip-3d.png"

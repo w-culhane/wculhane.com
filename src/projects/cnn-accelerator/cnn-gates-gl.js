@@ -287,7 +287,8 @@ export function createGl(canvas, library) {
   const loaded = new WeakMap();
   function load(chip, { stripes, rest, restVias }) {
     if (loaded.has(chip)) return loaded.get(chip);
-    const { wires, vias, cells, across, tiles, wireFirst, viaFirst } = pack(chip, viaRuns.length);
+    const { wires, vias, cells, across, tiles, wireFirst, viaFirst } = chip.packed ?? pack(chip, viaRuns.length);
+    chip.packed = null; // The graphics card has it now.
     const boxes = (list, holes = []) => ({
       count: list.length + holes.length,
       buffer: buffer(new Float32Array([list, holes].flatMap((some, isHole) => some.flatMap(([x, y, w, h]) => [x, y, x + w, y + h, isHole])))),

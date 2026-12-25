@@ -9,6 +9,7 @@ const WIRE = 0.0025; // units of the wires
 export const WIDTHS = [0.065, 0.07, 0.07, 0.14, 0.14, 0.14, 0.4, 0.4, 0.8, 0.8]; // of wires on each metal
 const BIN = 8; // size of the squares that wires are sorted into
 const CLOCK_PINS = ["CK", "RN", "SN"];
+const PATIENCE = 10000; // ms that a worker has to read a layout, which takes one about 0.2 s on a desktop
 
 const loaded = new Map();
 export function resetCache() {
@@ -37,12 +38,48 @@ export const loadLibrary = () => once("cnn-cells.json", async (r) => {
 });
 
 export const loadChip = (version) => once(`cnn-${version}.bin`, async (r) => {
-  const [{ kinds }, data] = await Promise.all([
-    loadLibrary(),
-    new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(),
-  ]);
-  return unpack(new Uint8Array(data), kinds);
+  const reader = startReader(); // while the file downloads
+  try {
+    const [{ kinds, vias }, file] = await Promise.all([loadLibrary(), r.arrayBuffer()]);
+    const needed = kinds.map(({ width, register }) => ({ width, register }));
+    const chip = (await reader?.read({ file, kinds: needed, viaKinds: vias.length })) ?? (await unpack(file, kinds));
+    return finish(chip, kinds);
+  } finally {
+    reader?.stop();
+  }
 });
+
+// cnn-gates-worker.js, or null if there can't be one. It reads null if it fails or doesn't answer.
+function startReader() {
+  let worker;
+  try {
+    worker = new Worker(new URL("./cnn-gates-worker.js", import.meta.url), { type: "module" });
+  } catch {
+    return null; // Some browsers don't have workers or don't allow them.
+  }
+  let timer = 0;
+  let settle;
+  const answer = new Promise((resolve) => { settle = resolve; });
+  worker.onmessage = ({ data }) => settle(data);
+  worker.onerror = () => settle(null);
+  worker.onmessageerror = () => settle(null);
+  return {
+    read(message) {
+      // A script that doesn't finish downloading, or a worker that the browser ended, has no event.
+      timer = setTimeout(settle, PATIENCE, null);
+      try {
+        worker.postMessage(message);
+      } catch {
+        settle(null);
+      }
+      return answer;
+    },
+    stop() {
+      clearTimeout(timer);
+      worker.terminate();
+    },
+  };
+}
 
 export const loadAdders = () => once("cnn-adders.json", (r) => r.json());
 
@@ -57,8 +94,10 @@ export const loadStates = () => once("cnn-states.json", async (r) => {
   return each(versions, (machines) => each(machines, (states) => each(states, cellsOf)));
 });
 
+// Read the file of a layout. This is only data, so that a worker can send it, and finish() adds the rest.
 // The numbers are in the order that pack() in extract_gates.py describes.
-function unpack(bytes, kinds) {
+export async function unpack(file, kinds) {
+  const bytes = new Uint8Array(await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   const start = 4 + new DataView(bytes.buffer).getUint32(0, true);
   const header = JSON.parse(new TextDecoder().decode(bytes.subarray(4, start)));
   const { cells: count, nets, pins, wires, vias, origin, groups, signals } = header;
@@ -80,7 +119,7 @@ function unpack(bytes, kinds) {
   };
 
   const chip = {
-    kinds, count, signals, size: header.size, origin,
+    count, signals, size: header.size, origin,
     groups: groups.map(([part, block, stage, lane]) => ({ part, block, stage, lane })),
     ports: header.ports,
     power: header.power, // the rings and stripes above everything, the vias on them, and what is below those
@@ -162,13 +201,22 @@ function unpack(bytes, kinds) {
     chip.firstWire[net + 1] = wire;
     chip.firstVia[net + 1] = via;
   }
-  chip.pinsOf = index(count, pins, (add) => { for (let i = 0; i < pins; i += 1) add(chip.pinCell[i], i); });
+  chip.cellPins = index(count, pins, (add) => { for (let i = 0; i < pins; i += 1) add(chip.pinCell[i], i); });
   chip.across = Math.ceil(chip.size[0] / BIN);
+  return chip;
+}
+
+function finish(chip, kinds) {
+  chip.kinds = kinds;
+  chip.pinsOf = listsOf(chip.cellPins);
   // Only the 2D canvas needs these, so they aren't made until then.
   chip.wiresIn = lazily(() => wireIndex(chip));
-  chip.viasIn = lazily(() => index(chip.across * Math.ceil(chip.size[1] / BIN), vias, (add) => {
-    for (let i = 0; i < vias; i += 1) add(binAt(chip.via.y[i], chip.size[1]) * chip.across + binAt(chip.via.x[i], chip.size[0]), i);
-  }));
+  chip.viasIn = lazily(() => {
+    const { x, y } = chip.via;
+    return listsOf(index(chip.across * Math.ceil(chip.size[1] / BIN), x.length, (add) => {
+      for (let i = 0; i < x.length; i += 1) add(binAt(y[i], chip.size[1]) * chip.across + binAt(x[i], chip.size[0]), i);
+    }));
+  });
   return chip;
 }
 
@@ -189,8 +237,9 @@ function index(keys, total, each) {
   const items = new Int32Array(total || first[keys]);
   const filled = first.slice();
   each((key, item) => { items[filled[key]++] = item; });
-  return (key) => items.subarray(first[key], first[key + 1]);
+  return { first, items };
 }
+const listsOf = ({ first, items }) => (key) => items.subarray(first[key], first[key + 1]);
 
 // The wires in each square that are on Metal 1, 2, 3, or everything above that as 4. This is like index(),
 // but without a function call for each wire, which takes over twice as long.
