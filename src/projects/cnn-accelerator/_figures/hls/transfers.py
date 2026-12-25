@@ -1,6 +1,6 @@
 """Timeline of the first image in the HLS accelerator, until its last kernel is written.
 
-transfers.csv has the DMA transfers from a Verilog simulation of the SoC, in cycles.
+transfers.csv has the DMA transfers from a Verilog simulation of the SoC on 11 images, in cycles.
 The DMA controller first reads everything from the source (including any wait for it) and
 then writes it to the destination.
 """
@@ -12,6 +12,7 @@ LEFT, RIGHT, HEIGHT = 114, 436, 16
 ROWS = {"memory → DMA": 8, "DMA → accelerator": 30, "compute": 52, "accelerator → DMA": 74, "DMA → memory": 96}
 SEND = 30  # cycles to read one kernel's results from the accelerator
 COMPUTE = 315  # cycles to compute one kernel
+KERNELS = 8
 LABEL = (
     "Timeline of one image. Reading it from memory takes about half of the time, and moving "
     "it into the accelerator is much shorter. The accelerator then computes the eight "
@@ -20,12 +21,17 @@ LABEL = (
 )
 
 
-def render() -> str:
-    with Path(__file__).with_suffix(".csv").open(encoding="utf-8") as file:
-        transfers = [(r["kind"], *(float(r[k]) for k in ("start", "read", "write"))) for r in csv.DictReader(file)]
-    loads = [(start, start + read, start + read + write) for kind, start, read, write in transfers if kind != "results"]
+def render(inputs: dict[str, Path]) -> str:
+    if "hls" not in inputs:
+        raise ValueError("HLS transfers figure requires the 'hls' input directory")
+    with (inputs["hls"] / "transfers.csv").open(encoding="utf-8") as file:
+        rows = [(r["kind"], *(float(r[k]) for k in ("start", "read", "write"))) for r in csv.DictReader(file)]
+    # "out" is the results of a kernel. The others are images ("in-X") and kernels ("in-W").
+    last = [i for i, (kind, *_) in enumerate(rows) if kind == "out"][KERNELS - 1]
+    transfers = rows[: last + 1]
+    loads = [(start, start + read, start + read + write) for kind, start, read, write in transfers if kind != "out"]
     # The accelerator sends its results once it has computed them, and then starts the next kernel.
-    results = [(start + read - SEND, start + read, start + read + write) for kind, start, read, write in transfers if kind == "results"]
+    results = [(start + read - SEND, start + read, start + read + write) for kind, start, read, write in transfers if kind == "out"]
     computes = [results[0][0] - COMPUTE] + [sent for _, sent, _ in results]
     begin, end = loads[0][0], results[-1][2]
 

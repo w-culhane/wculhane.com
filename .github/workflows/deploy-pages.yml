@@ -25,10 +25,10 @@ jobs:
       - name: Check out the site
         uses: actions/checkout@v7
 
-      # The resume flake input (and its resume-template submodule) and the
-      # coursework input are private. FLAKE_INPUTS_TOKEN must be a fine-grained PAT
-      # with Contents: Read on w-culhane/resume, w-culhane/resume-template, and
-      # w-culhane/work-sem-1-fall.
+      # Some of the flake inputs are private. FLAKE_INPUTS_TOKEN must be a
+      # fine-grained PAT with Contents: Read on these w-culhane repositories:
+      # resume, resume-template (a submodule of resume), work-sem-1-fall,
+      # and work-sem-3-fall.
       - name: Configure git auth for private flake inputs
         env:
           FLAKE_INPUTS_TOKEN: ${{ secrets.FLAKE_INPUTS_TOKEN }}

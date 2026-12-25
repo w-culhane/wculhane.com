@@ -19,6 +19,12 @@
       url = "git+ssh://git@github.com/w-culhane/work-sem-1-fall.git?shallow=1";
       flake = false;
     };
+
+    # The HLS version of the CNN accelerator, with traces of its simulations
+    hls-coursework = {
+      url = "git+ssh://git@github.com/w-culhane/work-sem-3-fall.git?shallow=1";
+      flake = false;
+    };
   };
 
   outputs =
@@ -28,6 +34,7 @@
       courses-flowchart,
       resume,
       coursework,
+      hls-coursework,
     }:
     let
       systems = [
@@ -143,6 +150,14 @@
           python3 extract_states.py "$source" &
           python3 extract_adders.py "$source"
           wait $!
+        '';
+
+      # Only the data that the figures of the HLS version use
+      hlsFor =
+        pkgs:
+        pkgs.runCommand "wculhane-cnn-hls" { } ''
+          install -Dm644 ${hls-coursework}/physical_sys/proj2/report/data/timing-ff6c05f/trace/vsim_n11.csv \
+            "$out/transfers.csv"
         '';
 
       # The 3D viewer, as a script and the WebAssembly that it loads
@@ -331,6 +346,7 @@
           stack3d = stack3dFor pkgs;
           chip3d = chip3dFor pkgs;
           sram3d = sram3dFor pkgs;
+          hls = hlsFor pkgs;
 
           site =
             pkgs.runCommand "wculhane-site"
@@ -347,6 +363,7 @@
                   --input stack3d=${stack3d} \
                   --input chip3d=${chip3d} \
                   --input sram3d=${sram3d} \
+                  --input hls=${hls} \
                   --template-dir ${./templates} \
                   --dst "$out" \
                   --base-url "${siteBaseUrl}" \
@@ -363,6 +380,7 @@
             stack3d
             chip3d
             sram3d
+            hls
             ;
           default = site;
         }
@@ -464,6 +482,7 @@
           stack3d = stack3dFor pkgs;
           chip3d = chip3dFor pkgs;
           sram3d = sram3dFor pkgs;
+          hls = hlsFor pkgs;
 
           serve = pkgs.writeShellApplication {
             name = "serve-site";
@@ -477,6 +496,7 @@
                 --input stack3d=${stack3d} \
                 --input chip3d=${chip3d} \
                 --input sram3d=${sram3d} \
+                --input hls=${hls} \
                 --package stack3d=stack3d \
                 --base-url "${siteBaseUrl}" \
                 --site-title "${siteTitle}" \
