@@ -17,13 +17,10 @@ it("covers everything around boxes once", () => {
   all.forEach((one, i) => all.slice(i + 1).forEach((other) => assert.ok(!touches(one, other), `${one} and ${other}`)));
 });
 
-const FILES = {
-  original: new URL("../src/projects/sram/_figures/layout.json", import.meta.url),
-  final: path.join(process.env.SRAM, "layout-final.json"),
-};
+for (const name of ["layout", "layout-final"]) {
+  const file = path.join(process.env.SRAM, `${name}.json`);
 
-for (const [name, file] of Object.entries(FILES)) {
-  describe(`3D ${name} layout`, () => {
+  describe(`3D ${name}`, () => {
     const raw = JSON.parse(fs.readFileSync(file));
     // As layer_paths in assets.py does it
     const path = (boxes) => boxes.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h-${w}z`).join("");

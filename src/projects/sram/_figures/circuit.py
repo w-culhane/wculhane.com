@@ -22,7 +22,7 @@ def render(part: str, caption: str, inputs: dict[str, Path], load_plugin: Callab
     if part not in circuits:
         raise ValueError(f"Unknown SRAM circuit: {part!r}")
     spec = circuits[part]
-    boxes = assets["get_final_circuit_boxes"](inputs["sram"]) if final else assets["get_circuit_boxes"]()
+    boxes = assets["get_final_circuit_boxes" if final else "get_circuit_boxes"](inputs["sram"])
     chip = " ".join(str(v) for v in boxes[part]["box"])
     return f"""<figure class="viz circuit" data-part="{part}"{' data-layout="final"' if final else ""}>
 <div class="linked">

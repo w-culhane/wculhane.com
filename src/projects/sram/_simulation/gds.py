@@ -1,6 +1,7 @@
-"""Makes layout-final.json from the redesigned SRAM's GDS and netlist. The build runs this. It needs gdstk.
+"""Makes the data for a layout from its GDS and netlist. The build runs this. It needs gdstk.
 
-    python gds.py sram_vanilla.gds sram_vanilla.cdl layout-final.json
+    python gds.py original sram_vanilla.gds sram_vanilla.cdl layout.json
+    python gds.py final sram_vanilla.gds sram_vanilla.cdl layout-final.json
 
 The wires are traced through the layout and matched to the netlist, which gives them their names.
 """
@@ -13,6 +14,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import gdstk
+from designs import DESIGNS, Design, Device
 
 # GDS layer numbers in FreePDK3
 RAIL, ACTIVE, GATE, GATE_CUT = 0, 3, 4, 5
@@ -27,123 +29,16 @@ METALS = {
     "m3": ("Metal 3", 18, [17]),
 }
 SCALE = 2000  # 0.5 nm units from microns
+NARROWEST = 22  # of the wires on any layer, in those units
 CONDUCTORS = {"bpr": RAIL, **{name: layer for name, (_, layer, _) in METALS.items()}}
 # The two layers that each kind of via joins
 VIAS = {1: ("bpr", "contact"), 10: ("contact", "m0"), 11: ("gate", "m0"), 13: ("m0", "m1"), 15: ("m1", "m2"), 17: ("m2", "m3")}
 
 type Box = tuple[int, int, int, int]
-# Its type, gate, and the two ends of its channel. Transistors in parallel count as one.
-type Device = tuple[str, str | int, tuple]
-
-# Netlist names, and what the page calls them. The first that matches is used. The copy in the
-# schematics has no place after its name.
-CELL = r"XI0/XI(\d+)/"
-RENAMES = [
-    (r"gnd!", "GND"),
-    (r"vdd!", "VDD"),
-    (r"CKB", "CLKnSA"),
-    (r"AR0Q", "AR0q"),
-    (r"WBLB(\d)", r"WBLn\1"),
-    (r"(RBLn|WWL|RWL)<(\d)>", r"\1\2"),
-    (r"net100", "RD0"),
-    (r"net104", "RD1"),
-    (r"XI7/ARn", "ARn0"),
-    (r"XI2/AWb(\d)", r"AWn\1"),
-    (r"XI1/ARb(\d)", r"ARn\1"),
-    (r"XI2/WEN", "WENBn"),
-    (r"XI2/x(\d)", r"WWLn\1"),
-    (r"XI1/x(\d)", r"RWLn\1"),
-    (r"XI2/([abc])(\d)", r"WWL\2mid\1"),
-    (r"XI1/([ab])(\d)", r"RWL\2mid\1"),
-    (r"XI37/an", "AWn0"),
-    (r"XI37/dn(\d)", r"DWn\1"),
-    (r"XI37/s(\d)", r"sel\1"),
-    (r"XI37/s(\d)p(\d)", r"sel\1mid\2"),
-    (r"XI37/mb(\d)", r"WBLn\1low"),
-    (r"XI37/m(\d)", r"WBL\1low"),
-    (r"XI40/(\w+)", r"AL\1"),
-    (r"XI35/(\w+)", r"SA\1"),
-    (r"XI36/(\w+)", r"SA\1@1"),
-    (CELL + "net30", "stack@{}"),
-    (CELL + "(Qn?)", r"\2@{}"),
-]
-
-# The transistors in each schematic: type, gate, and the ends of the channel
-INPUTS = ["AW1", "AW2", "AW3", "WENBn"]
-STACK = ["WWLn7", "WWL7mida", "WWL7midb", "WWL7midc", "GND"]
-
-
-def nand(key: str, data: str, out: str) -> dict[str, list[Device]]:
-    return {
-        f"{key}PA": [("p", data, ("VDD", out))],
-        f"{key}PB": [("p", "sel0", ("VDD", out))],
-        f"{key}T": [("n", "sel0", (out, f"{out}low"))],
-        f"{key}B": [("n", data, ("GND", f"{out}low"))],
-    }
-
-
-def nor(key: str, data: str, other: str, out: str, between: str) -> dict[str, list[Device]]:
-    return {
-        f"{key}PA": [("p", data, ("VDD", between))],
-        f"{key}PB": [("p", other, (between, out))],
-        f"{key}NA": [("n", data, ("GND", out))],
-        f"{key}NB": [("n", other, ("GND", out))],
-    }
-
-
-NOR_LATCH = {**nor("q", "SAoa", "SAqn", "DR0", "SAs1"), **nor("n", "SAob", "DR0", "SAqn", "SAs2")}
-
-CIRCUITS: dict[str, dict[str, list[Device]]] = {
-    "nand_decoder": {
-        **{f"P{i}": [("p", name, ("VDD", "WWLn7"))] for i, name in enumerate(INPUTS)},
-        **{f"N{i}": [("n", name, (STACK[i], STACK[i + 1]))] for i, name in enumerate(INPUTS)},
-        "INV": [("p", "WWLn7", ("VDD", "WWL7")), ("n", "WWLn7", ("GND", "WWL7"))],
-    },
-    "sense_amp": {
-        "TAIL": [("p", "CLKnSA", ("VDD", "SAt"))],
-        "IN": [("p", "RD0", ("SAt", "SAxa"))],
-        "REF0": [("p", "GND", ("SAt", "SAr1"))],
-        "REF1": [("p", "GND", ("SAr1", "SAr2"))],
-        "REF2": [("p", "GND", ("SAr2", "SAxb"))],
-        "PA": [("p", "SAob", ("SAxa", "SAoa"))],
-        "PB": [("p", "SAoa", ("SAxb", "SAob"))],
-        "NA": [("n", "SAob", ("GND", "SAoa"))],
-        "NB": [("n", "SAoa", ("GND", "SAob"))],
-        "RXA": [("n", "CLKnSA", ("GND", "SAxa"))],
-        "RA": [("n", "CLKnSA", ("GND", "SAoa"))],
-        "RXB": [("n", "CLKnSA", ("GND", "SAxb"))],
-        "RB": [("n", "CLKnSA", ("GND", "SAob"))],
-        "LATCH": [device for devices in NOR_LATCH.values() for device in devices],
-    },
-    "nor_latch": NOR_LATCH,
-    "write_driver": {**nand("n", "DW0", "WBLn0"), **nand("t", "DWn0", "WBL0")},
-    "read_path": {
-        "PRE": [("p", "CLKn", ("VDD", "RBLn0"))],
-        "INV": [("p", "RBLn0", ("VDD", "RBL0")), ("n", "RBLn0", ("GND", "RBL0"))],
-        "MUX0": [("n", "ARn0", ("RBL0", "RD0"))],
-        "MUX2": [("n", "AR0q", ("RBL2", "RD0"))],
-    },
-    # These have no schematic, and only say where to label the wires.
-    "cell": {"all": [("n", "WWL0", ("Qn", "WBLn0")), ("n", "WWL0", ("Q", "WBL0")), ("p", "Qn", ("Q", "VDD")), ("n", "RWL0", ("RBLn0", "stack"))]},
-    "read_decoder": {"all": [("p", "AR1", ("RWLn7", "VDD")), ("n", "AR3", ("GND", "RWL7midb")), ("n", "RWLn7", ("GND", "RWL7"))]},
-}
 
 
 def combine(a: list, b: list, how: str) -> list:
     return gdstk.boolean(a, b, how, precision=1e-5)
-
-
-# The wires to label in the layout of each
-LABELS = {
-    "nand_decoder": [*INPUTS, "WWLn7", "WWL7"],
-    "sense_amp": ["CLKnSA", "RD0", "SAoa", "SAob", "DR0"],
-    "nor_latch": ["SAoa", "SAob", "SAqn", "DR0"],
-    "write_driver": ["DW0", "DWn0", "sel0", "WBLn0", "WBL0"],
-    "read_path": ["CLKn", "RBLn0", "RBL0", "ARn0", "RD0"],
-    # Only in the viewer
-    "cell": ["WWL0", "RWL0", "WBL0", "WBLn0", "RBLn0", "Q", "Qn"],
-    "read_decoder": ["AR1", "AR2", "AR3", "RWLn7", "RWL7"],
-}
 
 
 def rects(shapes: list) -> list[list[int]]:
@@ -154,9 +49,27 @@ def rects(shapes: list) -> list[list[int]]:
         for low, high in itertools.pairwise(levels):
             for part in combine([shape], [gdstk.rectangle((-99, low), (99, high))], "and"):
                 (left, _), (right, _) = part.bounding_box()
-                box = (low, left, high - low, right - left)
-                out.add(tuple(round(v * SCALE) for v in box))
-    return [list(box) for box in sorted(out)]
+                ends = [left, right]
+                if part.area() < (high - low) * (right - left) - 1e-9:
+                    # Pieces with a gap between them can come out as one polygon, joined by a line.
+                    ends = sorted({round(x, 5) for x in part.points[:, 0]})
+                for start, end in itertools.pairwise(ends):
+                    if len(ends) == 2 or part.contain(((start + end) / 2, (low + high) / 2)):
+                        out.add(tuple(round(v * SCALE) for v in (low, start, high - low, end - start)))
+    return [list(box) for box in sorted({widen(box, out) for box in out})]
+
+
+def widen(box: Box, others: set[Box]) -> Box:
+    """A sliver, such as from a small jog in a wire, extended over the boxes beside it.
+
+    The 3D viewer can't tell what is in front on a layer that has something thinner than a pixel.
+    """
+    x, y, w, h = box
+    if w >= NARROWEST:
+        return box
+    beside = [(a, c) for a, b, c, d in others if b <= y and b + d >= y + h and (a + c == x or a == x + w)]
+    left = min([x, *(a for a, _ in beside)])
+    return left, y, max([x + w, *(a + c for a, c in beside)]) - left, h
 
 
 def overlap(a: Box, b: Box) -> bool:
@@ -195,10 +108,13 @@ class Wires:
         return [i for i in self.on[name] if overlap(self.shapes[i][1], box)]
 
 
-def extract(on: dict[int, list], gates: list, fins: dict[str, list]) -> tuple[Wires, dict[Device, list[Box]]]:
-    """The nets, and the transistors with the places where their gates cross fins."""
+def extract(on: dict[int, list], gates: list, lines: list, fins: dict[str, list]) -> tuple[Wires, dict[Device, list[Box]]]:
+    """The nets, and the transistors with the places where their gates cross fins.
+
+    The lines are the gates as they are drawn, which can be longer.
+    """
     layers = {name: rects(on[layer]) for name, layer in CONDUCTORS.items()}
-    layers["gate"] = rects(gates)
+    layers["gate"] = rects(lines)
     # Dummy gates cut the fins too.
     channels = {kind: rects(combine(shapes, on[GATE], "not")) for kind, shapes in fins.items()}
     wires = Wires({**layers, **channels})
@@ -325,20 +241,40 @@ def match(layout: list[Device], netlist: list[Device], pins: dict[int, str]) -> 
     return names
 
 
-def page_name(name: str) -> str:
-    for pattern, new in RENAMES:
+def swap(devices: list[Device], between: str) -> list[Device]:
+    """The netlist with the gates exchanged in each pair of transistors that has one of these nets between them."""
+    pairs = defaultdict(list)
+    for i, (_, _, ends) in enumerate(devices):
+        for net in ends:
+            if re.fullmatch(between, net):
+                pairs[net].append(i)
+    out = list(devices)
+    for a, b in pairs.values():
+        (kind, gate_a, ends_a), (_, gate_b, ends_b) = devices[a], devices[b]
+        out[a], out[b] = (kind, gate_b, ends_a), (kind, gate_a, ends_b)
+    return out
+
+
+def page_name(name: str, renames: list[tuple[str, str]]) -> str:
+    for pattern, new in renames:
         if found := re.fullmatch(pattern, name):
             cell = int(found[1]) if new.endswith("{}") else 0
             return found.expand(new).format(f"{cell // 4} {cell % 4}").removesuffix("@0 0")
     return name
 
 
-def place_labels(nets: dict, vias: dict[str, list[Box]], devs: dict[str, dict[str, list[Box]]]) -> dict:
+def place_labels(wanted_labels: dict[str, list], nets: dict, vias: dict[str, list[Box]], devs: dict[str, dict[str, list[Box]]]) -> dict:
     """Where to write the names of the wires, each on the top layer there: name, x, y, vertical."""
     order = ["contact", "gate", *list(METALS)[1:]]
     shapes = {layer: [box for net in nets.values() for box in net.get(layer, [])] for layer in order}
     labels: dict[str, list] = {}
-    for part, wanted in LABELS.items():
+    for part, wanted in wanted_labels.items():
+        if not isinstance(wanted[0], str):
+            for name, x, y, _ in wanted:
+                if not any(overlap((x - 1, y - 1, 2, 2), box) for boxes in nets[name].values() for box in boxes):
+                    raise ValueError(f"The label for {name} in {part} isn't on it")
+            labels[part] = [[name, x, y, int(vertical)] for name, x, y, vertical in wanted]
+            continue
         # MUX2 is in another column, outside the picture.
         boxes = [box for key, found in devs[part].items() if key != "MUX2" for box in found]
         left, top = min(x for x, _, _, _ in boxes) - 45, min(y for _, y, _, _ in boxes) - 45
@@ -372,7 +308,33 @@ def place_labels(nets: dict, vias: dict[str, list[Box]], devs: dict[str, dict[st
     return labels
 
 
-def convert(gds: Path, cdl: Path) -> dict:
+def join_rows(boxes: list[Box]) -> list[Box]:
+    """One box for each row, over everything in it"""
+    rows: dict[tuple[int, int], list[Box]] = defaultdict(list)
+    for box in boxes:
+        rows[box[1], box[3]].append(box)
+    joined = []
+    for (y, h), row in sorted(rows.items()):
+        left, right = min(x for x, _, _, _ in row), max(x + w for x, _, w, _ in row)
+        joined.append((left, y, right - left, h))
+    return joined
+
+
+def places(cell: gdstk.Cell, wanted: str) -> list[gdstk.Polygon]:
+    """The bounding box of each copy of a cell inside this one. Views of it can have a suffix."""
+    found = []
+    for reference in cell.references:
+        if reference.cell.name.partition("_layout")[0] == wanted:
+            found.append(gdstk.rectangle(*reference.bounding_box()))
+            continue
+        for box in places(reference.cell, wanted):
+            if reference.x_reflection:
+                box.mirror((1, 0))
+            found.append(box.rotate(reference.rotation).translate(reference.origin))
+    return found
+
+
+def convert(gds: Path, cdl: Path, design: Design) -> dict:
     top = next(cell for cell in gdstk.read_gds(gds).cells if cell.name == "sram_vanilla")
     (left, low), (right, high) = top.bounding_box()
     on: dict[int, list] = {}
@@ -385,6 +347,10 @@ def convert(gds: Path, cdl: Path) -> dict:
     for piece in combine(on[GATE], on[GATE_CUT] + on[BREAK], "not"):
         (gates if combine([piece], on[GATE_CONTACT], "and") else dummies).append(piece)
     dummies += combine(combine(on[GATE], on[BREAK], "and"), on[GATE_CUT], "not")
+    lines = gates
+    if design.whole_gates:
+        lines = [piece for piece in combine(on[GATE], on[GATE_CUT], "not") if combine([piece], on[GATE_CONTACT], "and")]
+        dummies = combine(dummies, lines, "not")
 
     layers = [
         {"id": "bpr", "name": "Power rails", "shapes": rects(on[RAIL])},
@@ -393,7 +359,7 @@ def convert(gds: Path, cdl: Path) -> dict:
         {
             "id": "gate",
             "name": "Gates",
-            "shapes": rects(gates),
+            "shapes": rects(lines),
             "dummy": rects(dummies),
             "nmos": [[x, y + 6, w, h - 12] for x, y, w, h in rects(combine(gates, fins["n"], "and"))],
             "pmos": [[x, y + 6, w, h - 12] for x, y, w, h in rects(combine(gates, fins["p"], "and"))],
@@ -404,13 +370,14 @@ def convert(gds: Path, cdl: Path) -> dict:
         holes = [[round(x + w / 2) - 7, round(y + h / 2) - 7, 14, 14] for via in vias for x, y, w, h in rects(on[via])]
         layers.append({"id": name, "name": title, "shapes": rects(on[metal]), "vias": holes})
 
-    wires, found = extract(on, gates, fins)
+    wires, found = extract(on, gates, lines, fins)
     pins = {}
     for label in top.get_labels(depth=0):
         x, y = round((label.origin[1] - low) * SCALE), round((label.origin[0] - left) * SCALE)
         layer = next(name for name, number in CONDUCTORS.items() if number == label.layer)
         pins[wires.net(wires.under(layer, (x - 1, y - 1, 2, 2))[0])] = label.text
-    names = {net: page_name(name) for net, name in match(list(found), read_netlist(cdl), pins).items()}
+    netlist = swap(read_netlist(cdl), design.swapped)
+    names = {net: page_name(name, design.renames) for net, name in match(list(found), netlist, pins).items()}
 
     nets: dict[str, dict[str, list[Box]]] = defaultdict(lambda: defaultdict(list))
     for i, (layer, box) in enumerate(wires.shapes):
@@ -423,25 +390,39 @@ def convert(gds: Path, cdl: Path) -> dict:
         # The fins of one gate as one box, with some of the channel on each side of the gate
         merged: list[Box] = []
         for x, y, w, h in sorted(boxes, key=lambda box: (box[1], box[0])):
-            if merged and merged[-1][1] == y - 23 and x - merged[-1][0] - merged[-1][2] < 100:
-                merged[-1] = (merged[-1][0], y - 23, x + w - merged[-1][0], h + 46)
+            if merged and merged[-1][1] == y - 23 and x - merged[-1][0] - merged[-1][2] + design.margin < 100:
+                merged[-1] = (merged[-1][0], y - 23, x + w + design.margin - merged[-1][0], h + 46)
             else:
-                merged.append((x, y - 23, w, h + 46))
-        placed[kind, names[gate], tuple(sorted(names[end] for end in ends))] = merged
+                merged.append((x - design.margin, y - 23, w + 2 * design.margin, h + 46))
+        placed.setdefault((kind, names[gate], tuple(sorted(names[end] for end in ends))), []).extend(merged)
     devs = {
         part: {
             key: [box for kind, gate, ends in devices for box in placed[kind, gate, tuple(sorted(ends))]]
             for key, devices in circuit.items()
         }
-        for part, circuit in CIRCUITS.items()
+        for part, circuit in design.circuits.items()
     }
+    for part in design.rows:
+        for key, boxes in devs[part].items():
+            devs[part][key] = join_rows(boxes)
 
     width, height = round((high - low) * SCALE), round((right - left) * SCALE)
     vias = {layer["id"]: layer.get("vias", []) for layer in layers}
-    labels = place_labels(nets, vias, devs)
-    return {"w": width, "h": height, "layers": layers, "devs": devs, "nets": dict(sorted(nets.items())), "labels": labels}
+    labels = place_labels(design.labels, nets, vias, devs)
+    data = {"w": width, "h": height, "layers": layers, "devs": devs, "nets": dict(sorted(nets.items())), "labels": labels}
+
+    def boxes_of(cell: str) -> list[list[int]]:
+        return [box for shape in places(top, cell) for box in rects([shape.translate(-left, -low)])]
+
+    if design.parts:
+        data["parts"] = {part: sorted(boxes_of(part)) for part in design.parts}
+    if design.bit_cell:
+        # Word line 0 is on the right, and column 0 is at the top.
+        cells = sorted(boxes_of(design.bit_cell), key=lambda box: (-box[0], box[1]))
+        data["cells"] = [list(row) for _, row in itertools.groupby(cells, key=lambda box: box[0])]
+    return data
 
 
 if __name__ == "__main__":
-    gds, cdl, out = map(Path, sys.argv[1:])
-    out.write_text(json.dumps(convert(gds, cdl), separators=(",", ":")) + "\n", encoding="utf-8")
+    gds, cdl, out = map(Path, sys.argv[2:])
+    out.write_text(json.dumps(convert(gds, cdl, DESIGNS[sys.argv[1]]), separators=(",", ":")) + "\n", encoding="utf-8")

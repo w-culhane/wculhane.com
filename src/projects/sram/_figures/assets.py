@@ -18,22 +18,20 @@ def load_meta() -> dict:
     return json.loads((HERE / "meta.json").read_text(encoding="utf-8"))
 
 
+# _simulation/gds.py makes the layouts. Their shapes are [x, y, width, height] in units of 0.5 nm.
 @functools.lru_cache(maxsize=1)
-def load_raw_layout() -> dict:
-    # This file is the only copy, since the scripts that made it from the GDS are gone. Its shapes
-    # are [x, y, width, height] in units of 0.5 nm.
-    return json.loads((HERE / "layout.json").read_text(encoding="utf-8"))
+def load_original_layout(folder: Path) -> dict:
+    return json.loads((folder / "layout.json").read_text(encoding="utf-8"))
 
 
 @functools.lru_cache(maxsize=1)
 def load_final_layout(folder: Path) -> dict:
-    # _simulation/gds.py makes this file.
     return json.loads((folder / "layout-final.json").read_text(encoding="utf-8"))
 
 
 @functools.lru_cache(maxsize=1)
-def get_circuit_boxes() -> dict[str, dict[str, list[int]]]:
-    return circuit_boxes(load_raw_layout(), load_meta()["circuits"])
+def get_circuit_boxes(folder: Path) -> dict[str, dict[str, list[int]]]:
+    return circuit_boxes(load_original_layout(folder), load_meta()["circuits"])
 
 
 @functools.lru_cache(maxsize=1)
@@ -143,9 +141,9 @@ def layout_data(raw: dict, meta: dict) -> dict:
     return {**raw, "layers": layer_paths(raw["layers"]), "devs": devs, "nets": nets}
 
 
-def sram_data(meta: dict) -> dict:
-    raw = load_raw_layout()
-    return {**layout_data(raw, meta), "circuits": get_circuit_boxes(), "blocks": sram_blocks(raw)}
+def sram_data(meta: dict, folder: Path) -> dict:
+    raw = load_original_layout(folder)
+    return {**layout_data(raw, meta), "circuits": get_circuit_boxes(folder), "blocks": sram_blocks(raw)}
 
 
 def final_data(meta: dict, folder: Path) -> dict:
@@ -279,7 +277,7 @@ def layout_files(inputs: dict[str, Path]) -> dict[str, bytes]:
     meta = load_meta()
     fonts = inputs.get("fonts")
     font = fonts / "iosevka-curly-slab-regular.woff2" if fonts else None
-    sram = sram_data(meta)
+    sram = sram_data(meta, inputs["sram"])
     blocks = [{**spec, "box": sram["blocks"][name]} for name, spec in meta["blocks"].items()]
     final = final_data(meta, inputs["sram"])
     final_blocks = [{**spec, "box": final["blocks"][name]} for name, spec in meta["finalBlocks"].items()]

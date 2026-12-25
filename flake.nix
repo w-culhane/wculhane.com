@@ -167,7 +167,7 @@
             "$out/transfers.csv"
         '';
 
-      # The redesigned SRAM's layout, and the simulated waveforms of both
+      # The layouts of the original and redesigned SRAMs, and their simulated waveforms
       sramFor =
         pkgs:
         pkgs.runCommand "wculhane-sram"
@@ -179,6 +179,7 @@
               pkgs.lib.fileset.toSource {
                 root = ./src/projects/sram/_simulation;
                 fileset = pkgs.lib.fileset.unions [
+                  ./src/projects/sram/_simulation/designs.py
                   ./src/projects/sram/_simulation/gds.py
                   ./src/projects/sram/_simulation/waveforms.py
                 ];
@@ -186,7 +187,8 @@
             }
             mkdir "$out"
             results=${vlsi-project}/results
-            python3 gds.py "$results"/final/sram_vanilla.{gds,cdl} "$out/layout-final.json"
+            python3 gds.py original "$results"/submitted/sram_vanilla.{gds,cdl} "$out/layout.json"
+            python3 gds.py final "$results"/final/sram_vanilla.{gds,cdl} "$out/layout-final.json"
             python3 waveforms.py "$results"/{submitted,final}/timing.tr0.gz "$out/waveforms.json"
           '';
 
@@ -291,7 +293,6 @@
           ./src/projects/sram/_figures/capture.py
           ./src/projects/sram/_figures/chip-3d.py
           ./src/projects/sram/_figures/circuit.py
-          ./src/projects/sram/_figures/layout.json
           ./src/projects/sram/_figures/meta.json
           ./src/projects/sram/sram-chip-3d.js
           ./src/projects/sram/sram-layout.js
@@ -330,7 +331,6 @@
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src/js)
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src/projects/cnn-accelerator)
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "js") ./src/projects/sram)
-          ./src/projects/sram/_figures/layout.json
           ./src/projects/sram/_figures/meta.json
           ./src/projects/cnn-accelerator/_figures/meta.json
           ./src/projects/cnn-accelerator/_figures/rtl/convolver-stages.svg
