@@ -23,7 +23,8 @@ export async function loadStack3d(attempt) {
 //   scene      { width, height, layers }. The layers have { group, bottom, top, color, boxes }, and can have
 //              { colors, detail, isClear, isRound, material, only }. Boxes are flat lists of x, y, width, and
 //              height. A layer with more than one group only shows when all of them do, or when the last one is
-//              soloed. One with `only` is just for the actual materials (true) or the colors (false).
+//              soloed. One without a group always shows. One with `only` is just for the actual materials
+//              (true) or the colors (false).
 //   title, label   for the expanded view
 //   nearest    that the view gets to the ground
 //   most, start    how much taller than it actually is it can be, and is at first
@@ -188,7 +189,7 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
     if (peel && peelSpec) peel.nextElementSibling.textContent = peelSpec.labelOf(top);
     scene.layers.forEach(({ name, group, only }, i) => {
       const groups = [group].flat();
-      const isOn = solo ? groups.at(-1) === solo.group : !groups.some((part) => hidden.has(part));
+      const isOn = solo && group ? groups.at(-1) === solo.group : !groups.some((part) => hidden.has(part));
       const isShown = isOn && (!peelSpec || peelSpec.levelOf(name) <= top);
       viewer.show_layer(i, isShown && (only ?? isRealistic()) === isRealistic());
     });
