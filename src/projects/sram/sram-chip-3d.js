@@ -100,7 +100,7 @@ async function prepare(version) {
 
 async function show(host, attempt) {
   const [Viewer, first] = await Promise.all([loadStack3d(attempt), prepare(host.dataset.layout)]);
-  showScene(host, { ...first, Viewer, nearest: NEAREST, levelOf, lowest: 0, getVersion: prepare });
+  await showScene(host, { ...first, Viewer, nearest: NEAREST, levelOf, lowest: 0, getVersion: prepare });
 }
 
 const hosts = typeof document === "undefined" ? [] : document.querySelectorAll(".sram-3d");

@@ -23,6 +23,18 @@ const REST = 150; // ms after it stops until it is sharp again
 
 export const rgb = hexInt;
 
+const BUSY = 8; // ms to work for before letting the page respond
+
+// A function that waits for the page to respond to anything new, if it has been a while since it last could
+function createPause() {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < BUSY) return;
+    await (globalThis.scheduler?.yield?.() ?? new Promise((resolve) => { setTimeout(resolve); }));
+    since = performance.now();
+  };
+}
+
 // Some browsers remember that a script failed, so each try has its own address for it.
 export async function loadStack3d(attempt) {
   const { default: init, Viewer } = await import(`/js/stack3d.js${attempt ? `?try=${attempt}` : ""}`);
@@ -85,14 +97,14 @@ export function createPacer() {
 //              just for the actual materials (true) or the colors (false).
 //   title, label   for the expanded view
 //   nearest    that the view gets to the ground
-//   fill       adds anything else to a new viewer
+//   fill       adds anything else to a new viewer, and can wait for the function that it also gets between steps
 //   levelOf    a function for how far up a layer is by its name, for the slider: 0 for the transistors, 1 for the
 //              contacts, and then the metals
 //   lowest     the number of the lowest metal
 //   alt        what it looks like, if that isn't the same as for the picture
 //   getVersion an async function that gets the { scene, title, label, alt, fill } of a version, if there are
 //              buttons for them
-export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, ...first }) {
+export async function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, ...first }) {
   let { scene, title, label, alt, fill } = first;
   const root = host.querySelector(".chip");
   const bar = host.querySelector(".viewer-bar");
@@ -124,8 +136,11 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   let debug = null; // what shows how fast it is, if it is on
   const pacer = createPacer();
 
-  let canvas = makeCanvas();
-  function makeCanvas() {
+  let isGone = false;
+  let builds = 0; // that replaced the viewer or will, so that an older one doesn't
+
+  let canvas = makeCanvas(alt);
+  function makeCanvas(alt) {
     const made = el("canvas", {});
     made.setAttribute("role", "img");
     made.setAttribute("aria-label", alt ?? pictured);
@@ -135,13 +150,9 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
       lost = viewer ?? lost;
       viewer = null;
     });
-    made.addEventListener("webglcontextrestored", () => { if (made === canvas) build(); });
+    made.addEventListener("webglcontextrestored", () => { if (made === canvas) rebuild().catch(console.error); });
     return made;
   }
-  const addBoxes = (i) => {
-    const { boxes, colors = [], detail = 0 } = scene.layers[i];
-    if (boxes.length) viewer.add_boxes(i, new Float32Array(boxes), new Uint32Array(colors), detail);
-  };
   const height = () => MOST ** Number(slider.value);
   const stop = () => { cancelAnimationFrame(moveFrame); moveFrame = 0; going = null; };
   const draw = () => { if (!frame) frame = requestAnimationFrame(paint); };
@@ -308,19 +319,40 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
     animateTo(viewer.zoom_view(factor, x, y));
   };
 
-  function build() {
+  // Make a viewer for a scene. This takes a while, so the page can respond in between, and nothing uses it until it is done.
+  async function build(canvas, { scene, fill }) {
+    const pause = createPause();
     const sheet = matchMedia("(pointer: coarse)").matches ? 1024 : 2048; // less memory on phones
     const count = scene.layers.reduce((sum, { boxes }) => sum + boxes.length / 4, 0);
     const isSmooth = devicePixelRatio < DENSE || count < CROWDED;
-    viewer = new Viewer(canvas, scene.width, scene.height, nearest, isSmooth, sheet);
-    for (const { bottom, top, color } of scene.layers) viewer.add_layer(bottom, top, rgb(color));
-    scene.layers.forEach((layer, i) => {
-      if (layer.isClear) viewer.clear_layer(i);
-      else if (!layer.group) viewer.base_layer(i);
-      if (layer.isRound) viewer.round_layer(i);
-      addBoxes(i);
-    });
-    fill?.(viewer);
+    const made = new Viewer(canvas, scene.width, scene.height, nearest, isSmooth, sheet);
+    try {
+      for (const { bottom, top, color } of scene.layers) made.add_layer(bottom, top, rgb(color));
+      for (const [i, { isClear, group, isRound, boxes, colors = [], detail = 0 }] of scene.layers.entries()) {
+        if (isClear) made.clear_layer(i);
+        else if (!group) made.base_layer(i);
+        if (isRound) made.round_layer(i);
+        if (boxes.length) made.add_boxes(i, new Float32Array(boxes), new Uint32Array(colors), detail);
+        await pause();
+      }
+      await fill?.(made, pause);
+      await pause();
+    } catch (error) {
+      discard(made);
+      throw error;
+    }
+    return made;
+  }
+  function discard(made) {
+    try {
+      made?.free();
+    } catch {
+      // It can't be freed if it failed in the middle of something, such as when it ran out of memory.
+    }
+  }
+  // Start drawing with a new viewer.
+  function use(made) {
+    viewer = made;
     if (lost) viewer.look_like(lost);
     showLayers();
     stretch();
@@ -329,6 +361,13 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
     resize();
     lost?.free();
     lost = null;
+  }
+  async function rebuild() {
+    builds += 1;
+    const number = builds;
+    const made = await build(canvas, { scene, fill });
+    if (number === builds && !isGone) use(made);
+    else discard(made);
   }
 
   const hint = el(
@@ -349,7 +388,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
 
   slider.value = Math.log(START) / Math.log(MOST); // about the same as in the page
   try {
-    build(); // before anything on the page changes, in case it fails
+    use(await build(canvas, { scene, fill })); // before anything on the page changes, in case it fails
   } catch (error) {
     dialog.remove();
     throw error;
@@ -490,27 +529,28 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   observer.observe(root);
   for (const control of bar.querySelectorAll("button, input")) control.disabled = control === reflections; // which is just for the actual materials
 
-  const changeTo = (next) => {
+  // The current version stays until the next one is ready, or if that fails.
+  const changeTo = async (next) => {
+    const nextCanvas = makeCanvas(next.alt); // so that the browser can free everything from the last one
+    const made = await build(nextCanvas, next);
+    if (isGone) {
+      discard(made);
+      return;
+    }
     const before = { scene, title, label, alt, fill, canvas, viewer, lost };
     stop();
     controls.resetVelocity();
     try {
       ({ scene, title, label, alt, fill } = next);
-      // Each has its own canvas, so that the browser can free everything from the last one.
-      [viewer, lost] = [null, null];
-      canvas = makeCanvas();
-      build();
+      [canvas, viewer, lost] = [nextCanvas, null, null];
+      use(made);
     } catch (error) {
-      const failed = viewer === before.viewer ? null : viewer;
       ({ scene, title, label, alt, fill, canvas, viewer, lost } = before);
       resize();
-      try {
-        failed?.free();
-      } catch {
-        // It can't be freed if it failed in the middle of something, such as when it ran out of memory.
-      }
+      discard(made);
       throw error;
     }
+    builds += 1;
     before.canvas.replaceWith(canvas);
     titleEl.textContent = title;
     dialog.setAttribute("aria-label", label);
@@ -523,7 +563,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
       if (button.getAttribute("aria-pressed") === "true") return;
       for (const other of versions) other.disabled = true;
       try {
-        changeTo(await getVersion(button.dataset.version));
+        await changeTo(await getVersion(button.dataset.version));
         for (const other of versions) other.setAttribute("aria-pressed", other === button);
       } catch (error) {
         console.error(error); // the other version stays
@@ -534,6 +574,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
 
   return {
     destroy() {
+      isGone = true;
       document.removeEventListener("keydown", onDebugKey);
       setDebugging(false);
       cancelAnimationFrame(frame);

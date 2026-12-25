@@ -15,11 +15,12 @@ export function layerLevel(name) {
   return Number(match[2]) + (match[1] === "via" || match[1] === "cuts" ? 2 : 1);
 }
 
-// The cells, which are repeated, and what is in the gaps between them.
-function addCells(viewer, { cells, places: { kinds, x, y, turns } }) {
+// The cells, which are repeated, and what is in the gaps between them. pause() lets the page respond if it has been a while.
+async function addCells(viewer, { cells, places: { kinds, x, y, turns } }, pause) {
   for (const [i, { width, polygons }] of cells.entries()) {
     viewer.add_kind(width, HEIGHT);
     for (const [layer, points] of polygons) viewer.add_polygon(i, layer, new Float32Array(points));
+    await pause();
   }
   viewer.place_kinds(kinds, x, y, turns, 0.08);
 }
@@ -43,13 +44,13 @@ async function prepare(version) {
     title,
     label: `${title} in 3D`,
     alt: version === "hls" ? "The HLS version's chip at an angle, with a block for its image RAM in one corner." : undefined,
-    fill: (viewer) => addCells(viewer, scene),
+    fill: (viewer, pause) => addCells(viewer, scene, pause),
   };
 }
 
 async function show(host, attempt) {
   const [Viewer, first] = await Promise.all([loadStack3d(attempt), prepare("rtl")]);
-  showScene(host, { ...first, Viewer, nearest: NEAREST, levelOf: layerLevel, lowest: 1, getVersion: prepare });
+  await showScene(host, { ...first, Viewer, nearest: NEAREST, levelOf: layerLevel, lowest: 1, getVersion: prepare });
 }
 
 const host = typeof document === "undefined" ? null : document.getElementById("cnn-chip-3d");

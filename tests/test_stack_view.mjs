@@ -125,20 +125,21 @@ function makeStackHost({ withOxideToggle = true, withVersions = false } = {}) {
   return { host, root, bar, realistic, reflections, rulers, slider, peel, toggles, versions };
 }
 
-test("edges are smooth unless the screen is dense and the scene is crowded", () => {
+test("edges are smooth unless the screen is dense and the scene is crowded", async () => {
   const before = globalThis.devicePixelRatio;
-  const isSmooth = (density, count) => {
+  const isSmooth = async (density, count) => {
     MockViewer.instances = [];
     globalThis.devicePixelRatio = density;
     const scene = makeScene("v1");
     scene.layers[0].boxes = new Array(4 * count).fill(1);
-    showScene(makeStackHost({}).host, { Viewer: MockViewer, nearest: 0.1, levelOf: () => 0, lowest: 1, scene, title: "", label: "" }).destroy();
+    const handle = await showScene(makeStackHost({}).host, { Viewer: MockViewer, nearest: 0.1, levelOf: () => 0, lowest: 1, scene, title: "", label: "" });
+    handle.destroy();
     return MockViewer.instances[0].isSmooth;
   };
   try {
-    assert.equal(isSmooth(1, 100_000), true);
-    assert.equal(isSmooth(2, 100), true);
-    assert.equal(isSmooth(2, 100_000), false);
+    assert.equal(await isSmooth(1, 100_000), true);
+    assert.equal(await isSmooth(2, 100), true);
+    assert.equal(await isSmooth(2, 100_000), false);
   } finally {
     globalThis.devicePixelRatio = before;
   }
@@ -150,7 +151,7 @@ test("showScene layer toggles, alt-click solo/unsolo, peel, realistic with/witho
 
   // With oxide toggle and versions
   const ui = makeStackHost({ withOxideToggle: true, withVersions: true });
-  const handle = showScene(ui.host, {
+  const handle = await showScene(ui.host, {
     Viewer: MockViewer,
     nearest: 0.1,
     levelOf,
@@ -195,7 +196,7 @@ test("showScene layer toggles, alt-click solo/unsolo, peel, realistic with/witho
 
   // Switch version frees old viewer
   ui.versions.v2.click();
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await settled();
   assert.equal(first.freed, true);
   assert.equal(ui.versions.v2.getAttribute("aria-pressed"), "true");
   const second = MockViewer.instances[1];
@@ -206,7 +207,7 @@ test("showScene layer toggles, alt-click solo/unsolo, peel, realistic with/witho
 
   // Without oxide toggle, realistic toggle should not throw
   const uiNoOxide = makeStackHost({ withOxideToggle: false });
-  const handle2 = showScene(uiNoOxide.host, {
+  const handle2 = await showScene(uiNoOxide.host, {
     Viewer: MockViewer,
     nearest: 0.1,
     levelOf,
@@ -262,8 +263,11 @@ test("frames get sharper again once they are fast", () => {
   assert.ok(run(100, (sharp) => 80 * sharp ** 2).at(-1) < 0.6);
 });
 
+// Wait for anything that doesn't need a timer.
+const settled = () => new Promise((resolve) => { setImmediate(resolve); });
+
 // Show a scene on a pretend screen, where each frame takes some time for how sharp it is.
-function withScreen(costOf, act) {
+async function withScreen(costOf, act) {
   const names = ["requestAnimationFrame", "cancelAnimationFrame", "setTimeout", "clearTimeout"];
   const saved = names.map((name) => globalThis[name]);
   const REFRESH = 1000 / 60;
@@ -282,7 +286,7 @@ function withScreen(costOf, act) {
     draw() { cost += costOf(sizes.at(-1) ?? 1); return false; }
   }
   const ui = makeStackHost();
-  const handle = showScene(ui.host, {
+  const handle = await showScene(ui.host, {
     Viewer: ScreenViewer, nearest: 0.1, levelOf: () => 0, lowest: 1, scene: makeScene(), title: "Slow", label: "Slow 3D",
   });
   const run = (count, isMoving) => {
@@ -304,15 +308,15 @@ function withScreen(costOf, act) {
     }
   };
   try {
-    act({ ui, sizes, move: (count) => run(count, true), rest: (count) => run(count, false), canvas: () => canvas });
+    await act({ ui, sizes, move: (count) => run(count, true), rest: (count) => run(count, false), canvas: () => canvas });
   } finally {
     handle.destroy();
     names.forEach((name, i) => { globalThis[name] = saved[i]; });
   }
 }
 
-test("a slow view stays less sharp until it stops", () => {
-  withScreen((sharp) => 800 * sharp ** 2, ({ sizes, move, rest }) => {
+test("a slow view stays less sharp until it stops", async () => {
+  await withScreen((sharp) => 800 * sharp ** 2, ({ sizes, move, rest }) => {
     move(40);
     assert.ok(sizes.at(-1) < 0.6);
     const count = sizes.length;
@@ -323,13 +327,14 @@ test("a slow view stays less sharp until it stops", () => {
   });
 });
 
-test("a view is sharp after it gets its context back", () => {
-  withScreen((sharp) => 60 * sharp ** 2, ({ sizes, move, rest, canvas }) => {
+test("a view is sharp after it gets its context back", async () => {
+  await withScreen((sharp) => 60 * sharp ** 2, async ({ sizes, move, rest, canvas }) => {
     move(40);
     assert.ok(sizes.at(-1) < 1);
     canvas().dispatch("webglcontextlost");
     rest(30);
     canvas().dispatch("webglcontextrestored");
+    await settled();
     rest(30);
     assert.equal(sizes.at(-1), 1);
   });
