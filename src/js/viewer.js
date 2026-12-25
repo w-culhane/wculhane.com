@@ -68,6 +68,7 @@ export function createViewerDialog({
 // Shared pointer drag, two-finger pinch, wheel zoom, and keyboard navigation.
 export function bindPanZoom(target, {
   draggingClass = "dragging",
+  dragButtons = [0],
   canDrag = () => true,
   onDrag = () => {},
   onPinch = () => {},
@@ -88,6 +89,8 @@ export function bindPanZoom(target, {
   let dragged = false;
   let dragging = false;
   let pinching = false;
+  let dragButton = 0;
+  let suppressContextMenu = false;
   let origin = null;
   const spread = () => {
     const [a, b] = [...pointers.values()];
@@ -95,8 +98,13 @@ export function bindPanZoom(target, {
   };
 
   const onPointerDown = (e) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    if (!pointers.size) dragged = false;
+    if (e.pointerType === "mouse" && !dragButtons.includes(e.button)) return;
+    if (e.pointerType === "mouse" && e.button === 1) e.preventDefault();
+    if (!pointers.size) {
+      dragged = false;
+      suppressContextMenu = false;
+      dragButton = e.pointerType === "mouse" ? e.button : 0;
+    }
     origin = { x: e.clientX, y: e.clientY };
     pointers.set(e.pointerId, origin);
   };
@@ -111,10 +119,17 @@ export function bindPanZoom(target, {
       if (!canDrag()) return;
       if (!dragging) {
         dragging = true;
+        if (dragButton === 2) suppressContextMenu = true;
         target.setPointerCapture(e.pointerId);
         target.classList.add(draggingClass);
       }
-      onDrag(now.x - last.x, now.y - last.y);
+      onDrag(now.x - last.x, now.y - last.y, {
+        button: dragButton,
+        shiftKey: e.shiftKey,
+        pointerType: e.pointerType,
+        clientX: now.x,
+        clientY: now.y,
+      });
     } else if (pointers.size === 2) {
       const before = spread();
       pointers.set(e.pointerId, now);
@@ -153,6 +168,12 @@ export function bindPanZoom(target, {
     if (!target.hasPointerCapture(e.pointerId)) release(e);
   };
   const onDragStart = (e) => e.preventDefault();
+  const onContextMenu = (e) => {
+    if (suppressContextMenu) {
+      e.preventDefault();
+      suppressContextMenu = false;
+    }
+  };
   const onWheel = (e) => {
     if (wheelRequiresModifier() && !e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
@@ -168,7 +189,7 @@ export function bindPanZoom(target, {
       ArrowUp: [0, panStep],
       ArrowDown: [0, -panStep],
     }[e.key];
-    if (step && canDrag()) onKeyPan(...step);
+    if (step && canDrag()) onKeyPan(...step, { shiftKey: e.shiftKey });
     else if (e.key === "+" || e.key === "=") onZoomStep(ZOOM_STEP);
     else if (e.key === "-" || e.key === "_") onZoomStep(1 / ZOOM_STEP);
     else if (e.key === "0" && onFit) onFit();
@@ -184,6 +205,7 @@ export function bindPanZoom(target, {
   target.addEventListener("pointercancel", release);
   target.addEventListener("pointerleave", onPointerLeave);
   target.addEventListener("dragstart", onDragStart);
+  target.addEventListener("contextmenu", onContextMenu);
   target.addEventListener("wheel", onWheel, { passive: false });
   target.addEventListener("keydown", onKeyDown);
 
@@ -197,6 +219,7 @@ export function bindPanZoom(target, {
       target.removeEventListener("pointercancel", release);
       target.removeEventListener("pointerleave", onPointerLeave);
       target.removeEventListener("dragstart", onDragStart);
+      target.removeEventListener("contextmenu", onContextMenu);
       target.removeEventListener("wheel", onWheel);
       target.removeEventListener("keydown", onKeyDown);
     },

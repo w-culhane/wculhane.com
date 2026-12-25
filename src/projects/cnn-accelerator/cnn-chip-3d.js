@@ -53,6 +53,7 @@ const GLASS_TOP = 14.09; // of the glass over the wires, from the same file as t
 const BASE = -100; // the bottom of the silicon with the actual materials, which is about as thin as chips are ground down to
 const NEAREST = 1.5; // that the view gets to the ground
 const VIEW = [-0.5, 0.75]; // which way it faces and how far down it looks at first, in radians
+const VIEWS = { fit: VIEW, top: [0, Math.PI / 2], side: [-0.5, 0.14] };
 const [LEAST, MOST] = [1, 20]; // times the actual height
 const START = 3;
 
@@ -324,21 +325,27 @@ async function start(host, attempt) {
   canvas.setAttribute("aria-label", root.querySelector("img").alt);
   const overlay = svg("svg", { "aria-hidden": "true" });
   const toggles = [...bar.querySelectorAll("[data-group]")];
+  const viewBtns = [...bar.querySelectorAll("[data-view]")];
   const hidden = new Set(toggles.filter((toggle) => toggle.getAttribute("aria-pressed") === "false").map((toggle) => toggle.dataset.group));
   let hasDummies = false;
   let viewer = null;
   let lost = null; // the viewer from before the browser took its context away
   let frame = 0;
+  let moveFrame = 0;
   let timer = 0;
-  let shift = false;
 
   const height = () => LEAST * (MOST / LEAST) ** Number(slider.value);
+  const stop = () => { cancelAnimationFrame(moveFrame); moveFrame = 0; };
   const draw = () => { if (!frame) frame = requestAnimationFrame(paint); };
   function paint() {
     frame = 0;
     if (!viewer) return;
     const isUnfinished = viewer.draw();
-    percent.textContent = `${Math.round(viewer.level() * 100)}%`;
+    const level = viewer.level();
+    const [minLevel, maxLevel] = viewer.level_bounds();
+    percent.textContent = `${Math.round(level * 100)}%`;
+    zoomOut.disabled = level <= minLevel * 1.01;
+    zoomIn.disabled = level >= maxLevel * 0.99;
     drawRulers();
     if (isUnfinished) draw();
     clearTimeout(timer);
@@ -373,9 +380,34 @@ async function start(host, attempt) {
   }
   // Change the view, if there is one, and draw it.
   const change = (action) => (...values) => {
+    stop();
     if (viewer) action(...values);
     draw();
   };
+  function animateTo(goal, onDone) {
+    stop();
+    if (!viewer) return;
+    const from = viewer.view();
+    const dyaw = Math.atan2(Math.sin(goal[3] - from[3]), Math.cos(goal[3] - from[3]));
+    const target = [...goal.slice(0, 3), from[3] + dyaw, goal[4], goal[5]];
+    const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
+    const start = performance.now();
+    const step = (now) => {
+      if (!viewer) { moveFrame = 0; return; }
+      const t = ms ? Math.min(1, Math.max(0, now - start) / ms) : 1;
+      const e = 1 - (1 - t) ** 3;
+      if (t < 1) {
+        viewer.set_view(...from.map((v, i) => v + (target[i] - v) * e));
+        moveFrame = requestAnimationFrame(step);
+      } else {
+        moveFrame = 0;
+        if (onDone) onDone();
+        else viewer.set_view(...target);
+      }
+      draw();
+    };
+    step(start);
+  }
   const stretch = change(() => {
     bar.querySelector("output").textContent = `${height().toFixed(height() < 9.95 ? 1 : 0)}×`;
     viewer.set_stretch(height());
@@ -397,8 +429,15 @@ async function start(host, attempt) {
     for (const key of bar.querySelectorAll(".key")) key.hidden = isTrue; // all of the metals are copper
   });
   const showAll = change(() => viewer.look_from(...VIEW));
+  const lookAt = (yaw, pitch) => {
+    if (!viewer) return;
+    animateTo(viewer.fit_view(yaw, pitch), () => viewer.look_from(yaw, pitch));
+  };
   const zoomBy = change((factor, x = root.clientWidth / 2, y = root.clientHeight / 2) => viewer.zoom(factor, x, y));
-  const move = change((dx, dy) => (shift ? viewer.pan(dx, dy) : viewer.orbit(dx, dy)));
+  const animateZoom = (factor, x = root.clientWidth / 2, y = root.clientHeight / 2) => {
+    if (!viewer) return;
+    animateTo(viewer.zoom_view(factor, x, y));
+  };
 
   function build() {
     viewer = new Viewer(canvas, scene.width, scene.height, NEAREST);
@@ -413,14 +452,20 @@ async function start(host, attempt) {
     lost = null;
   }
 
-  const body = el("div", { className: "body" });
-  const { dialog, percent } = createViewerDialog({
+  const hint = el(
+    "p",
+    { className: "hint-3d" },
+    el("span", { className: "mouse" }, "drag to orbit · right- or shift-drag to pan · scroll to zoom"),
+    el("span", { className: "touch" }, "drag to orbit · two fingers to pan and zoom"),
+  );
+  const body = el("div", { className: "body" }, hint);
+  const { dialog, percent, buttons: { zoomOut, zoomIn } } = createViewerDialog({
     label: "RTL version in 3D",
     title: "RTL version",
     content: [body],
-    onZoomOut: () => zoomBy(1 / ZOOM_STEP),
-    onZoomIn: () => zoomBy(ZOOM_STEP),
-    onFit: () => showAll(),
+    onZoomOut: () => animateZoom(1 / ZOOM_STEP),
+    onZoomIn: () => animateZoom(ZOOM_STEP),
+    onFit: () => lookAt(...VIEWS.fit),
   });
 
   slider.value = Math.log(START / LEAST) / Math.log(MOST / LEAST); // the same as in chip-3d.html
@@ -474,40 +519,55 @@ async function start(host, attempt) {
     rulers.setAttribute("aria-pressed", rulers.getAttribute("aria-pressed") !== "true");
     draw();
   });
-  fit.addEventListener("click", showAll);
-  expand.addEventListener("click", () => {
+  fit.addEventListener("click", () => lookAt(...VIEWS.fit));
+  for (const btn of viewBtns) btn.addEventListener("click", () => lookAt(...VIEWS[btn.dataset.view]));
+  const openDialog = () => {
+    if (dialog.open) return;
     host.style.minHeight = `${host.getBoundingClientRect().height}px`;
-    body.append(root, bar);
+    body.prepend(root, bar);
     root.classList.add("zoomed"); // so that touches don't scroll
     dialog.showModal();
     root.focus({ preventScroll: true });
-  });
+  };
+  expand.addEventListener("click", openDialog);
   dialog.addEventListener("close", () => {
     host.prepend(root, bar);
     root.classList.remove("zoomed");
     host.style.minHeight = "";
     expand.focus({ preventScroll: true });
   });
-  for (const type of ["pointermove", "keydown"]) root.addEventListener(type, (e) => { shift = e.shiftKey; }, true);
   const place = (x, y) => {
     const at = root.getBoundingClientRect();
     return [x - at.left - root.clientLeft, y - at.top - root.clientTop];
   };
   bindPanZoom(root, {
-    onDrag: move,
+    dragButtons: [0, 1, 2],
+    panStep: 20,
+    onDrag: change((dx, dy, { button, shiftKey, clientX, clientY }) => {
+      if (button !== 0 || shiftKey) viewer.pan_at(...place(clientX, clientY), dx, dy);
+      else viewer.orbit(dx, dy);
+    }),
     onPinch: change(({ factor, dx, dy, clientX, clientY }) => {
       viewer.pan(dx, dy);
       viewer.zoom(factor, ...place(clientX, clientY));
     }),
     wheelRequiresModifier: () => !dialog.open,
     onWheelZoom: (factor, x, y) => zoomBy(factor, ...place(x, y)),
-    onKeyPan: move,
-    onZoomStep: (factor) => zoomBy(factor),
-    onFit: showAll,
+    onKeyPan: change((dx, dy, { shiftKey }) => (shiftKey ? viewer.pan(dx * 3, dy * 3) : viewer.orbit(dx, dy))),
+    onZoomStep: (factor) => animateZoom(factor),
+    onFit: () => lookAt(...VIEWS.fit),
+    onExpand: openDialog,
   });
-  root.addEventListener("dblclick", (e) => zoomBy(2, ...place(e.clientX, e.clientY)));
+  root.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const preset = { 1: VIEWS.fit, 2: VIEWS.top, 3: VIEWS.side }[e.key];
+    if (!preset) return;
+    e.preventDefault();
+    lookAt(...preset);
+  });
+  root.addEventListener("dblclick", (e) => animateZoom(2, ...place(e.clientX, e.clientY)));
   new ResizeObserver(resize).observe(root);
-  for (const control of [realistic, rulers, expand, fit, slider, ...toggles]) control.disabled = false;
+  for (const control of [realistic, rulers, expand, fit, slider, ...toggles, ...viewBtns]) control.disabled = false;
 }
 
 // Loading can fail for a moment, such as while the preview is built again, so try a few times.

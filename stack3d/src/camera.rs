@@ -8,7 +8,7 @@ type Vec3 = [f32; 3];
 pub type Mat4 = [f32; 16];
 
 const HALF_VIEW: f32 = 0.3; // half of the vertical field of view, in radians
-const LOWEST: f32 = 0.35; // pitch, which is more than HALF_VIEW so that the horizon is never in view
+const LOWEST: f32 = 0.08; // pitch, just above horizontal for low-angle cross-section views
 const HIGHEST: f32 = std::f32::consts::FRAC_PI_2;
 const LAMP: [f32; 2] = [0.5, 0.95]; // how far around it is and how high up, in radians
 const TURN: f32 = 0.006; // radians per pixel
@@ -78,6 +78,47 @@ impl Camera {
     /// How much closer the camera is than when everything is in view
     pub fn level(&self) -> f32 {
         self.furthest / FURTHEST / self.distance
+    }
+
+    /// The minimum and maximum zoom levels reachable from the current scene and view size
+    pub fn level_bounds(&self) -> [f32; 2] {
+        let fit = self.furthest / FURTHEST;
+        [fit / self.furthest.max(self.distance), fit / self.nearest]
+    }
+
+    /// The current camera pose as `[tx, ty, tz, yaw, pitch, distance]`
+    pub fn view(&self) -> [f32; 6] {
+        [
+            self.target[0],
+            self.target[1],
+            self.target[2],
+            self.yaw,
+            self.pitch,
+            self.distance,
+        ]
+    }
+
+    /// Set the camera pose directly, for animated transitions.
+    pub fn set_view(&mut self, target: Vec3, yaw: f32, pitch: f32, distance: f32) {
+        self.target = target;
+        self.yaw = yaw;
+        self.pitch = pitch.clamp(LOWEST, HIGHEST);
+        self.distance = distance.clamp(self.nearest, self.furthest.max(self.distance));
+        self.limit();
+    }
+
+    /// The fitted camera pose from a given angle, without moving this camera
+    pub fn fit_view(&self, yaw: f32, pitch: f32) -> [f32; 6] {
+        let mut next = self.clone();
+        next.look_from(yaw, pitch);
+        next.view()
+    }
+
+    /// The camera pose after a zoom step, without moving this camera
+    pub fn zoom_view(&self, factor: f32, x: f32, y: f32) -> [f32; 6] {
+        let mut next = self.clone();
+        next.zoom(factor, x, y);
+        next.view()
     }
 
     pub fn eye(&self) -> Vec3 {
@@ -263,6 +304,21 @@ impl Camera {
         self.limit();
     }
 
+    /// Move the scene so that what was at `(x - dx, y - dy)` on the target plane follows to `(x, y)`.
+    /// Falls back to screen-center panning near the horizon.
+    pub fn pan_at(&mut self, x: f32, y: f32, dx: f32, dy: f32) {
+        let z = self.target[2];
+        if let (Some(before), Some(after)) =
+            (self.plane_at(x - dx, y - dy, z), self.plane_at(x, y, z))
+        {
+            self.target[0] += before[0] - after[0];
+            self.target[1] += before[1] - after[1];
+            self.limit();
+        } else {
+            self.pan(dx, dy);
+        }
+    }
+
     /// Zoom by a factor, keeping what is on the ground at a place in the view (in pixels) there.
     /// The camera goes toward the ground, and through any layers above it.
     pub fn zoom(&mut self, factor: f32, x: f32, y: f32) {
@@ -270,8 +326,19 @@ impl Camera {
         let furthest = self.furthest.max(self.distance);
         let distance = (self.distance / factor).clamp(self.nearest, furthest);
         let part = 1. - distance / self.distance;
-        let point = self.ground_at(x, y);
+        let point = self.plane_at(x, y, 0.).unwrap_or(self.target);
         self.target = std::array::from_fn(|i| self.target[i] + (point[i] - self.target[i]) * part);
+        // When zooming back out toward full view, gently recenter so orbiting stays balanced.
+        if distance > self.distance {
+            let fit = self.furthest / FURTHEST;
+            let pull = ((distance - fit * 0.7) / (fit * 0.3)).clamp(0., 1.);
+            if pull > 0. {
+                let center = [self.scene[0] / 2., -self.scene[1] / 2., self.scene[2] / 2.];
+                let step = (1. - self.distance / distance) * pull;
+                self.target =
+                    std::array::from_fn(|i| self.target[i] + (center[i] - self.target[i]) * step);
+            }
+        }
         self.distance = distance;
         self.limit();
     }
@@ -284,7 +351,9 @@ impl Camera {
         self.fitted = false;
     }
 
-    fn ground_at(&self, x: f32, y: f32) -> Vec3 {
+    /// Where a ray through a place on the view (in pixels) hits the horizontal plane at `z`,
+    /// or `None` if the ray points above or too close to the horizon.
+    fn plane_at(&self, x: f32, y: f32, z: f32) -> Option<Vec3> {
         let [right, up, back] = self.axes();
         let size = self.pixel();
         let (a, b) = (
@@ -292,9 +361,13 @@ impl Camera {
             (self.view[1] / 2. - y) * size,
         );
         let ray: Vec3 = std::array::from_fn(|i| right[i] * a + up[i] * b - back[i]);
+        if ray[2] >= -1e-4 {
+            return None;
+        }
         let eye = self.eye();
-        let long = -eye[2] / ray[2]; // it always points down, since LOWEST > HALF_VIEW
-        [eye[0] + ray[0] * long, eye[1] + ray[1] * long, 0.]
+        let long = (z - eye[2]) / ray[2];
+        (long > 0. && long <= 10. * self.distance)
+            .then(|| [eye[0] + ray[0] * long, eye[1] + ray[1] * long, z])
     }
 
     /// Whether anything in some bounds could be in view, between the lowest and highest z of it
@@ -446,7 +519,7 @@ mod tests {
     #[test]
     fn zooming_keeps_the_point_under_the_pointer() {
         let mut camera = camera();
-        let point = camera.ground_at(450., 300.);
+        let point = camera.plane_at(450., 300., 0.).unwrap();
         for _ in 0..10 {
             camera.zoom(1.3, 450., 300.);
         }
@@ -459,10 +532,48 @@ mod tests {
         let mut camera = camera();
         camera.zoom(4., 400., 250.);
         camera.target[2] = 0.;
-        let point = camera.ground_at(400., 250.);
+        let point = camera.plane_at(400., 250., 0.).unwrap();
         camera.pan(6., 4.);
         let [x, y] = pixels(&camera, point);
         assert!((x - 406.).abs() < 0.3 && (y - 254.).abs() < 0.3, "{x} {y}");
+    }
+
+    #[test]
+    fn panning_at_pointer_tracks_off_center_at_low_pitch() {
+        let mut camera = camera();
+        camera.look_from(0.3, 0.25);
+        camera.zoom(3., 400., 250.);
+        let z = camera.target[2];
+        let point = camera.plane_at(620., 380., z).unwrap();
+        camera.pan_at(580., 360., -40., -20.);
+        let [x, y] = pixels(&camera, point);
+        assert!((x - 580.).abs() < 0.5 && (y - 360.).abs() < 0.5, "{x} {y}");
+    }
+
+    #[test]
+    fn low_pitch_raycast_handles_horizon_safely() {
+        let mut camera = camera();
+        camera.look_from(0.2, LOWEST);
+        assert!(camera.plane_at(400., 0., 0.).is_none());
+        let before = camera.view();
+        camera.zoom(1.5, 400., 0.);
+        assert!(camera.view().iter().all(|v| v.is_finite()));
+        assert!(camera.distance < before[5]);
+        camera.pan_at(400., 0., 20., 10.);
+        assert!(camera.view().iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn zooming_out_recenters_toward_the_middle() {
+        let mut camera = camera();
+        camera.zoom(6., 100., 100.);
+        let off_center = (camera.target[0] - 130.).hypot(camera.target[1] + 125.);
+        assert!(off_center > 30., "{off_center}");
+        for _ in 0..20 {
+            camera.zoom(0.8, 400., 250.);
+        }
+        let after = (camera.target[0] - 130.).hypot(camera.target[1] + 125.);
+        assert!(after < off_center * 0.5, "{after} vs {off_center}");
     }
 
     #[test]

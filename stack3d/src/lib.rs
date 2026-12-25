@@ -204,6 +204,8 @@ impl Viewer {
     pub fn show_layer(&mut self, layer: usize, visible: bool) {
         if let Some(layer) = self.renderer.layers.get_mut(layer) {
             layer.visible = visible;
+            let [bottom, top] = self.renderer.ends();
+            self.camera.set_ends(bottom, top);
         }
     }
 
@@ -242,9 +244,39 @@ impl Viewer {
         self.camera.pan(dx, dy);
     }
 
+    /// Pan so that what was under the pointer at `(x - dx, y - dy)` follows to `(x, y)`.
+    pub fn pan_at(&mut self, x: f32, y: f32, dx: f32, dy: f32) {
+        self.camera.pan_at(x, y, dx, dy);
+    }
+
     /// Zoom in toward a place on the canvas.
     pub fn zoom(&mut self, factor: f32, x: f32, y: f32) {
         self.camera.zoom(factor, x, y);
+    }
+
+    /// The current camera pose as `[tx, ty, tz, yaw, pitch, distance]`.
+    pub fn view(&self) -> Vec<f32> {
+        self.camera.view().to_vec()
+    }
+
+    /// Set the camera pose directly, for animated transitions.
+    pub fn set_view(&mut self, tx: f32, ty: f32, tz: f32, yaw: f32, pitch: f32, distance: f32) {
+        self.camera.set_view([tx, ty, tz], yaw, pitch, distance);
+    }
+
+    /// The fitted camera pose from a given angle, without moving the camera.
+    pub fn fit_view(&self, yaw: f32, pitch: f32) -> Vec<f32> {
+        self.camera.fit_view(yaw, pitch).to_vec()
+    }
+
+    /// The camera pose after a zoom step, without moving the camera.
+    pub fn zoom_view(&self, factor: f32, x: f32, y: f32) -> Vec<f32> {
+        self.camera.zoom_view(factor, x, y).to_vec()
+    }
+
+    /// The minimum and maximum zoom levels reachable right now.
+    pub fn level_bounds(&self) -> Vec<f32> {
+        self.camera.level_bounds().to_vec()
     }
 
     /// Where the viewer is, in the same coordinates as `matrix` takes

@@ -292,6 +292,49 @@ describe("src/js/viewer.js", () => {
     assert.equal(calls.fit, 1);
   });
 
+  it("supports secondary dragButtons, passes drag/key info, and suppresses contextmenu after right-drag", () => {
+    const target = makeNode("div");
+    const drags = [];
+    const keyPans = [];
+    const handle = bindPanZoom(target, {
+      dragButtons: [0, 1, 2],
+      onDrag: (dx, dy, info) => drags.push({ dx, dy, ...info }),
+      onKeyPan: (dx, dy, info) => keyPans.push({ dx, dy, ...info }),
+    });
+
+    // Right-click without dragging should NOT suppress contextmenu.
+    target.dispatch("pointerdown", { pointerType: "mouse", button: 2, pointerId: 1, clientX: 10, clientY: 10 });
+    target.dispatch("pointerup", { pointerType: "mouse", pointerId: 1 });
+    let prevented = false;
+    target.dispatch("contextmenu", { preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, false);
+
+    // Right-drag SHOULD pass button: 2 and suppress contextmenu.
+    target.dispatch("pointerdown", { pointerType: "mouse", button: 2, pointerId: 2, clientX: 10, clientY: 10 });
+    target.dispatch("pointermove", { pointerType: "mouse", pointerId: 2, clientX: 40, clientY: 25, shiftKey: false });
+    target.dispatch("pointerup", { pointerType: "mouse", pointerId: 2 });
+    assert.equal(drags.length, 1);
+    assert.deepEqual(drags[0], { dx: 30, dy: 15, button: 2, shiftKey: false, pointerType: "mouse", clientX: 40, clientY: 25 });
+    target.dispatch("contextmenu", { preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true);
+
+    // Middle-click prevents default (autoscroll) and drags with button: 1.
+    let middlePrevented = false;
+    target.dispatch("pointerdown", { pointerType: "mouse", button: 1, pointerId: 3, clientX: 50, clientY: 50, preventDefault: () => { middlePrevented = true; } });
+    assert.equal(middlePrevented, true);
+    target.dispatch("pointermove", { pointerType: "mouse", pointerId: 3, clientX: 70, clientY: 50, shiftKey: true });
+    target.dispatch("pointerup", { pointerType: "mouse", pointerId: 3 });
+    assert.equal(drags[1].button, 1);
+    assert.equal(drags[1].shiftKey, true);
+
+    // Key pan forwards shiftKey.
+    target.dispatch("keydown", { key: "ArrowRight", ctrlKey: false, metaKey: false, altKey: false, shiftKey: true });
+    assert.equal(keyPans.length, 1);
+    assert.equal(keyPans[0].shiftKey, true);
+
+    handle.destroy();
+  });
+
   it("handles zero-size containers without NaN and reparents on expand/close in createViewer()", () => {
     const host = makeNode("figure");
     const root = makeNode("div");
