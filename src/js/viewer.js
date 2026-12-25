@@ -425,7 +425,8 @@ export function createViewer({
   });
 
   expand.disabled = false;
-  new ResizeObserver(() => { if (root.clientWidth && root.clientHeight) reshape(); }).observe(root);
+  const observer = new ResizeObserver(() => { if (root.clientWidth && root.clientHeight) reshape(); });
+  observer.observe(root);
 
   return {
     dialog,
@@ -437,5 +438,11 @@ export function createViewer({
     // Whether a pointer is down, and whether the last one that was down moved
     get pressed() { return gestures.pressed; },
     get dragged() { return gestures.dragged; },
+    destroy() {
+      stop();
+      observer.disconnect();
+      gestures.destroy();
+      dialog.remove();
+    },
   };
 }

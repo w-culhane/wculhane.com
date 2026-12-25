@@ -687,7 +687,8 @@ export function build(host) {
     return [layer, toggle];
   }));
   const layers = el("div", { className: "layers" }, ...toggles.values());
-  document.addEventListener("pointermove", (e) => { mouse = `${e.clientX} ${e.clientY}`; }, true);
+  const onPointerMove = (e) => { mouse = `${e.clientX} ${e.clientY}`; };
+  document.addEventListener("pointermove", onPointerMove, true);
   bar.firstElementChild.after(layers);
 
   const pixels = Number(root.dataset.zoom);
@@ -749,6 +750,15 @@ export function build(host) {
 
   render();
   viewer.showAll();
+
+  return {
+    destroy() {
+      clearTimeout(waiting);
+      cancelAnimationFrame(frame);
+      document.removeEventListener("pointermove", onPointerMove, true);
+      viewer.destroy();
+    },
+  };
 }
 
 if (typeof document !== "undefined") document.querySelectorAll(".cells").forEach(build);

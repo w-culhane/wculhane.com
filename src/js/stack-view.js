@@ -1,9 +1,9 @@
 // The viewer for layouts in 3D, with its controls. stack3d draws the layouts, and each project's script makes
 // the scene.
-import { createCompass } from "/js/compass.js";
-import { el, svg } from "/js/dom.js";
-import { rulersOf } from "/js/rulers.js";
-import { bindExpand, bindPanZoom, createViewerDialog, ZOOM_STEP } from "/js/viewer.js";
+import { createCompass } from "./compass.js";
+import { el, hexInt, svg, whenNear } from "./dom.js";
+import { rulersOf } from "./rulers.js";
+import { bindExpand, bindPanZoom, createViewerDialog, ZOOM_STEP } from "./viewer.js";
 
 const SHINE = 12; // like brushed metal
 const VIEW = [-0.5, 0.75]; // which way it faces and how far down it looks at first, in radians
@@ -23,7 +23,7 @@ export const LOOKS = {
   GLASS: "#343535", // in air
 };
 
-export const rgb = (color) => Number.parseInt(color.slice(1), 16);
+export const rgb = hexInt;
 
 // Some browsers remember that a script failed, so each try has its own address for it.
 export async function loadStack3d(attempt) {
@@ -55,7 +55,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   const [realistic, reflections, rulers, expand, fit] = ["realistic", "reflections", "rulers", "expand", "fit"].map((name) => bar.querySelector(`[data-action="${name}"]`));
   const slider = bar.querySelector('input:not([data-action="peel"])');
   const peel = bar.querySelector('[data-action="peel"]');
-  const pictured = root.querySelector("img").alt;
+  const pictured = root.querySelector("img")?.alt ?? "";
   const overlay = svg("svg", { "aria-hidden": "true" });
   const { button: compass, turn: turnCompass } = createCompass("Face north, then see the top, the side, and all of it");
   const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -74,7 +74,6 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   let going = null; // { view, isFit } of where it is moving to
   let timer = 0;
   let hintTimer = 0;
-  let velocity = null;
 
   let canvas = makeCanvas();
   function makeCanvas() {
@@ -318,7 +317,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
     if (isOn) before = slider.value;
     slider.value = isOn ? 0 : before;
     slider.disabled = isOn;
-    useless.disabled = isOn;
+    if (useless) useless.disabled = isOn;
     reflections.disabled = !isOn;
     showLayers();
     stretch(); // after that, since what is shown changes how far down it goes
@@ -367,83 +366,33 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
     else if (mode === "pan") viewer.pan_at(...place(x, y), dx, dy);
     else viewer.orbit(dx, dy);
   };
-  root.addEventListener("pointerdown", () => {
-    stop();
-    velocity = null;
-  });
-  bindPanZoom(root, {
-    dragButtons: [0, 1, 2],
-    panStep: 20,
-    onDrag: change((dx, dy, { button, shiftKey, altKey, clientX, clientY }) => {
-      const mode = altKey ? "elevate" : button !== 0 || shiftKey ? "pan" : "orbit";
-      applyDrag(mode, dx, dy, clientX, clientY);
-      const now = performance.now();
-      const dt = velocity && velocity.mode === mode ? Math.min(50, Math.max(8, now - velocity.at)) : 16;
-      const [ivx, ivy] = [dx / dt, dy / dt];
-      velocity = velocity && velocity.mode === mode
-        ? { mode, vx: velocity.vx * 0.55 + ivx * 0.45, vy: velocity.vy * 0.55 + ivy * 0.45, x: clientX, y: clientY, at: now }
-        : { mode, vx: ivx, vy: ivy, x: clientX, y: clientY, at: now };
-    }),
-    onGestureEnd: ({ wasDragging, wasCanceled }) => {
-      const momentum = velocity;
-      velocity = null;
-      if (!wasDragging || wasCanceled || !momentum || !viewer) return;
-      if (performance.now() - momentum.at > 60 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      let { vx, vy } = momentum;
-      if (Math.hypot(vx, vy) < 0.08) return;
-      let last = performance.now();
-      const coast = (now) => {
-        if (!viewer) { moveFrame = 0; return; }
-        const dt = Math.min(40, Math.max(1, now - last));
-        last = now;
-        const decay = Math.exp(-dt / 140);
-        vx *= decay;
-        vy *= decay;
-        if (Math.hypot(vx, vy) < 0.02) { moveFrame = 0; return; }
-        applyDrag(momentum.mode, vx * dt, vy * dt, momentum.x, momentum.y);
-        draw();
-        moveFrame = requestAnimationFrame(coast);
-      };
-      moveFrame = requestAnimationFrame(coast);
-    },
-    onPinch: change(({ factor, dx, dy, clientX, clientY }) => {
-      viewer.pan(dx, dy);
-      viewer.zoom(factor, ...place(clientX, clientY));
-    }),
-    wheelRequiresModifier: () => !dialog.open,
-    onWheelBlocked: () => {
-      scrollHint.classList.add("shown");
+  const controls = bindSceneControls(root, {
+    dialog,
+    scrollHint,
+    getViewer: () => viewer,
+    stop,
+    change,
+    draw,
+    place,
+    applyDrag,
+    zoomBy,
+    animateZoom,
+    lookAt,
+    openDialog,
+    setMoveFrame: (id) => { moveFrame = id; },
+    setHintTimer: (id) => {
       clearTimeout(hintTimer);
-      hintTimer = setTimeout(() => scrollHint.classList.remove("shown"), 1400);
+      hintTimer = id;
     },
-    onWheelPan: change((dx, dy, x, y) => viewer.pan_at(...place(x, y), dx, dy)),
-    onWheelZoom: (factor, x, y) => zoomBy(factor, ...place(x, y)),
-    onKeyPan: change((dx, dy, { shiftKey }) => (shiftKey ? viewer.pan(dx * 3, dy * 3) : viewer.orbit(dx, dy))),
-    onZoomStep: (factor) => animateZoom(factor),
-    onFit: () => lookAt(...VIEWS.fit),
-    onExpand: openDialog,
   });
-  root.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const lift = { q: -40, e: 40 }[e.key.toLowerCase()];
-    if (lift) {
-      e.preventDefault();
-      change(() => viewer.elevate(lift))();
-      return;
-    }
-    const preset = { 1: VIEWS.fit, 2: VIEWS.top, 3: VIEWS.side, 4: VIEWS.low }[e.key];
-    if (!preset) return;
-    e.preventDefault();
-    lookAt(...preset);
-  });
-  root.addEventListener("dblclick", (e) => animateZoom(e.shiftKey ? 0.5 : 2, ...place(e.clientX, e.clientY)));
-  new ResizeObserver(resize).observe(root);
+  const observer = new ResizeObserver(resize);
+  observer.observe(root);
   for (const control of bar.querySelectorAll("button, input")) control.disabled = control === reflections; // which is just for the actual materials
 
   const changeTo = (next) => {
     const before = { scene, title, label, alt, fill, canvas, viewer, lost };
     stop();
-    velocity = null;
+    controls.resetVelocity();
     try {
       ({ scene, title, label, alt, fill } = next);
       // Each has its own canvas, so that the browser can free everything from the last one.
@@ -481,15 +430,133 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
       for (const other of versions) other.disabled = false;
     });
   }
+
+  return {
+    destroy() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      stop();
+      clearTimeout(timer);
+      clearTimeout(hintTimer);
+      observer.disconnect();
+      controls.destroy();
+      for (const old of [viewer, lost]) old?.free();
+      viewer = null;
+      lost = null;
+      dialog.remove();
+    },
+  };
+}
+
+// Pointer drag, momentum coasting, pinch/wheel zoom, and keyboard presets for a 3D scene root.
+function bindSceneControls(root, {
+  dialog,
+  scrollHint,
+  getViewer,
+  stop,
+  change,
+  draw,
+  place,
+  applyDrag,
+  zoomBy,
+  animateZoom,
+  lookAt,
+  openDialog,
+  setMoveFrame,
+  setHintTimer,
+}) {
+  let velocity = null;
+  const onPointerDown = () => {
+    stop();
+    velocity = null;
+  };
+  root.addEventListener("pointerdown", onPointerDown);
+  const panZoom = bindPanZoom(root, {
+    dragButtons: [0, 1, 2],
+    panStep: 20,
+    onDrag: change((dx, dy, { button, shiftKey, altKey, clientX, clientY }) => {
+      const mode = altKey ? "elevate" : button !== 0 || shiftKey ? "pan" : "orbit";
+      applyDrag(mode, dx, dy, clientX, clientY);
+      const now = performance.now();
+      const dt = velocity && velocity.mode === mode ? Math.min(50, Math.max(8, now - velocity.at)) : 16;
+      const [ivx, ivy] = [dx / dt, dy / dt];
+      velocity = velocity && velocity.mode === mode
+        ? { mode, vx: velocity.vx * 0.55 + ivx * 0.45, vy: velocity.vy * 0.55 + ivy * 0.45, x: clientX, y: clientY, at: now }
+        : { mode, vx: ivx, vy: ivy, x: clientX, y: clientY, at: now };
+    }),
+    onGestureEnd: ({ wasDragging, wasCanceled }) => {
+      const momentum = velocity;
+      velocity = null;
+      if (!wasDragging || wasCanceled || !momentum || !getViewer()) return;
+      if (performance.now() - momentum.at > 60 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      let { vx, vy } = momentum;
+      if (Math.hypot(vx, vy) < 0.08) return;
+      let last = performance.now();
+      const coast = (now) => {
+        if (!getViewer()) { setMoveFrame(0); return; }
+        const dt = Math.min(40, Math.max(1, now - last));
+        last = now;
+        const decay = Math.exp(-dt / 140);
+        vx *= decay;
+        vy *= decay;
+        if (Math.hypot(vx, vy) < 0.02) { setMoveFrame(0); return; }
+        applyDrag(momentum.mode, vx * dt, vy * dt, momentum.x, momentum.y);
+        draw();
+        setMoveFrame(requestAnimationFrame(coast));
+      };
+      setMoveFrame(requestAnimationFrame(coast));
+    },
+    onPinch: change(({ factor, dx, dy, clientX, clientY }) => {
+      const viewer = getViewer();
+      viewer.pan(dx, dy);
+      viewer.zoom(factor, ...place(clientX, clientY));
+    }),
+    wheelRequiresModifier: () => !dialog.open,
+    onWheelBlocked: () => {
+      scrollHint.classList.add("shown");
+      setHintTimer(setTimeout(() => scrollHint.classList.remove("shown"), 1400));
+    },
+    onWheelPan: change((dx, dy, x, y) => getViewer().pan_at(...place(x, y), dx, dy)),
+    onWheelZoom: (factor, x, y) => zoomBy(factor, ...place(x, y)),
+    onKeyPan: change((dx, dy, { shiftKey }) => {
+      const viewer = getViewer();
+      if (shiftKey) viewer.pan(dx * 3, dy * 3);
+      else viewer.orbit(dx, dy);
+    }),
+    onZoomStep: (factor) => animateZoom(factor),
+    onFit: () => lookAt(...VIEWS.fit),
+    onExpand: openDialog,
+  });
+  const onKeyDown = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const lift = { q: -40, e: 40 }[e.key.toLowerCase()];
+    if (lift) {
+      e.preventDefault();
+      change(() => getViewer().elevate(lift))();
+      return;
+    }
+    const preset = { 1: VIEWS.fit, 2: VIEWS.top, 3: VIEWS.side, 4: VIEWS.low }[e.key];
+    if (!preset) return;
+    e.preventDefault();
+    lookAt(...preset);
+  };
+  const onDblClick = (e) => animateZoom(e.shiftKey ? 0.5 : 2, ...place(e.clientX, e.clientY));
+  root.addEventListener("keydown", onKeyDown);
+  root.addEventListener("dblclick", onDblClick);
+  return {
+    resetVelocity: () => { velocity = null; },
+    destroy() {
+      panZoom.destroy();
+      root.removeEventListener("pointerdown", onPointerDown);
+      root.removeEventListener("keydown", onKeyDown);
+      root.removeEventListener("dblclick", onDblClick);
+    },
+  };
 }
 
 // Call show(host, attempt) once a figure is near, since there is a lot to load. The picture stays if it doesn't work.
 export function showWhenNear(host, show) {
-  new IntersectionObserver((entries, observer) => {
-    if (!entries.some((entry) => entry.isIntersecting)) return;
-    observer.disconnect();
-    load(host, show);
-  }, { rootMargin: "600px" }).observe(host);
+  whenNear(host, () => load(host, show));
 }
 
 // Loading can fail for a moment, such as while the preview is built again, so try a few times.
