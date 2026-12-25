@@ -1,8 +1,6 @@
 // Compares every arrow in the diagrams beside the CNN accelerator's layouts with the netlist. There has to
 // be a path from the cells of one box to the ones of the other that doesn't go through any other box.
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { before, describe, it } from "node:test";
 
 import { adderPlan } from "../src/projects/cnn-accelerator/cnn-adder-plans.js";
@@ -11,9 +9,9 @@ import { diagramOf } from "../src/projects/cnn-accelerator/cnn-diagrams.js";
 import { driverOf, isClock, kindOf, loadAdders, loadChip, loadLibrary, loadStates, pinsOf, sinksOf } from "../src/projects/cnn-accelerator/cnn-gates.js";
 import { cellOf, childrenOf, initChip, isSharedScope, membersOf } from "../src/projects/cnn-accelerator/cnn-layout-model.js";
 import { BLOCKS } from "../src/projects/cnn-accelerator/cnn-layout-text.js";
+import { baseFetch } from "./cnn_test_helpers.mjs";
 
-const FILES = { "cnn-cells": "cells.json", "cnn-adders": "adders.json", "cnn-states": "states.json", "cnn-rtl": "rtl/gates.bin", "cnn-hls": "hls/gates.bin" };
-globalThis.fetch = async (url) => new Response(fs.readFileSync(path.join(process.env.LAYOUTS, FILES[url.split("/").at(-1).split(".")[0]])));
+globalThis.fetch = baseFetch;
 
 const RAM = "image RAM";
 

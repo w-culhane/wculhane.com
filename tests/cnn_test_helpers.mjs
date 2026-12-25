@@ -152,7 +152,16 @@ function collectMatches(root, selector, { includeSelf = false } = {}) {
   return found;
 }
 
-export const stubCanvasContext = () => ({
+export const stubCanvasContext = (overrides = {}) => ({
+  fillStyle: "",
+  strokeStyle: "",
+  lineWidth: 1,
+  lineJoin: "miter",
+  globalAlpha: 1,
+  globalCompositeOperation: "source-over",
+  font: "",
+  textAlign: "",
+  textBaseline: "",
   resetTransform() {},
   clearRect() {},
   setTransform() {},
@@ -174,6 +183,7 @@ export const stubCanvasContext = () => ({
   measureText: (text) => ({ width: String(text).length * 7 }),
   fillText() {},
   strokeText() {},
+  ...overrides,
 });
 
 export const makeNode = (tag) => {
@@ -286,6 +296,17 @@ export const makeNode = (tag) => {
       if (!this.parentNode) return;
       const idx = this.parentNode.children.indexOf(this);
       if (idx >= 0) this.parentNode.children.splice(idx, 1);
+      this.parentNode = null;
+    },
+    replaceWith(other) {
+      if (!this.parentNode) return;
+      const idx = this.parentNode.children.indexOf(this);
+      if (idx < 0) return;
+      if (other && typeof other === "object") {
+        other.remove?.();
+        other.parentNode = this.parentNode;
+      }
+      this.parentNode.children.splice(idx, 1, other);
       this.parentNode = null;
     },
     contains(target) {
@@ -423,7 +444,6 @@ export const makeNode = (tag) => {
   return node;
 };
 
-const elementAtPoint = null;
 const docListeners = new Map();
 globalThis.CSS ??= { escape: (s) => String(s).replace(/([^a-zA-Z0-9_-])/g, "\\$1") };
 globalThis.devicePixelRatio ??= 1;
@@ -452,7 +472,7 @@ globalThis.document = {
   addEventListener(type, fn) {
     docListeners.set(type, [...(docListeners.get(type) ?? []), fn]);
   },
-  elementFromPoint: () => elementAtPoint,
+  elementFromPoint: () => null,
 };
 
 function decodeEntities(text) {
@@ -466,17 +486,10 @@ function decodeEntities(text) {
 }
 
 function buildMachinesFromHtml() {
-  const specs = [
-    ["rtl control dram-reader", "rtl/state-machines.html", 0, null, [0, 332]],
-    ["rtl control row-control", "rtl/state-machines.html", 1, null, [0, 280]],
-    ["rtl control convolver-control", "rtl/state-machines.html", 2, null, [0, 172]],
-    ["rtl image rows sram", "rtl/state-machines.html", 3, [0, 2], [0, 118]],
-    ["rtl control dram-writer", "rtl/state-machines.html", 3, [2, 4], [144, 118]],
-    ["hls control states", "hls/state-machine.html", 0, null, [0, 370]],
-  ];
+  const { machines: specs } = JSON.parse(fs.readFileSync(path.join(FIGURES, "meta.json"), "utf8"));
   const fileChunks = new Map();
   const result = {};
-  specs.forEach(([key, rel, idx, slice, [top, height]], seq) => {
+  specs.forEach(({ key, file: rel, index: idx, slice, view: [top, height] }, seq) => {
     if (!fileChunks.has(rel)) {
       fileChunks.set(rel, fs.readFileSync(path.join(FIGURES, rel), "utf8").split('<div class="machine').slice(1));
     }

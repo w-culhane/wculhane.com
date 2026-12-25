@@ -8,7 +8,7 @@ import { kindOf, resetCache } from "../src/projects/cnn-accelerator/cnn-gates.js
 import { createPainter } from "../src/projects/cnn-accelerator/cnn-gates-view.js";
 import { lookAt, membersOf } from "../src/projects/cnn-accelerator/cnn-layout-model.js";
 import { build as buildLayouts } from "../src/projects/cnn-accelerator/cnn-layouts.js";
-import { baseFetch, loadTestData, makeHost, makeNode } from "./cnn_test_helpers.mjs";
+import { baseFetch, loadTestData, makeHost, makeNode, stubCanvasContext } from "./cnn_test_helpers.mjs";
 
 let library;
 let chips;
@@ -24,8 +24,7 @@ describe("cnn-gates-view.js createPainter()", () => {
   it("shows metal from the top layer down before transistors, and then only as outlines, without WebGL2", () => {
     const [drawn, cleared] = [new Set(), new Set()];
     const makeCtx = () => {
-      const target = { globalAlpha: 1, globalCompositeOperation: "source-over", measureText: () => ({ width: 0 }) };
-      for (const name of ["resetTransform", "clearRect", "setTransform", "strokeRect", "beginPath", "moveTo", "lineTo", "closePath", "rect", "stroke", "save", "restore", "clip", "translate", "rotate", "drawImage", "fillText", "strokeText"]) target[name] = () => {};
+      const target = stubCanvasContext();
       target.fillRect = () => drawn.add(target.fillStyle);
       target.fill = () => (target.globalCompositeOperation === "destination-out" ? cleared : drawn).add(target.fillStyle);
       return target;
@@ -59,34 +58,19 @@ describe("cnn-gates-view.js createPainter()", () => {
     const checkFinite = (name, args) => {
       for (const v of args) if (typeof v === "number") assert.ok(Number.isFinite(v), `Non-finite ${name}: ${JSON.stringify(args)}`);
     };
-    const makeCtx = () => ({
-      fillStyle: "",
-      strokeStyle: "",
-      lineWidth: 1,
-      lineJoin: "miter",
-      globalAlpha: 1,
-      font: "",
-      textAlign: "",
-      textBaseline: "",
-      resetTransform() {},
+    const makeCtx = () => stubCanvasContext({
       clearRect(...args) { checkFinite("clearRect", args); ops.push("clearRect"); },
       setTransform(...args) { checkFinite("setTransform", args); },
       fillRect(...args) { checkFinite("fillRect", args); ops.push("fillRect"); },
       strokeRect(...args) { checkFinite("strokeRect", args); ops.push("strokeRect"); },
-      beginPath() {},
       moveTo(...args) { checkFinite("moveTo", args); },
       lineTo(...args) { checkFinite("lineTo", args); },
-      closePath() {},
       rect(...args) { checkFinite("rect", args); },
       fill() { ops.push("fill"); },
       stroke() { ops.push("stroke"); },
-      save() {},
-      restore() {},
-      clip() {},
       translate(...args) { checkFinite("translate", args); },
       rotate(...args) { checkFinite("rotate", args); },
       drawImage() { ops.push("drawImage"); },
-      measureText: (text) => ({ width: String(text).length * 7 }),
       fillText(text, ...args) { checkFinite("fillText", args); ops.push(`fillText:${text}`); },
       strokeText(text, ...args) { checkFinite("strokeText", args); ops.push(`strokeText:${text}`); },
     });
@@ -148,37 +132,7 @@ describe("cnn-gates-view.js createPainter()", () => {
 
   it("omits hidden NMOS/PMOS diffusion and devices when highlighting a picked net or device", () => {
     const moveCounts = [];
-    const makeCtx = () => ({
-      fillStyle: "",
-      strokeStyle: "",
-      lineWidth: 1,
-      lineJoin: "miter",
-      globalAlpha: 1,
-      font: "",
-      textAlign: "",
-      textBaseline: "",
-      resetTransform() {},
-      clearRect() {},
-      setTransform() {},
-      fillRect() {},
-      strokeRect() {},
-      beginPath() {},
-      moveTo() {},
-      lineTo() {},
-      closePath() {},
-      rect() {},
-      fill() {},
-      stroke() {},
-      save() {},
-      restore() {},
-      clip() {},
-      translate() {},
-      rotate() {},
-      drawImage() {},
-      measureText: (text) => ({ width: String(text).length * 7 }),
-      fillText() {},
-      strokeText() {},
-    });
+    const makeCtx = () => stubCanvasContext();
     const origPath2D = globalThis.Path2D;
     const origCreate = globalThis.document.createElement;
     let currentMoves = 0;
@@ -520,14 +474,13 @@ describe("cnn-layouts.js controller", () => {
     }
     const vwNow = svgRoot.getAttribute("viewBox").split(" ").map(Number)[2];
     const scaleNow = chipDiv.clientWidth / (vwNow / 10);
-    if (scaleNow >= 16 && scaleNow < 24) {
-      const toggles = Object.fromEntries(bar.querySelectorAll(".layers button").map((b) => [b.textContent, b.disabled]));
-      for (const name of ["NMOS", "PMOS", "poly", "M1"]) {
-        assert.equal(toggles[name], false, `Expected ${name} enabled at scale ${scaleNow.toFixed(1)}`);
-      }
-      for (const name of ["M2", "M3", "M4+", "power"]) {
-        assert.equal(toggles[name], true, `Expected ${name} disabled in single-cell view`);
-      }
+    assert.ok(scaleNow >= 16 && scaleNow < 24, `Expected scale in [16, 24), got ${scaleNow.toFixed(1)}`);
+    const toggles = Object.fromEntries(bar.querySelectorAll(".layers button").map((b) => [b.textContent, b.disabled]));
+    for (const name of ["NMOS", "PMOS", "poly", "M1"]) {
+      assert.equal(toggles[name], false, `Expected ${name} enabled at scale ${scaleNow.toFixed(1)}`);
+    }
+    for (const name of ["M2", "M3", "M4+", "power"]) {
+      assert.equal(toggles[name], true, `Expected ${name} disabled in single-cell view`);
     }
   });
 

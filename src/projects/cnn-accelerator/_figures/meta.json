@@ -62,5 +62,13 @@
     "#ef5a8a",
     "#f2e06b",
     "#8f9bff"
+  ],
+  "machines": [
+    { "key": "rtl control dram-reader", "file": "rtl/state-machines.html", "index": 0, "slice": null, "view": [0, 332] },
+    { "key": "rtl control row-control", "file": "rtl/state-machines.html", "index": 1, "slice": null, "view": [0, 280] },
+    { "key": "rtl control convolver-control", "file": "rtl/state-machines.html", "index": 2, "slice": null, "view": [0, 172] },
+    { "key": "rtl image rows sram", "file": "rtl/state-machines.html", "index": 3, "slice": [0, 2], "view": [0, 118] },
+    { "key": "rtl control dram-writer", "file": "rtl/state-machines.html", "index": 3, "slice": [2, 4], "view": [144, 118] },
+    { "key": "hls control states", "file": "hls/state-machine.html", "index": 0, "slice": null, "view": [0, 370] }
   ]
 }

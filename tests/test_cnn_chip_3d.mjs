@@ -1,13 +1,11 @@
 // What the 3D view of the chip gives to the viewer, from the real data
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { before, describe, it } from "node:test";
 import { HEIGHT, loadChip, loadLibrary } from "../src/projects/cnn-accelerator/cnn-gates.js";
 import { grow, layerLevel, rowWidths, sceneOf } from "../src/projects/cnn-accelerator/cnn-chip-3d.js";
+import { baseFetch } from "./cnn_test_helpers.mjs";
 
 const METALS = Array.from({ length: 10 }, (_, i) => i + 1);
-const PATHS = { "cnn-cells.json": "cells.json", "cnn-rtl.bin": "rtl/gates.bin", "cnn-hls.bin": "hls/gates.bin" };
 
 for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () => {
   let chip;
@@ -20,7 +18,7 @@ for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () =
 
   before(async () => {
     const original = globalThis.fetch;
-    globalThis.fetch = async (url) => new Response(fs.readFileSync(path.join(process.env.LAYOUTS, PATHS[url.split("/").pop()])));
+    globalThis.fetch = baseFetch;
     try {
       const library = await loadLibrary();
       chip = await loadChip(version);

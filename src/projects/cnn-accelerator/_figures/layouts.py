@@ -41,14 +41,18 @@ def covers(layout: dict) -> str:
     return "".join(paths)
 
 
-MACHINE_SPECS = [
-    ("rtl control dram-reader", "rtl/state-machines.html", 0, None, (0, 332)),
-    ("rtl control row-control", "rtl/state-machines.html", 1, None, (0, 280)),
-    ("rtl control convolver-control", "rtl/state-machines.html", 2, None, (0, 172)),
-    ("rtl image rows sram", "rtl/state-machines.html", 3, (0, 2), (0, 118)),
-    ("rtl control dram-writer", "rtl/state-machines.html", 3, (2, 4), (144, 118)),
-    ("hls control states", "hls/state-machine.html", 0, None, (0, 370)),
-]
+def _machine_specs() -> list[tuple[str, str, int, tuple[int, int] | None, tuple[int, int]]]:
+    meta = json.loads((HERE / "meta.json").read_text(encoding="utf-8"))
+    return [
+        (
+            spec["key"],
+            spec["file"],
+            spec["index"],
+            tuple(spec["slice"]) if spec["slice"] is not None else None,
+            tuple(spec["view"]),
+        )
+        for spec in meta["machines"]
+    ]
 
 
 class _MachineHtmlParser(HTMLParser):
@@ -186,7 +190,7 @@ def machine_templates() -> list[str]:
     """Build self-contained SVG templates for sidebar state-machine views."""
     templates = []
     cache: dict[str, list[tuple[str, list[tuple[str, str]]]]] = {}
-    for seq, (key, rel_path, idx, state_slice, (top, height)) in enumerate(MACHINE_SPECS, start=1):
+    for seq, (key, rel_path, idx, state_slice, (top, height)) in enumerate(_machine_specs(), start=1):
         if rel_path not in cache:
             raw = (HERE / rel_path).read_text(encoding="utf-8")
             cache[rel_path] = _parse_machines(raw)
