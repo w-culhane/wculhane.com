@@ -264,7 +264,7 @@ describe("src/js/viewer.js", () => {
     assert.equal(handle.dragged, true);
     assert.ok(target.classList.contains("dragging"));
     target.dispatch("pointerup", { pointerType: "mouse", pointerId: 1 });
-    assert.deepEqual(calls.end.at(-1), { wasDragging: true, wasPinching: false });
+    assert.deepEqual(calls.end.at(-1), { wasDragging: true, wasPinching: false, wasCanceled: false });
 
     target.dispatch("pointerdown", { pointerType: "touch", pointerId: 2, clientX: 0, clientY: 0 });
     target.dispatch("pointerdown", { pointerType: "touch", pointerId: 3, clientX: 100, clientY: 0 });

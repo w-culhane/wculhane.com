@@ -379,10 +379,10 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
         ? { mode, vx: velocity.vx * 0.55 + ivx * 0.45, vy: velocity.vy * 0.55 + ivy * 0.45, x: clientX, y: clientY, at: now }
         : { mode, vx: ivx, vy: ivy, x: clientX, y: clientY, at: now };
     }),
-    onGestureEnd: ({ wasDragging }) => {
+    onGestureEnd: ({ wasDragging, wasCanceled }) => {
       const momentum = velocity;
       velocity = null;
-      if (!wasDragging || !momentum || !viewer) return;
+      if (!wasDragging || wasCanceled || !momentum || !viewer) return;
       if (performance.now() - momentum.at > 60 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       let { vx, vy } = momentum;
       if (Math.hypot(vx, vy) < 0.08) return;

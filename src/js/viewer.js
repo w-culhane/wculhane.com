@@ -176,7 +176,8 @@ export function bindPanZoom(target, {
       dragging = false;
       pinching = false;
       target.classList.remove(draggingClass);
-      onGestureEnd({ wasDragging, wasPinching });
+      // A touch is canceled when the page scrolls instead.
+      onGestureEnd({ wasDragging, wasPinching, wasCanceled: e.type === "pointercancel" });
     }
   };
   const onPointerLeave = (e) => {

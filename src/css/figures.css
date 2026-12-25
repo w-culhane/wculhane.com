@@ -181,7 +181,6 @@ svg.map { --lit: #c48a00; min-width: 0; font-size: 11.5px; }
 
 /* The 3D view, which is a picture until it loads */
 .chip-3d { position: relative; aspect-ratio: 8 / 5; }
-.chip-3d.pannable { touch-action: none; }
 .chip-3d img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .chip-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .chip-3d svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
