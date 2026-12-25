@@ -77,6 +77,28 @@ export function createViewerDialog({
   return { dialog, titleEl, percent, buttons: { zoomOut, zoomIn, actual: actualBtn, fit } };
 }
 
+// Move the parts of a figure (host) into the body of its dialog and back, and return what opens it.
+//   root       what gets the focus in the dialog
+//   parts      what moves, in order
+//   expand     the button that gets the focus back
+//   onExpand, onClose   called once the parts have moved
+export function bindExpand(dialog, { host, body, root, parts = [root], expand, onExpand = () => {}, onClose = () => {} }) {
+  dialog.addEventListener("close", () => {
+    host.prepend(...parts);
+    onClose();
+    host.style.minHeight = "";
+    expand.focus({ preventScroll: true });
+  });
+  return () => {
+    if (dialog.open) return;
+    host.style.minHeight = `${host.getBoundingClientRect().height}px`; // so that the page doesn't move
+    body.prepend(...parts);
+    onExpand();
+    dialog.showModal();
+    root.focus({ preventScroll: true });
+  };
+}
+
 // Shared pointer drag, two-finger pinch, wheel zoom, and keyboard navigation.
 export function bindPanZoom(target, {
   draggingClass = "dragging",
@@ -376,21 +398,8 @@ export function createViewer({
     showAll();
     expand.focus({ preventScroll: true });
   });
-  expand.addEventListener("click", () => {
-    host.style.minHeight = `${host.getBoundingClientRect().height}px`;
-    body.prepend(root);
-    onExpand();
-    dialog.showModal();
-    root.focus({ preventScroll: true });
-    reshape();
-  });
-  dialog.addEventListener("close", () => {
-    host.prepend(root);
-    onClose();
-    host.style.minHeight = "";
-    reshape();
-    expand.focus({ preventScroll: true });
-  });
+  const open = bindExpand(dialog, { host, body, root, expand, onExpand, onClose: () => { onClose(); reshape(); } });
+  expand.addEventListener("click", () => { open(); reshape(); });
 
   const fraction = (x, y) => {
     const at = root.getBoundingClientRect();

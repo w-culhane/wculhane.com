@@ -2,7 +2,7 @@
 // the scene.
 import { el, svg } from "/js/dom.js";
 import { rulersOf } from "/js/rulers.js";
-import { bindPanZoom, createViewerDialog, ZOOM_STEP } from "/js/viewer.js";
+import { bindExpand, bindPanZoom, createViewerDialog, ZOOM_STEP } from "/js/viewer.js";
 
 const SHINE = 12; // like brushed metal
 const VIEW = [-0.5, 0.75]; // which way it faces and how far down it looks at first, in radians
@@ -353,22 +353,19 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     else if (pitch < Math.PI / 2 - 0.05) turnTo(...VIEWS.top);
     else turnTo(...VIEWS.fit);
   });
-  const openDialog = () => {
-    if (dialog.open) return;
-    scrollHint.classList.remove("shown");
-    host.style.minHeight = `${host.getBoundingClientRect().height}px`;
-    body.prepend(root, bar);
-    root.classList.add("zoomed"); // so that touches don't scroll
-    dialog.showModal();
-    root.focus({ preventScroll: true });
-  };
-  expand.addEventListener("click", openDialog);
-  dialog.addEventListener("close", () => {
-    host.prepend(root, bar);
-    root.classList.remove("zoomed");
-    host.style.minHeight = "";
-    expand.focus({ preventScroll: true });
+  const openDialog = bindExpand(dialog, {
+    host,
+    body,
+    root,
+    parts: [root, bar],
+    expand,
+    onExpand: () => {
+      scrollHint.classList.remove("shown");
+      root.classList.add("zoomed"); // so that touches don't scroll
+    },
+    onClose: () => root.classList.remove("zoomed"),
   });
+  expand.addEventListener("click", openDialog);
   const place = (x, y) => {
     const at = root.getBoundingClientRect();
     return [x - at.left - root.clientLeft, y - at.top - root.clientTop];
