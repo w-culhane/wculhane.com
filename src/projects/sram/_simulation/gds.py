@@ -6,6 +6,7 @@
 The wires are traced through the layout and matched to the netlist, which gives them their names.
 """
 
+import hashlib
 import itertools
 import json
 import re
@@ -220,7 +221,10 @@ def match(layout: list[Device], netlist: list[Device], pins: dict[int, str]) -> 
                 around[gate].append((kind, "gate", *sorted((ma, mb))))
                 around[a].append((kind, "end", mg, mb))
                 around[b].append((kind, "end", mg, ma))
-            marks[side] = {net: str(hash((marks[side].get(net), *sorted(near)))) for net, near in around.items()}
+            marks[side] = {
+                net: hashlib.sha256(repr((marks[side].get(net), *sorted(near))).encode()).hexdigest()
+                for net, near in around.items()
+            }
             alike.append(defaultdict(list))
             for net, mark in marks[side].items():
                 alike[side][mark].append(net)

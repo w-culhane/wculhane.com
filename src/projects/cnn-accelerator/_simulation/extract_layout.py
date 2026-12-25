@@ -17,7 +17,11 @@ import re
 import sys
 from pathlib import Path
 
-OUTPUT = Path(os.environ["LAYOUTS"])
+
+def output_dir() -> Path:
+    return Path(os.environ["LAYOUTS"])
+
+
 SCALE = 10  # units per µm in the paths
 WIDEST = 200  # units across the largest gap that is filled
 # µm, of the empty block in the HLS version. It is the size of four of OpenROAD's fakeram45_32x64 side by side.
@@ -212,22 +216,35 @@ def trace(cells, nets, label):
             loads[driver] += sinks
     shares = {}
 
-    def share(name):
+    def share(root):
         """How much of the logic after this cell is in each part, up to the next registers."""
-        if name not in shares:
+        if root in shares:
+            return shares[root]
+        stack = [(root, False)]
+        while stack:
+            name, ready = stack.pop()
+            if ready:
+                total = collections.Counter()
+                for load, pin in loads[name]:
+                    if is_register(load):
+                        parts = {CLOCK if pin in CLOCK_PINS else label(load): 1}
+                    elif "ram_sync" in cells[load][0]:
+                        parts = {CLOCK if "clk" in pin or "rst" in pin else "image rows": 1}
+                    else:
+                        parts = shares[load]
+                    total.update(parts)
+                whole = sum(total.values()) or 1
+                shares[name] = collections.Counter({part: n / whole for part, n in total.items()})
+                continue
+            if name in shares:
+                continue
+            # Pre-seed as empty counter so any combinational cycle matches the recursive behavior.
             shares[name] = collections.Counter()
-            total = collections.Counter()
-            for load, pin in loads[name]:
-                if is_register(load):
-                    parts = {CLOCK if pin in CLOCK_PINS else label(load): 1}
-                elif "ram_sync" in cells[load][0]:
-                    parts = {CLOCK if "clk" in pin or "rst" in pin else "image rows": 1}
-                else:
-                    parts = share(load)
-                total.update(parts)
-            whole = sum(total.values()) or 1
-            shares[name] = collections.Counter({part: n / whole for part, n in total.items()})
-        return shares[name]
+            stack.append((name, True))
+            for load, _ in loads[name]:
+                if not is_register(load) and "ram_sync" not in cells[load][0] and load not in shares:
+                    stack.append((load, False))
+        return shares[root]
 
     return is_register, share
 
@@ -447,12 +464,12 @@ def export(version, source):
     }
     if ram:
         layout["ram"] = ram  # an empty block
-    (OUTPUT / version).mkdir(parents=True, exist_ok=True)
-    (OUTPUT / version / "layout.json").write_text(json.dumps(layout, separators=(",", ":"), ensure_ascii=False))
+    out_dir = output_dir()
+    (out_dir / version).mkdir(parents=True, exist_ok=True)
+    (out_dir / version / "layout.json").write_text(json.dumps(layout, separators=(",", ":"), ensure_ascii=False))
 
 
 if __name__ == "__main__":
-    sys.setrecursionlimit(200_000)
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     for name in ("rtl", "hls"):

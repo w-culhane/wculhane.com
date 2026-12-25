@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 from extract_gates import cell_order, signal
-from extract_layout import OUTPUT, read_def
+from extract_layout import output_dir, read_def
 
 WIDTH = 1 << 14  # cycles in each round, as the bits of a number
 ALL = (1 << WIDTH) - 1
@@ -83,7 +83,7 @@ COUNTERS = {
 def fingerprint(version):
     """What gates.bin has, since positions of cells from a different one would be for the wrong cells.
     The site's tests compare it. It isn't of the compressed file, which can depend on the version of zlib."""
-    return hashlib.sha256(gzip.decompress((OUTPUT / version / "gates.bin").read_bytes())).hexdigest()[:16]
+    return hashlib.sha256(gzip.decompress((output_dir() / version / "gates.bin").read_bytes())).hexdigest()[:16]
 
 
 def evaluate(kind, output, pins):
@@ -130,7 +130,7 @@ class Design:
         self.kinds = {name: cells[name][0] for name in order}
         self.index = {name: i for i, name in enumerate(order)}
         self.registers = {signal(name): name for name in order if self.kinds[name].startswith("DFF")}
-        data = gzip.decompress((OUTPUT / version / "gates.bin").read_bytes())
+        data = gzip.decompress((output_dir() / version / "gates.bin").read_bytes())
         header = json.loads(data[4 : 4 + struct.unpack("<I", data[:4])[0]])
         assert header["cells"] == len(order)
         assert header["signals"] == [signal(name) for name in order if self.kinds[name].startswith("DFF")]
@@ -282,7 +282,7 @@ def main():
                 cell_set = set(cells)
                 flops = sum(design.is_register(name) for name, i in design.index.items() if i in cell_set)
                 print(f"  {key} {state}: {flops} registers, {len(cells) - flops} gates")
-    (OUTPUT / "states.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
+    (output_dir() / "states.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
 
 
 if __name__ == "__main__":

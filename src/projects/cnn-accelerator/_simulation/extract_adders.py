@@ -21,7 +21,7 @@ import re
 import sys
 from pathlib import Path
 
-from extract_layout import OUTPUT, sort_all
+from extract_layout import output_dir, sort_all
 from extract_states import ALL, WIDTH, Design, fingerprint
 from match_sums import ONES, Columns, booth, grid
 
@@ -231,12 +231,27 @@ def rtl(design, rng):
         adders = {cell for cell in cells if design.kinds[cell].startswith(("FA", "HA"))}
         rows = {}
 
-        def row(cell, adders=adders, rows=rows, cells=cells):
+        def row(root, adders=adders, rows=rows, cells=cells):
             """Which row a full adder is in, from how many it comes after."""
-            if cell not in rows:
-                sources = [design.driver[net][0] for net in design.inputs[cell].values() if net in design.driver]
-                rows[cell] = max([row(one) for one in sources if one in cells and not design.is_register(one)], default=0) + (cell in adders)
-            return rows[cell]
+            if root in rows:
+                return rows[root]
+            stack = [(root, False)]
+            while stack:
+                cell, ready = stack.pop()
+                if ready:
+                    sources = [design.driver[net][0] for net in design.inputs[cell].values() if net in design.driver]
+                    rows[cell] = max([rows[one] for one in sources if one in cells and not design.is_register(one)], default=0) + (cell in adders)
+                    continue
+                if cell in rows:
+                    continue
+                rows[cell] = 0
+                stack.append((cell, True))
+                for net in design.inputs[cell].values():
+                    if net in design.driver:
+                        one = design.driver[net][0]
+                        if one in cells and not design.is_register(one) and one not in rows:
+                            stack.append((one, False))
+            return rows[root]
 
         roles = {}
         for which, sums in enumerate((products, add(products, design.read(total)))):
@@ -583,7 +598,6 @@ def work(job):
 
 
 def main():
-    sys.setrecursionlimit(200_000)
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     data = {"gates": {version: fingerprint(version) for version in ("rtl", "hls")}}
@@ -612,7 +626,7 @@ def main():
                 assert 0 <= which < 16 and 0 <= role < 16 and -1 <= high <= 30 and -1 <= low <= 30, (which, role, high, low)
             codes = [((which * 16 + role) * 32 + high + 1) * 32 + low + 1 for _, (which, role, high, low) in cells]
             data[version][f"{block} {stage} {lane}"] = [steps, codes]
-    (OUTPUT / "adders.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
+    (output_dir() / "adders.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
 
 
 if __name__ == "__main__":

@@ -140,6 +140,7 @@
               root = ./src/projects/cnn-accelerator/_simulation;
               fileset = pkgs.lib.fileset.unions [
                 ./src/projects/cnn-accelerator/_simulation/extract_adders.py
+                ./src/projects/cnn-accelerator/_simulation/extract_cell_lib.py
                 ./src/projects/cnn-accelerator/_simulation/extract_gates.py
                 ./src/projects/cnn-accelerator/_simulation/extract_layout.py
                 ./src/projects/cnn-accelerator/_simulation/extract_states.py
