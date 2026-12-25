@@ -208,7 +208,12 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   const paintLayers = change(() => {
     const isTrue = isRealistic();
     scene.layers.forEach(({ material }, i) => viewer.paint_layer(i, isTrue ? rgb(material) : undefined, isTrue ? SHINE : undefined));
-    for (const key of bar.querySelectorAll(".key")) key.hidden = isTrue; // all of the metals are copper
+    for (const toggle of toggles) {
+      const key = toggle.querySelector(".key");
+      const all = scene.layers.filter(({ group }) => [group].flat().at(-1) === toggle.dataset.group);
+      const layer = all.find(({ name }) => name === toggle.dataset.group) ?? all[0]; // not the vias under a metal
+      if (key) key.style.backgroundColor = isTrue ? layer.material : "";
+    }
   });
   const showAll = change(() => viewer.look_from(...VIEW));
   const lookAt = (yaw, pitch) => {
