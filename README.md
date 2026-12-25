@@ -21,8 +21,10 @@ Pushing to `tonic` deploys the site to GitHub Pages.
       have a hash of what is in them, so browsers don't mix old and new ones.
       `capture.py` runs the 3D view in a headless browser to take the picture that the page shows
       before it loads. `nix build .#chip3d` and `nix build .#sram3d` make only the pictures.
-    - `_simulation/`: scripts that make the data for the CNN accelerator, which the build runs.
-      `simulate.py` is for the RTL. The others are for the layouts, and write to `$LAYOUTS`.
+    - `_simulation/`: scripts that make the data for the figures, which the build runs. For the
+      CNN accelerator, `simulate.py` is for the RTL. The others are for the layouts, and write to
+      `$LAYOUTS`. For the SRAM, `gds.py` reads the redesign's layout, and `waveforms.py` reads the
+      waveforms from HSPICE. `sram/_figures/timing.py` can also print the delays in them.
   - `css/style.css` is on every page. `styles = ["viewer", "figures"]` in a page's frontmatter
     adds `css/viewer.css` and then `css/figures.css`, which has what the projects' figures share.
     A project's own stylesheet goes after them by its path, as in `"/projects/sram/sram.css"`.
@@ -47,8 +49,12 @@ Pushing to `tonic` deploys the site to GitHub Pages.
 - `tests/`: unit tests for `sitegen/`, run by `nix flake check` along with JS (`biome.json`) and
   Python (`ruff.toml`) lint checks. The tests for `stack3d/` are in its own files.
 
-The resume, the course flowcharts, and the RTL of the CNN accelerator come from other repositories,
-through `flake.nix`. The build simulates the RTL with `simulate.py` to get the data
-behind some of the figures, and reads its layouts, which are in the same repository. `nix build
-.#simulation` and `nix build .#layouts` run only those. The layouts take a few minutes, but only when
-they or the scripts change.
+The resume, the course flowcharts, and the original files behind the projects' figures come from
+other repositories, through `flake.nix`: the CNN accelerator's RTL and layouts, the DMA transfers of
+its HLS version, and the SRAMs' layout and waveforms. If a file here can be made from another, the
+build should make it. `sram/_figures/layout.json` is still an exception. Deploying needs a token that
+can read the private repositories, which `.github/workflows/deploy-pages.yml` lists.
+
+The build simulates the RTL with `simulate.py` to get the data behind some of the figures, and reads
+its layouts, which are in the same repository. `nix build .#simulation`, `.#layouts`, and `.#sram`
+run only those. The layouts take a few minutes, but only when they or the scripts change.
