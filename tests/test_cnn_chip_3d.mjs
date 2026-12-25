@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { before, describe, it } from "node:test";
 import { HEIGHT, loadChip, loadLibrary } from "../src/projects/cnn-accelerator/cnn-gates.js";
-import { addDummies, grow, layerLevel, rowWidths, sceneOf } from "../src/projects/cnn-accelerator/cnn-chip-3d.js";
+import { grow, layerLevel, rowWidths, sceneOf } from "../src/projects/cnn-accelerator/cnn-chip-3d.js";
 
 const METALS = Array.from({ length: 10 }, (_, i) => i + 1);
 const PATHS = { "cnn-cells.json": "cells.json", "cnn-rtl.bin": "rtl/gates.bin", "cnn-hls.bin": "hls/gates.bin" };
@@ -46,27 +46,6 @@ for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () =
     for (const [layer] of scene.cells.flatMap(({ polygons }) => polygons)) {
       const { name, group } = scene.layers[layer] ?? {};
       assert.ok(name === "metal1" || [group].flat().includes("cells"), `${layer} is ${name}`);
-    }
-  });
-
-  it("keeps the dummy silicon and gates away from each other and the filler cells", () => {
-    const outline = ([layer, points]) => {
-      const [x, y] = [0, 1].map((axis) => points.filter((_, i) => i % 2 === axis));
-      return { name: scene.layers[layer].name, box: [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)] };
-    };
-    const kinds = scene.cells.filter(({ polygons }) => polygons.some(([layer]) => scene.layers[layer].name === "fill-active"));
-    assert.ok(kinds.length > 0);
-    for (const { width, polygons } of kinds) {
-      const shapes = polygons.map(outline);
-      const spare = shapes.filter(({ name }) => /^fill-(active|spacer)$/.test(name));
-      const others = shapes.filter(({ name }) => !name.startsWith("fill-"));
-      for (const one of spare) {
-        const [a, b, c, d] = one.box;
-        assert.ok(a > 0 && b > 0 && c < width && d < HEIGHT);
-        for (const { box } of [...spare.filter((other) => other !== one), ...others]) {
-          assert.ok(a >= box[2] || c <= box[0] || b >= box[3] || d <= box[1], `${one.box} touches ${box}`);
-        }
-      }
     }
   });
 
@@ -197,34 +176,6 @@ for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () =
     }
   });
 
-  it("adds dummy metal that doesn't touch any wires", () => {
-    const named = (name) => scene.layers.find((layer) => layer.name === name);
-    const before = scene.layers.map(({ boxes }) => boxes.length);
-    addDummies(scene);
-    scene.layers.forEach(({ name, boxes }, i) => assert.equal(boxes.length > before[i], name.startsWith("dummy"), name));
-    for (const metal of METALS.slice(1)) {
-      const dummies = boxesOf(`dummy${metal}`);
-      assert.ok(dummies.every(([x, y, w, h]) => x > 0 && y > 0 && x + w < scene.width && y + h < scene.height));
-      // The nearest wires are at least the smallest distance that the process allows
-      const space = [0.07, 0.07, 0.14, 0.14, 0.14, 0.4, 0.4, 0.8, 0.8][metal - 2];
-      const squares = new Map();
-      const cover = ([x, y, w, h], each) => {
-        for (let a = Math.floor((x - space) / 4); a <= (x + w + space) / 4; a += 1) {
-          for (let b = Math.floor((y - space) / 4); b <= (y + h + space) / 4; b += 1) each(`${a} ${b}`);
-        }
-      };
-      for (const box of dummies) cover(box, (key) => squares.set(key, [...(squares.get(key) ?? []), box]));
-      for (const box of [`metal${metal}`, `pads${metal}`, `power${metal}`].flatMap(boxesOf)) {
-        const [x, y, w, h] = box;
-        cover(box, (key) => {
-          for (const [a, b, c, d] of squares.get(key) ?? []) {
-            assert.ok(x >= a + c + space - 1e-3 || a >= x + w + space - 1e-3 || y >= b + d + space - 1e-3 || b >= y + h + space - 1e-3, `${named(`dummy${metal}`).name} ${box}`);
-          }
-        });
-      }
-    }
-  });
-
   it("fills every gap between cells, without going over any", () => {
     const widths = scene.cells.slice(chip.kinds.length).map(({ width }) => width);
     const [left] = chip.origin;
@@ -243,7 +194,7 @@ for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () =
   });
 
   if (version === "hls") {
-    it("has a block for the image RAM, with no cells, fillers, or dummy metal in it", () => {
+    it("has a block for the image RAM, with no cells or fillers in it", () => {
       const [x, y, w, h] = scene.block;
       const isIn = ([a, b, c, d]) => a < x + w && a + c > x && b < y + h && b + d > y;
       const ram = scene.layers.filter(({ name }) => name === "ram").sort((a, b) => a.bottom - b.bottom);
@@ -252,9 +203,8 @@ for (const version of ["rtl", "hls"]) describe(`cnn-chip-3d.js ${version}`, () =
       assert.equal(ram.at(-1).top, scene.layers.find(({ name }) => name === "metal4").top);
       for (let i = 0; i < chip.count; i += 1) assert.ok(!isIn([chip.x[i], chip.y[i], chip.kinds[chip.kind[i]].width, HEIGHT]));
       for (const gap of scene.gaps) assert.ok(!isIn([gap.x, gap.y, scene.cells[chip.kinds.length + gap.kind].width, HEIGHT]));
-      addDummies(scene);
       for (const metal of [1, 2, 3, 4]) {
-        for (const name of ["metal", "pads", ...(metal > 1 ? ["power", "dummy"] : [])]) assert.ok(!boxesOf(`${name}${metal}`).some(isIn), `${name}${metal}`);
+        for (const name of ["metal", "pads", ...(metal > 1 ? ["power"] : [])]) assert.ok(!boxesOf(`${name}${metal}`).some(isIn), `${name}${metal}`);
       }
     });
   }

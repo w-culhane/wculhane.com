@@ -27,15 +27,6 @@ const MATERIALS = {
 const [P_WELL, N_WELL] = ["#15181d", "#33291f"];
 const [P_SIDE, N_SIDE] = ["#46525f", "#7a5f45"]; // of the wells between trenches, lighter to stand out
 const GAP = 0.05; // between the colors of cells
-// Squares of dummy metal, as [size, gap between them, least distance from wires] in µm. The layout and the
-// design rules don't have any, so these are typical proportions for the widths on Metal 2 and up.
-const DUMMIES = [
-  [0.5, 0.2, 0.14], [0.5, 0.2, 0.14], [0.8, 0.4, 0.28], [0.8, 0.4, 0.28], [0.8, 0.4, 0.28],
-  [1.6, 0.8, 0.8], [1.6, 0.8, 0.8], [3.2, 1.6, 1.6], [3.2, 1.6, 1.6],
-];
-// The same for silicon and gates, as [left, top, right, bottom] in four sites of a gap
-const FILL_ACTIVE = [[0.07, 0.17, 0.35, 0.6], [0.07, 0.9, 0.35, 1.23]];
-const FILL_POLY = [[0.45, 0.2, 0.5, 1.2], [0.62, 0.2, 0.67, 1.2]];
 const GLASS_TOP = 14.09; // of the glass over the wires, from the same file as the metals
 // The bottom of the silicon with the colors and the actual materials. It is cut off, since chips are about 100 thick.
 const BASES = [-9, -20];
@@ -45,7 +36,6 @@ const NAMES = { rtl: "RTL", hls: "HLS" };
 const NEAREST = 1.5; // that the view gets to the ground
 const [MOST, START] = [20, 3]; // times the actual height
 
-const darker = (color) => `#${[1, 3, 5].map((i) => Math.round(Number.parseInt(color.slice(i, i + 2), 16) * 0.45).toString(16).padStart(2, "0")).join("")}`;
 const bgr = (color) => {
   const n = rgb(color);
   return ((n & 255) << 16) | (n & 0xff00) | (n >> 16);
@@ -54,7 +44,7 @@ const bgr = (color) => {
 // Stack level (0 for silicon/cells, 1..10 for metals and the vias connecting up to them)
 export function layerLevel(name) {
   if (name === "glass") return METALS.length;
-  const match = name.match(/^(metal|pads|power|dummy|via|cuts)(\d+)$/);
+  const match = name.match(/^(metal|pads|power|via|cuts)(\d+)$/);
   if (!match) return 0;
   const n = Number(match[2]);
   return match[1] === "via" || match[1] === "cuts" ? n + 1 : n;
@@ -116,30 +106,6 @@ function fillGaps(chip, fillers) {
   return placed;
 }
 
-// Metal that isn't connected to anything, which goes in the empty parts of each layer so that they get polished
-// evenly. This puts it on the dummy layers of a scene, as a grid of squares without the ones near wires.
-export function addDummies({ width, height, layers, block }) {
-  DUMMIES.forEach(([size, gap, away], i) => {
-    const step = size + gap;
-    const [columns, rows] = [width, height].map((n) => Math.floor((n - gap) / step));
-    const isNear = new Uint8Array(columns * rows);
-    const inRam = block && i + 2 <= RAM_METALS ? block : [];
-    for (const boxes of [inRam, ...["metal", "pads", "power"].map((name) => layers.find((layer) => layer.name === `${name}${i + 2}`).boxes)]) {
-      for (let at = 0; at < boxes.length; at += 4) {
-        const [x, y, w, h] = [boxes[at], boxes[at + 1], boxes[at + 2], boxes[at + 3]];
-        const first = (start) => Math.max(Math.floor((start - away - step) / step) + 1, 0);
-        const last = (end, count) => Math.min(Math.ceil((end + away - gap) / step), count);
-        const [from, to] = [first(x), last(x + w, columns)];
-        for (let row = first(y); row < last(y + h, rows); row += 1) isNear.fill(1, row * columns + from, row * columns + Math.max(from, to));
-      }
-    }
-    const { boxes } = layers.find((layer) => layer.name === `dummy${i + 2}`);
-    isNear.forEach((near, at) => {
-      if (!near) boxes.push(gap + (at % columns) * step, gap + Math.floor(at / columns) * step, size, size);
-    });
-  });
-}
-
 // Everything in the chip, as layers with { name, group, bottom, top, color, material, boxes, colors, detail }, and
 // cells with the layer of each of their shapes, and then the ones in the gaps between them. Boxes are flat lists of x, y, width, and height. A layer with
 // more than one group only shows when all of them do. One with `only` is just for the actual materials
@@ -192,13 +158,6 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
   // The contacts are in two pieces, since the ones on poly start higher.
   layer("plug", "cells", [SURFACE, POLY], "#f4efe2", { isRound: true });
   layer("contact", "cells", [POLY, METALS[0][0]], "#f4efe2", { isRound: true });
-  // Silicon and gates that aren't connected to anything, for the same reason as the dummy metal
-  const spare = ["cells", "dummy"];
-  layer("fill-well", spare, [0, junction], P_SIDE, { material: SILICON });
-  layer("fill-active", spare, [junction, SURFACE], darker(colors.nmos), { material: SILICIDE });
-  layer("fill-poly", spare, [SURFACE, POLY], darker(colors.poly), { material: SILICIDE });
-  layer("fill-spacer", spare, [SURFACE, POLY - SHOULDER], darker("#9a6a62"), { material: NITRIDE });
-
   const groupAt = (metal) => `metal${Math.min(metal, 4)}`;
   // The lowest vias are left out from far away. There are few enough above them to always draw, so that
   // the pins on the edges don't look like they float.
@@ -215,7 +174,6 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
     holes[i] = layer(`via${i}`, group, between, colors[group], { detail: i < 4 ? 0.07 : 0, isRound: i < 7 });
     power[metal] = layer(`power${metal}`, "power", span, colors.power);
     cuts[i] = layer(`cuts${i}`, "power", between, colors.power, { isRound: i < 7 });
-    layer(`dummy${metal}`, [group, "dummy"], span, darker(colors[group])); // empty until addDummies
   });
 
   for (const [x, y, long, wide] of chip.rails) wires[1].boxes.push(x, y - wide / 2, long, wide);
@@ -291,18 +249,6 @@ export function sceneOf(chip, { kinds, fillers, vias }) {
       ...contacts.flatMap((points) => [["plug", points], ["contact", points]]),
     ].map(([name, points]) => [number[name], points.map((n) => n / 1000)]),
   }));
-  // Wide gaps also have silicon and gates in every four sites.
-  for (const { width: wide, polygons } of between) {
-    for (let x = 0; x + 4 * SITE < wide + 1e-6; x += 4 * SITE) {
-      const add = (name, [a, b, c, d]) => polygons.push([number[name], [x + a, b, x + c, b, x + c, d, x + a, d]]);
-      const edge = SPACER / 1000;
-      for (const box of FILL_ACTIVE) for (const name of ["fill-well", "fill-active"]) add(name, box);
-      for (const [a, b, c, d] of FILL_POLY) {
-        add("fill-poly", [a, b, c, d]);
-        add("fill-spacer", [a - edge, b - edge, c + edge, d + edge]);
-      }
-    }
-  }
   return { width, height, layers, block, cells: [...cells, ...between], gaps: fillGaps(chip, fillers) };
 }
 
@@ -334,12 +280,6 @@ async function prepare(version) {
     label: `${title} in 3D`,
     alt: version === "hls" ? "The HLS version's chip at an angle, with a block for its image RAM in one corner." : undefined,
     fill: (viewer) => addCells(viewer, scene, chip),
-    later: {
-      dummy() {
-        addDummies(scene);
-        return scene.layers.filter(({ name }) => name.startsWith("dummy"));
-      },
-    },
   };
 }
 
@@ -351,7 +291,7 @@ async function show(host, attempt) {
     nearest: NEAREST,
     most: MOST,
     start: START,
-    realistic: { shows: "dummy", disables: "oxide" }, // the oxide is clear, like the glass
+    realistic: { disables: "oxide" }, // the oxide is clear, like the glass
     peel: {
       levelOf: layerLevel,
       labelOf: (n) => (n === METALS.length ? "all" : n ? `≤M${n}` : "cells"),

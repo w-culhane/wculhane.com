@@ -43,15 +43,12 @@ export async function loadStack3d(attempt) {
 //   nearest    that the view gets to the ground
 //   most, start    how much taller than it actually is it can be, and is at first
 //   fill       adds anything else to a new viewer
-//   later      { group: a function that adds the boxes of it to the scene, and returns the layers that they are on }
-//              for groups that aren't there until they are shown
-//   realistic  what is different with the actual materials: a group that shows if there is one, and one that
-//              can't
+//   realistic  what is different with the actual materials: { disables: a group that can't show }
 //   peel       { levelOf(name), labelOf(level) } if the bar has a layer peel slider
 //   alt        what it looks like, if that isn't the same as for the picture
-// This returns a function that changes to another { scene, title, label, alt, fill, later }.
+// This returns a function that changes to another { scene, title, label, alt, fill }.
 export function showScene(host, { Viewer, nearest, most, start, realistic: actual, peel: peelSpec, ...first }) {
-  let { scene, title, label, alt, fill, later } = first;
+  let { scene, title, label, alt, fill } = first;
   const root = host.querySelector(".chip");
   const bar = host.querySelector(".viewer-bar");
   const [realistic, reflections, rulers, expand, fit] = ["realistic", "reflections", "rulers", "expand", "fit"].map((name) => bar.querySelector(`[data-action="${name}"]`));
@@ -67,8 +64,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   });
   scrollHint.setAttribute("aria-hidden", "true");
   const toggles = [...bar.querySelectorAll("[data-group]")];
-  const hidden = new Set(toggles.filter((toggle) => toggle.getAttribute("aria-pressed") === "false").map((toggle) => toggle.dataset.group));
-  const added = new Set();
+  const hidden = new Set();
   let solo = null;
   let viewer = null;
   let lost = null; // the viewer from before the browser took its context away
@@ -280,24 +276,13 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   root.replaceChildren(canvas, overlay, compass, scrollHint);
   root.classList.add("pannable");
   root.setAttribute("tabindex", "0");
-  // Add the boxes of a group that isn't there until it is shown, and return the layers that they are on.
-  const addLater = (group) => {
-    if (!later?.[group] || added.has(group)) return [];
-    added.add(group);
-    return later[group]();
-  };
   const syncToggles = () => {
     for (const toggle of toggles) toggle.setAttribute("aria-pressed", !hidden.has(toggle.dataset.group));
-  };
-  const loadGroup = (group) => {
-    const changed = addLater(group);
-    if (viewer) scene.layers.forEach((layer, i) => { if (changed.includes(layer)) addBoxes(i); });
   };
   const showGroup = (group, isShown) => {
     solo = null;
     if (isShown) hidden.delete(group);
     else hidden.add(group);
-    if (isShown) loadGroup(group);
     syncToggles();
     showLayers();
   };
@@ -306,15 +291,12 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
       hidden.clear();
       for (const name of solo.previous) hidden.add(name);
       solo = null;
-      // The scene could have changed since then.
-      for (const toggle of toggles) if (!hidden.has(toggle.dataset.group)) loadGroup(toggle.dataset.group);
     } else {
       solo = { group, previous: solo?.previous ?? new Set(hidden) };
       hidden.clear();
       for (const toggle of toggles) {
         if (toggle.dataset.group !== group) hidden.add(toggle.dataset.group);
       }
-      loadGroup(group);
     }
     syncToggles();
     showLayers();
@@ -327,18 +309,17 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   slider.addEventListener("input", stretch);
   peel?.addEventListener("input", showLayers);
   const useless = toggles.find((toggle) => toggle.dataset.group === actual?.disables);
-  let before = {};
+  let before = 0;
   // The actual proportions and materials
   realistic?.addEventListener("click", () => {
     const isOn = !isRealistic();
     realistic.setAttribute("aria-pressed", isOn);
-    if (isOn) before = { height: slider.value, wasShown: !hidden.has(actual.shows) };
-    slider.value = isOn ? 0 : before.height;
+    if (isOn) before = slider.value;
+    slider.value = isOn ? 0 : before;
     slider.disabled = isOn;
     useless.disabled = isOn;
     if (reflections) reflections.disabled = !isOn;
-    if (actual.shows) showGroup(actual.shows, isOn || before.wasShown);
-    else showLayers();
+    showLayers();
     stretch(); // after that, since what is shown changes how far down it goes
     paintLayers();
   });
@@ -459,22 +440,18 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   for (const control of bar.querySelectorAll("button, input")) control.disabled = control === reflections; // which is just for the actual materials
 
   return (next) => {
-    const before = { scene, title, label, alt, fill, later, canvas, viewer, lost, groups: [...added] };
+    const before = { scene, title, label, alt, fill, canvas, viewer, lost };
     stop();
     velocity = null;
     try {
-      ({ scene, title, label, alt, fill, later } = next);
-      added.clear();
-      for (const { dataset: { group } } of toggles) if (!hidden.has(group)) addLater(group);
+      ({ scene, title, label, alt, fill } = next);
       // Each has its own canvas, so that the browser can free everything from the last one.
       [viewer, lost] = [null, null];
       canvas = makeCanvas();
       build();
     } catch (error) {
       const failed = viewer === before.viewer ? null : viewer;
-      ({ scene, title, label, alt, fill, later, canvas, viewer, lost } = before);
-      added.clear();
-      for (const group of before.groups) added.add(group);
+      ({ scene, title, label, alt, fill, canvas, viewer, lost } = before);
       draw();
       try {
         failed?.free();
