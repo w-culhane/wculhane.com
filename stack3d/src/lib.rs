@@ -49,14 +49,15 @@ fn rgb(color: u32) -> [f32; 3] {
 
 #[wasm_bindgen]
 impl Viewer {
-    /// The camera can get as close as `nearest` to the ground. `sheet` is how many
-    /// pixels the pictures of crowded layers have along each side.
+    /// The camera can get as close as `nearest` to the ground. `antialias` is for smooth edges, which takes a
+    /// lot longer to draw. `sheet` is how many pixels the pictures of crowded layers have along each side.
     #[wasm_bindgen(constructor)]
     pub fn new(
         canvas: HtmlCanvasElement,
         width: f32,
         height: f32,
         nearest: f32,
+        antialias: bool,
         sheet: i32,
     ) -> Result<Viewer, JsError> {
         check(
@@ -66,7 +67,7 @@ impl Viewer {
         check(sheet > 0, "sizes have to be above 0")?;
         let options = WebGlContextAttributes::new();
         options.set_alpha(false);
-        options.set_antialias(true);
+        options.set_antialias(antialias);
         let gl = canvas
             .get_context_with_context_options("webgl2", &options)
             .ok()

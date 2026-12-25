@@ -16,6 +16,9 @@ const SLOW = 24; // ms for each frame that is slow enough to make them less shar
 const SAMPLES = 8; // frames to go by before each change
 const [STEP, LEAST] = [0.8, 0.5]; // how much less sharp that makes them each time, and at most
 const PATIENCE = 4; // changes that could have been, while frames are fast, before it tries sharper ones
+// Smoothing edges takes a lot longer, so leave it out where there are at least this many pixels of the screen in each
+// one of the page, and boxes in the scene.
+const [DENSE, CROWDED] = [1.75, 100_000];
 const REST = 150; // ms after it stops until it is sharp again
 
 // The color that each material reflects in daylight, from its measured optical constants
@@ -316,7 +319,9 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
 
   function build() {
     const sheet = matchMedia("(pointer: coarse)").matches ? 1024 : 2048; // less memory on phones
-    viewer = new Viewer(canvas, scene.width, scene.height, nearest, sheet);
+    const count = scene.layers.reduce((sum, { boxes }) => sum + boxes.length / 4, 0);
+    const isSmooth = devicePixelRatio < DENSE || count < CROWDED;
+    viewer = new Viewer(canvas, scene.width, scene.height, nearest, isSmooth, sheet);
     for (const { bottom, top, color } of scene.layers) viewer.add_layer(bottom, top, rgb(color));
     scene.layers.forEach((layer, i) => {
       if (layer.isClear) viewer.clear_layer(i);

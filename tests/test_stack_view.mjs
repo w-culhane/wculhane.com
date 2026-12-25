@@ -6,7 +6,8 @@ import { makeNode } from "./cnn_test_helpers.mjs";
 
 class MockViewer {
   static instances = [];
-  constructor(canvas, width, height, nearest) {
+  constructor(canvas, width, height, nearest, isSmooth) {
+    this.isSmooth = isSmooth;
     this.canvas = canvas;
     this.width = width;
     this.height = height;
@@ -123,6 +124,25 @@ function makeStackHost({ withOxideToggle = true, withVersions = false } = {}) {
   host.append(root, bar);
   return { host, root, bar, realistic, reflections, rulers, slider, peel, toggles, versions };
 }
+
+test("edges are smooth unless the screen is dense and the scene is crowded", () => {
+  const before = globalThis.devicePixelRatio;
+  const isSmooth = (density, count) => {
+    MockViewer.instances = [];
+    globalThis.devicePixelRatio = density;
+    const scene = makeScene("v1");
+    scene.layers[0].boxes = new Array(4 * count).fill(1);
+    showScene(makeStackHost({}).host, { Viewer: MockViewer, nearest: 0.1, levelOf: () => 0, lowest: 1, scene, title: "", label: "" }).destroy();
+    return MockViewer.instances[0].isSmooth;
+  };
+  try {
+    assert.equal(isSmooth(1, 100_000), true);
+    assert.equal(isSmooth(2, 100), true);
+    assert.equal(isSmooth(2, 100_000), false);
+  } finally {
+    globalThis.devicePixelRatio = before;
+  }
+});
 
 test("showScene layer toggles, alt-click solo/unsolo, peel, realistic with/without oxide, version switch, and destroy", async () => {
   MockViewer.instances = [];
