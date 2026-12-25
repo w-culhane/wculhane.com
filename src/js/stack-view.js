@@ -203,6 +203,12 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
     if (!viewer) return;
     animateTo(viewer.fit_view(yaw, pitch), () => viewer.look_from(yaw, pitch));
   };
+  // Turn without moving or zooming, unless everything is in view and should stay that way.
+  const turnTo = (yaw, pitch) => {
+    if (!viewer) return;
+    if (viewer.is_fitted()) lookAt(yaw, pitch);
+    else animateTo([...viewer.view().slice(0, 3), yaw, pitch, viewer.view()[5]]);
+  };
   const zoomBy = change((factor, x = root.clientWidth / 2, y = root.clientHeight / 2) => viewer.zoom(factor, x, y));
   const animateZoom = (factor, x = root.clientWidth / 2, y = root.clientHeight / 2) => {
     if (!viewer) return;
@@ -322,13 +328,14 @@ export function showScene(host, { Viewer, nearest, most, start, floor, realistic
   for (const btn of viewBtns) btn.addEventListener("click", () => lookAt(...VIEWS[btn.dataset.view]));
   compass.addEventListener("pointerdown", (e) => e.stopPropagation());
   compass.addEventListener("dblclick", (e) => e.stopPropagation());
+  compass.addEventListener("keydown", (e) => { if (e.key === "Enter") e.stopPropagation(); }); // or it would expand
   compass.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!viewer) return;
     const [, , , yaw, pitch] = viewer.view();
-    if (Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))) > 0.05) lookAt(0, pitch);
-    else if (pitch < Math.PI / 2 - 0.05) lookAt(...VIEWS.top);
-    else lookAt(...VIEWS.fit);
+    if (Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))) > 0.05) turnTo(0, pitch);
+    else if (pitch < Math.PI / 2 - 0.05) turnTo(...VIEWS.top);
+    else turnTo(...VIEWS.fit);
   });
   const openDialog = () => {
     if (dialog.open) return;

@@ -107,6 +107,10 @@ impl Camera {
         self.limit();
     }
 
+    pub fn is_fitted(&self) -> bool {
+        self.fitted
+    }
+
     /// The fitted camera pose from a given angle, without moving this camera
     pub fn fit_view(&self, yaw: f32, pitch: f32) -> [f32; 6] {
         let mut next = self.clone();

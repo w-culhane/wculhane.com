@@ -269,6 +269,11 @@ impl Viewer {
         self.camera.set_view([tx, ty, tz], yaw, pitch, distance);
     }
 
+    /// Whether everything is in view because it was fitted, and not where the user moved it to
+    pub fn is_fitted(&self) -> bool {
+        self.camera.is_fitted()
+    }
+
     /// The fitted camera pose from a given angle, without moving the camera.
     pub fn fit_view(&self, yaw: f32, pitch: f32) -> Vec<f32> {
         self.camera.fit_view(yaw, pitch).to_vec()
