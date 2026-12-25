@@ -488,7 +488,18 @@
           stack3d-lint = stack3dCheck "lint" [ pkgs.clippy pkgs.rustfmt ] ''
             cargo fmt --check
             cargo clippy --offline --target wasm32-unknown-unknown -- -D warnings
+            cargo clippy --offline --tests -- -D warnings
           '';
+
+          nix =
+            pkgs.runCommand "wculhane-nix-fmt"
+              {
+                nativeBuildInputs = [ pkgs.nixfmt ];
+              }
+              ''
+                nixfmt --check ${./flake.nix}
+                touch "$out"
+              '';
 
           py =
             pkgs.runCommand "wculhane-py-lint"
