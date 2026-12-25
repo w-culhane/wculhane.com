@@ -1,0 +1,201 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { showScene } from "../src/js/stack-view.js";
+import { makeNode } from "./cnn_test_helpers.mjs";
+
+class MockViewer {
+  static instances = [];
+  constructor(canvas, width, height, nearest) {
+    this.canvas = canvas;
+    this.width = width;
+    this.height = height;
+    this.nearest = nearest;
+    this.shown = new Map();
+    this.paints = new Map();
+    this.stretch = 1;
+    this.reflections = true;
+    this.freed = false;
+    MockViewer.instances.push(this);
+  }
+  add_layer() {}
+  clear_layer() {}
+  base_layer() {}
+  round_layer() {}
+  add_boxes() {}
+  look_like() {}
+  show_layer(i, on) { this.shown.set(i, on); }
+  set_stretch(s) { this.stretch = s; }
+  set_reflections(on) { this.reflections = on; }
+  paint_layer(i, color, shine) { this.paints.set(i, [color, shine]); }
+  look_from() {}
+  resize() {}
+  draw() { return false; }
+  level() { return 1; }
+  level_bounds() { return [0.5, 4]; }
+  view() { return [0, 0, 0, 0, 0.75, 10]; }
+  is_fitted() { return true; }
+  fit_view() { return [0, 0, 0, 0, 0.75, 10]; }
+  zoom_view() { return [0, 0, 0, 0, 0.75, 8]; }
+  set_view() {}
+  zoom() {}
+  pan() {}
+  pan_at() {}
+  orbit() {}
+  elevate() {}
+  matrix() { return []; }
+  eye() { return [0, 0, 0]; }
+  prepare() { return false; }
+  free() { this.freed = true; }
+}
+
+function makeScene(name = "v1") {
+  return {
+    width: 100,
+    height: 100,
+    layers: [
+      { name: "m1", group: "m1", bottom: 0, top: 1, color: "#ff0000", material: "#f4c2ae", boxes: [0, 0, 10, 10] },
+      { name: "m2", group: "m2", bottom: 1, top: 2, color: "#00ff00", material: "#a7a39c", boxes: [0, 0, 10, 10] },
+      { name: `${name}-oxide`, group: "oxide", bottom: 0, top: 2, color: "#343535", material: "#343535", isClear: true, boxes: [] },
+    ],
+  };
+}
+
+function makeStackHost({ withOxideToggle = true, withVersions = false } = {}) {
+  const host = makeNode("figure");
+  const root = makeNode("div");
+  root.className = "chip";
+  const img = makeNode("img");
+  img.alt = "Stack image";
+  root.append(img);
+
+  const bar = makeNode("div");
+  bar.className = "viewer-bar";
+  const mkBtn = (action, pressed = "false") => {
+    const b = makeNode("button");
+    b.setAttribute("data-action", action);
+    b.setAttribute("aria-pressed", pressed);
+    return b;
+  };
+  const realistic = mkBtn("realistic", "false");
+  const reflections = mkBtn("reflections", "true");
+  const rulers = mkBtn("rulers", "false");
+  const expand = mkBtn("expand", "false");
+  const fit = mkBtn("fit", "false");
+
+  const slider = makeNode("input");
+  slider.value = "0.5";
+  const sliderOut = makeNode("output");
+  const sliderWrap = makeNode("label");
+  sliderWrap.append(slider, sliderOut);
+  slider.nextElementSibling = sliderOut;
+
+  const peel = makeNode("input");
+  peel.setAttribute("data-action", "peel");
+  peel.max = "3";
+  peel.value = "3";
+  const peelOut = makeNode("output");
+  const peelWrap = makeNode("label");
+  peelWrap.append(peel, peelOut);
+  peel.nextElementSibling = peelOut;
+
+  const groups = withOxideToggle ? ["m1", "m2", "oxide"] : ["m1", "m2"];
+  const toggles = {};
+  bar.append(realistic, reflections, rulers, expand, fit, sliderWrap, peelWrap);
+  for (const group of groups) {
+    const t = makeNode("button");
+    t.setAttribute("data-group", group);
+    t.setAttribute("aria-pressed", "true");
+    t.append(Object.assign(makeNode("span"), { className: "key" }));
+    toggles[group] = t;
+    bar.append(t);
+  }
+  const versions = {};
+  if (withVersions) {
+    for (const v of ["v1", "v2"]) {
+      const vb = makeNode("button");
+      vb.setAttribute("data-version", v);
+      vb.setAttribute("aria-pressed", String(v === "v1"));
+      versions[v] = vb;
+      bar.append(vb);
+    }
+  }
+  host.append(root, bar);
+  return { host, root, bar, realistic, reflections, rulers, slider, peel, toggles, versions };
+}
+
+test("showScene layer toggles, alt-click solo/unsolo, peel, realistic with/without oxide, version switch, and destroy", async () => {
+  MockViewer.instances = [];
+  const levelOf = (name) => (name.startsWith("m1") ? 2 : name.startsWith("m2") ? 3 : 0);
+
+  // With oxide toggle and versions
+  const ui = makeStackHost({ withOxideToggle: true, withVersions: true });
+  const handle = showScene(ui.host, {
+    Viewer: MockViewer,
+    nearest: 0.1,
+    levelOf,
+    lowest: 1,
+    scene: makeScene("v1"),
+    title: "V1",
+    label: "V1 3D",
+    getVersion: async (v) => ({ scene: makeScene(v), title: v.toUpperCase(), label: `${v} 3D` }),
+  });
+  const first = MockViewer.instances[0];
+  assert.equal(first.shown.get(0), true);
+  assert.equal(first.shown.get(1), true);
+
+  // Toggle m1 off and on
+  ui.toggles.m1.click();
+  assert.equal(ui.toggles.m1.getAttribute("aria-pressed"), "false");
+  assert.equal(first.shown.get(0), false);
+  ui.toggles.m1.click();
+  assert.equal(first.shown.get(0), true);
+
+  // Alt-click solo and unsolo m2
+  ui.toggles.m2.click({ altKey: true });
+  assert.equal(first.shown.get(0), false);
+  assert.equal(first.shown.get(1), true);
+  ui.toggles.m2.click({ altKey: true });
+  assert.equal(first.shown.get(0), true);
+  assert.equal(first.shown.get(1), true);
+
+  // Peel slider hides m2 (level 3 > 2)
+  ui.peel.value = "2";
+  ui.peel.dispatch("input");
+  assert.equal(first.shown.get(0), true);
+  assert.equal(first.shown.get(1), false);
+  assert.equal(ui.peel.nextElementSibling.textContent, "≤M1");
+
+  // Realistic mode disables slider and oxide toggle, enables reflections
+  ui.realistic.click();
+  assert.equal(ui.realistic.getAttribute("aria-pressed"), "true");
+  assert.equal(ui.slider.disabled, true);
+  assert.equal(ui.toggles.oxide.disabled, true);
+  assert.equal(ui.reflections.disabled, false);
+
+  // Switch version frees old viewer
+  ui.versions.v2.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(first.freed, true);
+  assert.equal(ui.versions.v2.getAttribute("aria-pressed"), "true");
+  const second = MockViewer.instances[1];
+  assert.ok(second);
+
+  handle.destroy();
+  assert.equal(second.freed, true);
+
+  // Without oxide toggle, realistic toggle should not throw
+  const uiNoOxide = makeStackHost({ withOxideToggle: false });
+  const handle2 = showScene(uiNoOxide.host, {
+    Viewer: MockViewer,
+    nearest: 0.1,
+    levelOf,
+    lowest: 1,
+    scene: makeScene("no-ox"),
+    title: "No oxide",
+    label: "No oxide 3D",
+  });
+  uiNoOxide.realistic.click();
+  assert.equal(uiNoOxide.realistic.getAttribute("aria-pressed"), "true");
+  handle2.destroy();
+});

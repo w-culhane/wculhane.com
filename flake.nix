@@ -313,6 +313,8 @@
           ./src/projects/cnn-accelerator/_figures
           ./src/projects/cnn-accelerator/nangate-license.txt
           (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "py") ./src/projects/cnn-accelerator/_simulation)
+          ./src/projects/sram/_figures
+          (nixpkgs.lib.fileset.fileFilter (f: f.hasExt "py") ./src/projects/sram/_simulation)
         ];
       };
 
@@ -454,7 +456,18 @@
           unit =
             pkgs.runCommand "wculhane-sitegen-unit-tests"
               {
-                nativeBuildInputs = [ pythonEnv ];
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [
+                    ps.brotli
+                    ps.fonttools
+                    ps.gdstk
+                    ps.jinja2
+                    ps.markdown-it-py
+                    ps.mdit-py-plugins
+                    ps.numpy
+                    ps.pillow
+                  ]))
+                ];
               }
               ''
                 LAYOUTS=${layoutsFor pkgs} PYTHONPATH=${generator} python3 -m unittest discover -s ${tests}/tests -v
