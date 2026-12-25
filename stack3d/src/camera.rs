@@ -160,10 +160,26 @@ impl Camera {
         2. * HALF_VIEW.tan() / self.view[1]
     }
 
+    /// How far away to start drawing. This is as far as it can be without cutting off any of the scene, since thin
+    /// layers would otherwise be too close together to tell which one is in front.
+    fn near(&self) -> f32 {
+        let (back, eye) = (self.axes()[2], self.eye());
+        let [width, height, top] = self.scene;
+        // Anything clear can go past the top.
+        let sides = [[0., width], [-height, 0.], [self.bottom, 1.25 * top]];
+        let least: f32 = (0..3)
+            .map(|i| {
+                let [low, high] = sides[i].map(|side| (eye[i] - side) * back[i]);
+                low.min(high)
+            })
+            .sum();
+        (0.9 * least).max(0.02 * self.distance)
+    }
+
     pub fn matrix(&self) -> Mat4 {
         let [right, up, back] = self.axes();
         let eye = self.eye();
-        let near = self.distance * 0.02;
+        let near = self.near();
         let far = self.distance + 2. * self.scene.iter().sum::<f32>();
         let focal = 1. / HALF_VIEW.tan();
         let aspect = self.view[0] / self.view[1];
@@ -799,5 +815,22 @@ mod tests {
         assert!(!sight.sees(&tile(0., -250.), HEIGHTS));
         assert!(!sight.sees(&Bounds::EMPTY, HEIGHTS));
         assert!(sight.distance_to(&near, HEIGHTS) < sight.distance_to(&tile(0., -250.), HEIGHTS));
+    }
+
+    #[test]
+    fn nothing_is_cut_off_in_front() {
+        let mut camera = camera();
+        assert!(camera.near() > 0.1 * camera.distance);
+        for (yaw, pitch, zoom) in [(0.5, 0.8, 1.), (2., 0.1, 1.), (0., 1.5, 3.), (4., 0.4, 20.)] {
+            camera.look_from(yaw, pitch);
+            camera.zoom(zoom, 400., 250.);
+            let (back, eye) = (camera.axes()[2], camera.eye());
+            for corner in 0..8 {
+                let at = |i: usize, side: [f32; 2]| side[corner >> i & 1];
+                let p = [at(0, [0., 260.]), at(1, [-250., 0.]), at(2, [0., 48.])];
+                let away = dot(back, std::array::from_fn(|i| eye[i] - p[i]));
+                assert!(away >= camera.near() || camera.near() == 0.02 * camera.distance);
+            }
+        }
     }
 }
