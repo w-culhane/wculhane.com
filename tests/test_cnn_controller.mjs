@@ -344,17 +344,17 @@ describe("src/js/viewer.js", () => {
     });
 
     // Inline wheel without modifier fires onWheelBlocked and does not pan/zoom.
-    target.dispatch("wheel", { deltaX: 0, deltaY: 100, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 10, clientY: 10 });
+    target.dispatch("wheel", { timeStamp: 0, deltaX: 0, deltaY: 100, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 10, clientY: 10 });
     assert.equal(blocked, 1);
     assert.equal(pans.length, 0);
     assert.equal(zooms.length, 0);
 
     // Expanded: trackpad two-finger scroll pans; pinch (ctrlKey) and mouse wheel notch zoom.
     requireMod = false;
-    target.dispatch("wheel", { deltaX: 12, deltaY: -8, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 10, clientY: 10 });
+    target.dispatch("wheel", { timeStamp: 1000, deltaX: 12, deltaY: -8, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 10, clientY: 10 });
     assert.deepEqual(pans, [[-12, 8]]);
-    target.dispatch("wheel", { deltaX: 0, deltaY: -10, deltaMode: 0, ctrlKey: true, metaKey: false, clientX: 10, clientY: 10 });
-    target.dispatch("wheel", { deltaX: 0, deltaY: -100, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 10, clientY: 10 });
+    target.dispatch("wheel", { timeStamp: 2000, deltaX: 0, deltaY: -10, deltaMode: 0, ctrlKey: true, metaKey: false, clientX: 10, clientY: 10 });
+    target.dispatch("wheel", { timeStamp: 3000, deltaX: 0, deltaY: -100, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 10, clientY: 10 });
     assert.equal(zooms.length, 2);
 
     handle.destroy();

@@ -3,6 +3,19 @@ import { clamp, el } from "./dom.js";
 
 export const ZOOM_STEP = 1.25;
 const DRAG_THRESHOLD = 5;
+const WHEEL_IDLE = 200; // milliseconds without a wheel event before the next one is a new gesture
+
+// Whether the first event of a wheel gesture looks like it is from a trackpad. Browsers don't say.
+function isTrackpad(e) {
+  // Firefox only says that a mouse wheel is in lines if this is read before the deltas.
+  if (e.deltaMode !== 0) return false;
+  if (e.deltaX !== 0) return true;
+  // Each notch of a mouse wheel is 120 here, even when deltaY is small. It is 3 for each pixel of some trackpads.
+  const notches = e.wheelDeltaY ?? 0;
+  if (notches && notches === -3 * e.deltaY) return true;
+  if (notches && notches % 120 === 0) return false;
+  return Math.abs(e.deltaY) < 40;
+}
 
 // Buttons shared by the flowcharts and the layout viewers
 export function button(label, action, name) {
@@ -92,6 +105,8 @@ export function bindPanZoom(target, {
   let dragging = false;
   let pinching = false;
   let dragButton = 0;
+  let wheelPans = false;
+  let wheeled = Number.NEGATIVE_INFINITY; // when the last wheel event was
   let origin = null;
   const spread = () => {
     const [a, b] = [...pointers.values()];
@@ -178,15 +193,14 @@ export function bindPanZoom(target, {
       return;
     }
     e.preventDefault();
-    if (
-      onWheelPan &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      e.deltaMode === 0 &&
-      (e.deltaX !== 0 || Math.abs(e.deltaY) < 40)
-    ) {
-      onWheelPan(-e.deltaX, -e.deltaY, e.clientX, e.clientY);
-      return;
+    if (onWheelPan && !e.ctrlKey && !e.metaKey) {
+      // Decide once for each gesture, since the size of its events changes with the speed.
+      if (e.timeStamp - wheeled > WHEEL_IDLE) wheelPans = isTrackpad(e);
+      wheeled = e.timeStamp;
+      if (wheelPans && e.deltaMode === 0) {
+        onWheelPan(-e.deltaX, -e.deltaY, e.clientX, e.clientY);
+        return;
+      }
     }
     const lines = e.deltaMode === 1 ? 16 : 1;
     const delta = clamp(e.deltaY * lines, -wheelClamp, wheelClamp);
