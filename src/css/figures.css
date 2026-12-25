@@ -202,26 +202,28 @@ figure > .viewer-bar .controls-3d :is(label, [data-group="oxide"], .views-3d) { 
     right: 0.6em;
     display: grid;
     place-items: center;
-    width: 2.5em;
-    height: 2.5em;
+    width: 3.7em;
+    height: 3.7em;
     padding: 0;
-    border: 1px solid rgba(255, 255, 255, 0.25);
+    border: 1px solid transparent;
     border-radius: 50%;
-    background: rgba(0, 0, 0, 0.55);
+    background: none;
     color: #fff;
     cursor: pointer;
-    perspective: 120px;
 }
 .chip-3d .compass-3d:hover,
 .chip-3d .compass-3d:focus-visible {
     border-color: var(--accent);
-    background: rgba(0, 0, 0, 0.78);
+    background: rgba(0, 0, 0, 0.5);
 }
 .chip-3d .compass-3d svg { position: static; width: 100%; height: 100%; pointer-events: none; }
-.chip-3d .compass-3d .north { fill: var(--accent); stroke: none; }
-.chip-3d .compass-3d .south { fill: rgba(255, 255, 255, 0.4); stroke: none; }
-.chip-3d .compass-3d .ticks { stroke: rgba(255, 255, 255, 0.45); stroke-width: 1.2; }
-.chip-3d .compass-3d text { font-size: 7.5px; font-weight: bold; fill: #fff; stroke: none; }
+.chip-3d .compass-3d .rim { fill: #8b94a0; stroke: none; }
+.chip-3d .compass-3d .face { fill: #20252c; stroke: #d5dae0; stroke-width: 1.2; }
+.chip-3d .compass-3d .north { fill: #ff5a4f; stroke: none; }
+.chip-3d .compass-3d .north.dark { fill: #d8382d; }
+.chip-3d .compass-3d .south { fill: #fff; stroke: none; }
+.chip-3d .compass-3d .south.dark { fill: #b4bbc4; }
+.chip-3d .compass-3d .dome { fill: rgba(190, 220, 255, 0.14); stroke: rgba(255, 255, 255, 0.6); stroke-width: 0.8; }
 .chip-3d .scroll-hint-3d {
     position: absolute;
     left: 50%;

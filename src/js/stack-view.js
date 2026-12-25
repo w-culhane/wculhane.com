@@ -1,5 +1,6 @@
 // The viewer for layouts in 3D, with its controls. stack3d draws the layouts, and each project's script makes
 // the scene.
+import { createCompass } from "/js/compass.js";
 import { el, svg } from "/js/dom.js";
 import { rulersOf } from "/js/rulers.js";
 import { bindExpand, bindPanZoom, createViewerDialog, ZOOM_STEP } from "/js/viewer.js";
@@ -56,20 +57,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
   const peel = bar.querySelector('[data-action="peel"]');
   const pictured = root.querySelector("img").alt;
   const overlay = svg("svg", { "aria-hidden": "true" });
-  const compassDial = svg(
-    "svg",
-    { viewBox: "-18 -18 36 36", "aria-hidden": "true" },
-    svg("path", { class: "ticks", d: "M0 -14V-11M14 0H11M0 14V11M-14 0H-11" }),
-    svg("path", { class: "north", d: "M0 -11L3.5 -2H-3.5Z" }),
-    svg("path", { class: "south", d: "M0 11L3.5 2H-3.5Z" }),
-    svg("text", { x: "0", y: "-12.5" }, "N"),
-  );
-  const compass = el("button", {
-    type: "button",
-    className: "compass-3d",
-    title: "Align north (click again for top-down)",
-  }, compassDial);
-  compass.setAttribute("aria-label", "Align north");
+  const { button: compass, turn: turnCompass } = createCompass("Face north, then see the top and all of it");
   const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   const scrollHint = el("div", {
     className: "scroll-hint-3d",
@@ -120,7 +108,7 @@ export function showScene(host, { Viewer, nearest, most, start, realistic: actua
     percent.textContent = `${Math.round(level * 100)}%`;
     zoomOut.disabled = level <= minLevel * 1.01;
     zoomIn.disabled = level >= maxLevel * 0.99;
-    compassDial.style.transform = `rotateX(${((Math.PI / 2 - pitch) * 45).toFixed(1)}deg) rotate(${((yaw * 180) / Math.PI).toFixed(1)}deg)`;
+    turnCompass(yaw, pitch);
     drawRulers();
     if (isUnfinished) draw();
     clearTimeout(timer);

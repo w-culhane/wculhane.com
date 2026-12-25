@@ -212,6 +212,7 @@
                   [
                     ./src/js/_figures/assets.py
                     ./src/js/_figures/capture.py
+                    ./src/js/compass.js
                     ./src/js/dom.js
                     ./src/js/rulers.js
                     ./src/js/stack-view.js
