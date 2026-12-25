@@ -212,6 +212,9 @@ test("frames only get less sharp when they are slow and that helps", () => {
   const part = run((sharp) => 40 * sharp ** 2);
   assert.ok(part < 1 && 40 * part ** 2 <= 24);
   assert.ok(run((sharp) => 200 * sharp ** 2) >= 0.5);
+  // On a screen that shows 60 frames each second, where one step isn't enough to be in time for an earlier one
+  const shown = (ms) => Math.ceil(ms * 0.06) / 0.06;
+  assert.ok(shown(30 * run((sharp) => shown(30 * sharp ** 2)) ** 2) < 17);
   // Limited by something else
   assert.equal(run(() => 33), 1);
 });

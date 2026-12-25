@@ -40,25 +40,30 @@ export async function loadStack3d(attempt) {
 // How sharp frames should be while the view moves, as a part of all of the pixels across, from how long they take.
 // This is for devices that are too slow to draw all of them.
 export function createPacer() {
-  let [part, before] = [1, 0];
+  let steps = 0; // down from all of the pixels
+  let first = 0; // how long frames took before it went down
   let isDone = false; // since fewer pixels didn't help, such as when the browser limits frames to save power
   let times = [];
   return {
-    get part() { return part; },
+    get part() { return STEP ** steps; },
     add(took) {
+      if (isDone) return;
       times.push(took);
-      if (isDone) times = [];
       if (times.length < SAMPLES) return;
       const pace = times.sort((a, b) => a - b)[SAMPLES / 2];
       times = [];
-      if (before && pace > 0.92 * before) {
-        part = Math.min(1, part / STEP);
-        isDone = true;
-      } else if (pace > SLOW && part * STEP >= LEAST) {
-        part *= STEP;
-        before = pace;
+      if (pace <= SLOW) {
+        first = 0;
+      } else if (STEP ** (steps + 1) >= LEAST) {
+        // Frames wait for the screen, so one step can help without it showing here. Only the last one tells.
+        first ||= pace;
+        steps += 1;
       } else {
-        before = 0;
+        if (first && pace > 0.92 * first) {
+          steps = 0;
+          isDone = true;
+        }
+        first = 0;
       }
     },
   };
