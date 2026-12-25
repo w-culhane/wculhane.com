@@ -86,7 +86,7 @@ export function rowWidths(chip) {
 
 // What fills the gaps in the rows of cells, as { kind, x, y, turn }. The layout is from before that step,
 // so this puts in the widest ones that fit, from left to right.
-export function fillGaps(chip, fillers) {
+function fillGaps(chip, fillers) {
   const placed = [];
   const [left] = chip.origin;
   const widths = rowWidths(chip);

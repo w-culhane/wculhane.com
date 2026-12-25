@@ -78,7 +78,7 @@ export const elsewhere = ({ version, block }) => (!block?.startsWith("convolver-
   ...(version === "rtl" && { control: { version, part: "control", block: "convolver-control", stage: "convolver", lane: convolverIndex(block) } }),
 });
 export const isIn = (target, group) => ["part", "block", "stage", "lane"].every((level) => target[level] === undefined || target[level] === group[level]);
-export const stageElsewhere = (target, group) => (hasDiagram(target) ? Object.entries(elsewhere(target)).find(([, other]) => isIn(other, group))?.[0] : undefined);
+const stageElsewhere = (target, group) => (hasDiagram(target) ? Object.entries(elsewhere(target)).find(([, other]) => isIn(other, group))?.[0] : undefined);
 export const scopeOf = ({ version, part, block, stage, lane, value, node }) => ({ version, part, block, stage, lane, value, node });
 export const same = (a, b) => ["version", "part", "block", "stage", "lane", "value", "node", "cell", "trace"].every((key) => a[key] === b[key]);
 export const depthOf = (target) => LEVELS.findLastIndex((level) => target[level] !== undefined);
@@ -129,7 +129,7 @@ export const placeOfValue = (value) => {
   return [row, column, panel];
 };
 export const blockOf = ({ version, part, block }) => BLOCKS[version][part][block];
-export const colorOf = ({ part, stage }) => COLORS.stages[stage] ?? COLORS.parts[part];
+const colorOf = ({ part, stage }) => COLORS.stages[stage] ?? COLORS.parts[part];
 export const roleIn = (chip, cell) => chip.adderOf.get(cell)?.role ?? OTHER_ROLE;
 
 // The names of the registers that a gate goes to, through any other gates
@@ -336,11 +336,11 @@ export function hasRoles(chip, target) {
 export const isNamed = (chip, home) => home.value !== undefined && !unitsOf(chip, home)[home.value].isRest && !unitsOf(chip, home)[home.value].isValue;
 
 // The units that are one level in from the target, if it has any
-export const unitsIn = (chip, target) => (target.value !== undefined || target.node !== undefined || target.cell !== undefined ? [] : Object.entries(unitsOf(chip, target) ?? {})
+const unitsIn = (chip, target) => (target.value !== undefined || target.node !== undefined || target.cell !== undefined ? [] : Object.entries(unitsOf(chip, target) ?? {})
   .filter(([, { of }]) => target.stage === of?.stage && target.lane === of?.lane).map(([name]) => name));
 
 // Whether a block has copies of only one kind of thing
-export function isOnly(chip, { part, block }) {
+function isOnly(chip, { part, block }) {
   const stages = new Set(chip.groups.filter((group) => group.part === part && group.block === block && group.stage).map((group) => group.stage));
   return stages.size === 1;
 }
@@ -389,7 +389,7 @@ export const selectedCellOf = (chip, target) => (
 export const traceTargetOf = (chip, target) => ({ ...target, cell: selectedCellOf(chip, target), trace: true });
 
 // Everything that a cell is in, from its layout to the smallest
-export function levelsOf(version, group) {
+function levelsOf(version, group) {
   const { part, block, stage, lane } = group;
   const levels = [{ version }, { version, part }];
   if (block && !isFlattenedBlock(version, part, block)) levels.push({ version, part, block });
@@ -543,7 +543,7 @@ export function shadesOf(chip, target) {
 }
 
 // The color and strength of a cell where the target is selected, and whether it is outside of that
-export function lookOf(chip, target) {
+function lookOf(chip, target) {
   const { version, trace, cell: selected } = target;
   const rest = (cell, strength = REST) => [COLORS.parts[groupOf(chip, cell).part], strength, true];
   if (trace) {
@@ -613,7 +613,7 @@ export function lookAt(looks, chip, target, version) {
   return looks.get(key);
 }
 
-export function isTraced(looks, chip, target, cell) {
+function isTraced(looks, chip, target, cell) {
   const { outside, style } = lookAt(looks, chip, target, target.version);
   return !outside[style[cell]];
 }
@@ -624,7 +624,7 @@ export const isInsideCell = (looks, chip, target, cell) => (target.trace
   : holds(chip, target, cell) || (!target.stage && stageElsewhere(target, groupOf(chip, cell)) !== undefined));
 
 // The nets between the stages of a block, with the stage that each comes from
-export function linksOf(chip, target) {
+function linksOf(chip, target) {
   const { links: cache } = stateOf(chip);
   const { part, block } = target;
   const key = `${part} ${block}`;
