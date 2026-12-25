@@ -1,5 +1,6 @@
 // The SRAM layouts in 3D. This turns the same data as the flat ones into layers and boxes for the 3D viewer.
-import { LOOKS, loadStack3d, showScene, showWhenNear } from "/js/stack-view.js";
+import { LOOKS } from "/js/looks.js";
+import { loadStack3d, showScene, showWhenNear } from "/js/stack-view.js";
 import { loadLayout, pathRects } from "./sram-layout.js";
 import { LAYER_COLORS } from "./sram-meta.js";
 

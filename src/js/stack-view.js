@@ -21,17 +21,6 @@ const PATIENCE = 4; // changes that could have been, while frames are fast, befo
 const [DENSE, CROWDED] = [1.75, 100_000];
 const REST = 150; // ms after it stops until it is sharp again
 
-// The color that each material reflects in daylight, from its measured optical constants
-// (refractiveindex.info). All of them are inside glass, where they reflect less than in air.
-export const LOOKS = {
-  SILICON: "#7d8290", // also doped
-  SILICIDE: "#878787", // from CoSi2 in red light, since there isn't more to go by, so it is gray
-  TUNGSTEN: "#a7a39c",
-  COPPER: "#f4c2ae",
-  NITRIDE: "#616775", // on silicon, since it is clear
-  GLASS: "#343535", // in air
-};
-
 export const rgb = hexInt;
 
 // Some browsers remember that a script failed, so each try has its own address for it.

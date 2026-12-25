@@ -269,6 +269,7 @@
                     ./src/js/_figures/controls-3d.py
                     ./src/js/compass.js
                     ./src/js/dom.js
+                    ./src/js/looks.js
                     ./src/js/rulers.js
                     ./src/js/stack-view.js
                     ./src/js/viewer.js

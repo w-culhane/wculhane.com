@@ -1,6 +1,7 @@
 // The placed and routed layouts in 3D. This turns it into layers and boxes for the 3D
 // viewer, which doesn't know anything about chips.
-import { LOOKS, loadStack3d, rgb, showScene, showWhenNear } from "/js/stack-view.js";
+import { LOOKS } from "/js/looks.js";
+import { loadStack3d, rgb, showScene, showWhenNear } from "/js/stack-view.js";
 import { COLORS } from "./cnn-colors.js";
 import { groupOf, HEIGHT, loadChip, loadLibrary, SITE, WIDTHS, wireBox } from "./cnn-gates.js";
 
