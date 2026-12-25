@@ -1,5 +1,7 @@
 // On wide screens a small map stays beside the RTL and HLS sections and marks the blocks
 // being described.
+import { observeActiveHeading } from "/js/scroll-spy.js";
+
 const MAPS = {
   "cnn-map": {
     section: "rtl-version",
@@ -40,23 +42,20 @@ const entries = [...document.querySelectorAll("main > h2, main > h3")].map((h) =
   }
   return { el: h, section: sectionId, title: h.textContent.trim() };
 });
-let last = null;
 
-function follow() {
-  // The same line as the table of contents, so that both change together.
-  const current = entries.findLast((entry) => entry.el.getBoundingClientRect().top < innerHeight * 0.2);
-  if (current === last) return;
-  last = current;
-  for (const { side, section, blocks, parts } of maps) {
-    const active = Boolean(current && current.section === section && current.title in blocks);
-    side.classList.toggle("shown", active);
-    // Keep the last highlight while the map fades out.
-    if (!active) continue;
-    const on = blocks[current.title].split(" ");
-    parts.forEach(([g, names]) => g.classList.toggle("on", names.some((name) => on.includes(name))));
-  }
-}
-
-addEventListener("scroll", follow, { passive: true });
-addEventListener("resize", follow);
-follow();
+observeActiveHeading(
+  entries,
+  (entry) => entry.el,
+  (index) => {
+    const current = entries[index];
+    for (const { side, section, blocks, parts } of maps) {
+      const active = Boolean(current && current.section === section && current.title in blocks);
+      side.classList.toggle("shown", active);
+      // Keep the last highlight while the map fades out.
+      if (!active) continue;
+      const on = blocks[current.title].split(" ");
+      parts.forEach(([g, names]) => g.classList.toggle("on", names.some((name) => on.includes(name))));
+    }
+  },
+  { includeBottom: false },
+);

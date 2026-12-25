@@ -1,9 +1,9 @@
 // The SRAM's layout, and the viewer for all of it
-import { clamp, el, svg } from "/js/dom.js";
+import { clamp, el, svg, whenNear } from "/js/dom.js";
 import { button, createViewer } from "/js/viewer.js";
 import { BLOCKS, FINAL_BLOCKS, GATE, KIND, LAYER_OF } from "./sram-meta.js";
 
-export { BLOCKS, GATE, KIND };
+export { BLOCKS, GATE, KIND, whenNear };
 
 // Wires with no name in the schematic are described without one.
 const UNNAMED = {
@@ -337,20 +337,6 @@ export function loadLayout(which) {
     layouts.set(which, promise);
   }
   return layouts.get(which);
-}
-
-// Runs once any of the elements is nearly in view.
-export function whenNear(nodes, action) {
-  if (typeof IntersectionObserver !== "function") {
-    action();
-    return;
-  }
-  const observer = new IntersectionObserver((entries) => {
-    if (!entries.some((entry) => entry.isIntersecting)) return;
-    observer.disconnect();
-    action();
-  }, { rootMargin: "600px" });
-  for (const node of Array.isArray(nodes) ? nodes : [nodes]) observer.observe(node);
 }
 
 const viewers = typeof document === "undefined" ? [] : document.querySelectorAll("#sram-viewer, #sram-viewer-final");

@@ -1,5 +1,5 @@
 // A compass for the 3D views, which is a small dial under a glass dome at the same angle as the scene
-import { el, svg } from "/js/dom.js";
+import { el, svg } from "./dom.js";
 
 const RADIUS = 13; // of the dial and dome
 const THICK = 4;

@@ -1,5 +1,6 @@
 // The SRAM page: the circuits, the maps of the blocks, and the timing
 import { el, svg } from "/js/dom.js";
+import { observeActiveHeading } from "/js/scroll-spy.js";
 import {
   BLOCKS, GATE, KIND, describe, dim, drawLayout, grow, loadLayout, locate, netAt, netRects, outline, whenNear, wireNames,
 } from "./sram-layout.js";
@@ -97,27 +98,25 @@ function buildSideMap(maps) {
   const redesign = document.getElementById("further-improvements");
   const isRedesign = (h) => Boolean(redesign && h && headings.indexOf(h) >= headings.indexOf(redesign));
   let last = null;
-  followSections = () => {
-    // The last section is too short to reach that high, so it counts at the bottom of the page.
-    const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
-    // The same line as in the table of contents
-    const line = innerHeight * (atEnd ? 1 : 0.2);
-    const heading = headings.filter((h) => h.getBoundingClientRect().top < line).pop();
-    const lit = sideSteps.get(heading) || litBy.get(heading) || "";
-    const which = Number(isRedesign(heading));
-    if (`${which} ${lit}` === last) return;
-    last = `${which} ${lit}`;
-    // The redesign's introduction has nothing to light, but keeps the map so that it doesn't blink out.
-    const shown = Boolean(lit || which);
-    side.classList.toggle("shown", shown);
-    if (!shown) return;
-    drawn.forEach(({ root }, i) => { root.style.display = i === which ? "" : "none"; });
-    drawn[which].light(lit);
-  };
+  const spy = observeActiveHeading(
+    headings,
+    (h) => h,
+    (index) => {
+      const heading = headings[index];
+      const lit = sideSteps.get(heading) || litBy.get(heading) || "";
+      const which = Number(isRedesign(heading));
+      if (`${which} ${lit}` === last) return;
+      last = `${which} ${lit}`;
+      // The redesign's introduction has nothing to light, but keeps the map so that it doesn't blink out.
+      const shown = Boolean(lit || which);
+      side.classList.toggle("shown", shown);
+      if (!shown) return;
+      drawn.forEach(({ root }, i) => { root.style.display = i === which ? "" : "none"; });
+      drawn[which].light(lit);
+    },
+  );
+  followSections = spy.update;
   document.querySelector("main").append(side);
-  addEventListener("scroll", followSections, { passive: true });
-  addEventListener("resize", followSections);
-  followSections();
 }
 
 // A circuit's layout beside its schematic. Pointing at a part of either highlights it in both.

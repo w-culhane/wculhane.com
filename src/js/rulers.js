@@ -1,5 +1,5 @@
 // Rulers along the sides of a chip, which are drawn over the 3D view
-import { clamp } from "/js/dom.js";
+import { clamp } from "./dom.js";
 
 const AWAY = 0.03; // how far they are from the chip, as a part of its longest side
 const STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100]; // between marks, in µm

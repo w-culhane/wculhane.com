@@ -1,4 +1,4 @@
-import { clamp, el } from "/js/dom.js";
+import { clamp, el, whenNear } from "/js/dom.js";
 
 const SIZE = 1024;
 const OUT_W = 512;
@@ -165,8 +165,6 @@ function start(photo) {
 const photo = new Image();
 photo.addEventListener("load", () => start(photo));
 // It's several times larger than the picture in the page, so wait until the demo is near.
-new IntersectionObserver((entries, observer) => {
-  if (!entries.some((entry) => entry.isIntersecting)) return;
-  observer.disconnect();
+whenNear(host, () => {
   photo.src = "/projects/cnn-accelerator/cnn-input-full.webp";
-}, { rootMargin: "600px" }).observe(host);
+});

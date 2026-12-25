@@ -2,6 +2,7 @@
 // vias. Everything is an instanced rectangle. The shader finds how much of each pixel a rectangle covers, so
 // that thin wires don't shimmer. Each layer of metal is first drawn by itself, as how much of each pixel is in
 // it, so that it can fade or turn into outlines as a whole.
+import { rgb } from "/js/dom.js";
 import { COLORS } from "./cnn-colors.js";
 import { HEIGHT, isLow, layerOf, ownersOf, SITE, WIDTHS } from "./cnn-gates.js";
 import { BACKGROUND } from "./cnn-shades.js";
@@ -109,7 +110,6 @@ void main() {
   o = vec4(p.rgb * (1. - hole), hole + p.a * (1. - hole)) * amounts.x;
 }`;
 
-const rgb = (color) => (color[0] === "#" ? [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16)) : color.match(/\d+/g).map(Number));
 const unit = (color) => [...rgb(color).map((v) => v / 255), 1];
 
 // The largest rectangles that fit in a shape with square corners. They overlap, so that there are no
