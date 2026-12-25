@@ -32,14 +32,15 @@ export async function loadStack3d(attempt) {
 //   later      { group: a function that adds the boxes of it to the scene, and returns the layers that they are on }
 //              for groups that aren't there until they are shown
 //   realistic  what is different with the actual materials: the floor, a group that shows, and one that can't
-export function showScene(host, { Viewer, scene, title, label, nearest, most, start, floor, fill = () => {}, later = {}, realistic: actual }) {
+//   alt        what it looks like, if that isn't the same as for the picture
+// This returns a function that changes to another { scene, title, label, alt, fill, later }.
+export function showScene(host, { Viewer, nearest, most, start, floor, realistic: actual, ...first }) {
+  let { scene, title, label, alt, fill, later } = first;
   const root = host.querySelector(".chip");
   const bar = host.querySelector(".viewer-bar");
   const [realistic, rulers, expand, fit] = ["realistic", "rulers", "expand", "fit"].map((name) => bar.querySelector(`[data-action="${name}"]`));
   const slider = bar.querySelector("input");
-  const canvas = el("canvas", {});
-  canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", root.querySelector("img").alt);
+  const pictured = root.querySelector("img").alt;
   const overlay = svg("svg", { "aria-hidden": "true" });
   const toggles = [...bar.querySelectorAll("[data-group]")];
   const viewBtns = [...bar.querySelectorAll("[data-view]")];
@@ -51,7 +52,20 @@ export function showScene(host, { Viewer, scene, title, label, nearest, most, st
   let moveFrame = 0;
   let timer = 0;
 
-  const highest = Math.max(...scene.layers.filter(({ isClear }) => !isClear).map(({ top }) => top));
+  let canvas = makeCanvas();
+  function makeCanvas() {
+    const made = el("canvas", {});
+    made.setAttribute("role", "img");
+    made.setAttribute("aria-label", alt ?? pictured);
+    made.addEventListener("webglcontextlost", (e) => {
+      if (made !== canvas) return; // it isn't used anymore
+      e.preventDefault();
+      lost = viewer ?? lost;
+      viewer = null;
+    });
+    made.addEventListener("webglcontextrestored", () => { if (made === canvas) build(); });
+    return made;
+  }
   const addBoxes = (i) => {
     const { boxes, colors = [], detail = 0 } = scene.layers[i];
     if (boxes.length) viewer.add_boxes(i, new Float32Array(boxes), new Uint32Array(colors), detail);
@@ -79,6 +93,7 @@ export function showScene(host, { Viewer, scene, title, label, nearest, most, st
       return;
     }
     const [across, down] = [root.clientWidth, root.clientHeight];
+    const highest = Math.max(...scene.layers.filter(({ isClear }) => !isClear).map(({ top }) => top));
     const lines = rulersOf({
       width: scene.width,
       depth: scene.height,
@@ -169,7 +184,7 @@ export function showScene(host, { Viewer, scene, title, label, nearest, most, st
       if (layer.isRound) viewer.round_layer(i);
       addBoxes(i);
     });
-    fill(viewer);
+    fill?.(viewer);
     if (lost) viewer.look_like(lost);
     showLayers();
     stretch();
@@ -187,7 +202,7 @@ export function showScene(host, { Viewer, scene, title, label, nearest, most, st
     el("span", { className: "touch" }, "drag to orbit · two fingers to pan and zoom"),
   );
   const body = el("div", { className: "body" }, hint);
-  const { dialog, percent, buttons: { zoomOut, zoomIn } } = createViewerDialog({
+  const { dialog, titleEl, percent, buttons: { zoomOut, zoomIn } } = createViewerDialog({
     label,
     title,
     content: [body],
@@ -203,23 +218,21 @@ export function showScene(host, { Viewer, scene, title, label, nearest, most, st
     dialog.remove();
     throw error;
   }
-  canvas.addEventListener("webglcontextlost", (e) => {
-    e.preventDefault();
-    lost = viewer ?? lost;
-    viewer = null;
-  });
-  canvas.addEventListener("webglcontextrestored", build);
-
   root.replaceChildren(canvas, overlay);
   root.classList.add("pannable");
   root.setAttribute("tabindex", "0");
+  // Add the boxes of a group that isn't there until it is shown, and return the layers that they are on.
+  const addLater = (group) => {
+    if (!later?.[group] || added.has(group)) return [];
+    added.add(group);
+    return later[group]();
+  };
   const showGroup = (group, isShown) => {
     if (isShown) hidden.delete(group);
     else hidden.add(group);
     toggles.find((toggle) => toggle.dataset.group === group).setAttribute("aria-pressed", isShown);
-    if (isShown && later[group] && !added.has(group)) {
-      added.add(group);
-      const changed = later[group]();
+    if (isShown) {
+      const changed = addLater(group);
       if (viewer) scene.layers.forEach((layer, i) => { if (changed.includes(layer)) addBoxes(i); });
     }
     showLayers();
@@ -296,6 +309,37 @@ export function showScene(host, { Viewer, scene, title, label, nearest, most, st
   root.addEventListener("dblclick", (e) => animateZoom(2, ...place(e.clientX, e.clientY)));
   new ResizeObserver(resize).observe(root);
   for (const control of bar.querySelectorAll("button, input")) control.disabled = false;
+
+  return (next) => {
+    const before = { scene, title, label, alt, fill, later, canvas, viewer, lost, groups: [...added] };
+    stop();
+    try {
+      ({ scene, title, label, alt, fill, later } = next);
+      added.clear();
+      for (const { dataset: { group } } of toggles) if (!hidden.has(group)) addLater(group);
+      // Each has its own canvas, so that the browser can free everything from the last one.
+      [viewer, lost] = [null, null];
+      canvas = makeCanvas();
+      build();
+    } catch (error) {
+      const failed = viewer === before.viewer ? null : viewer;
+      ({ scene, title, label, alt, fill, later, canvas, viewer, lost } = before);
+      added.clear();
+      for (const group of before.groups) added.add(group);
+      draw();
+      try {
+        failed?.free();
+      } catch {
+        // It can't be freed if it failed in the middle of something, such as when it ran out of memory.
+      }
+      throw error;
+    }
+    before.canvas.replaceWith(canvas);
+    titleEl.textContent = title;
+    dialog.setAttribute("aria-label", label);
+    for (const old of [before.viewer, before.lost]) old?.free();
+    before.canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
+  };
 }
 
 // Call show(host, attempt) once a figure is near, since there is a lot to load. The picture stays if it doesn't work.
