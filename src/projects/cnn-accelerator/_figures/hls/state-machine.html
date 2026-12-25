@@ -1,26 +1,26 @@
 <div class="panels">
 <div class="machine on">
 <svg class="fig" viewBox="0 0 250 370" role="group" aria-label="State machine of the HLS version. It receives the image and kernels, and then goes between filling the band and computing for each row. After the last row, it waits for the pipeline to empty and sends the results.">
-<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
-<path d="M89 42V64" class="wire" marker-end="url(#ah)"/>
+<defs><marker id="ah-hls-sm-1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<path d="M89 42V64" class="wire" marker-end="url(#ah-hls-sm-1)"/>
 <text x="98" y="58" class="muted">count received</text>
-<path d="M89 96V118" class="wire" marker-end="url(#ah)"/>
+<path d="M89 96V118" class="wire" marker-end="url(#ah-hls-sm-1)"/>
 <text x="98" y="112" class="muted">image loaded</text>
-<path d="M89 150V172" class="wire" marker-end="url(#ah)"/>
+<path d="M89 150V172" class="wire" marker-end="url(#ah-hls-sm-1)"/>
 <text x="98" y="166" class="muted">kernels loaded</text>
-<path d="M89 204V226" class="wire" marker-end="url(#ah)"/>
+<path d="M89 204V226" class="wire" marker-end="url(#ah-hls-sm-1)"/>
 <text x="98" y="220" class="muted">band full</text>
-<path d="M89 258V280" class="wire" marker-end="url(#ah)"/>
+<path d="M89 258V280" class="wire" marker-end="url(#ah-hls-sm-1)"/>
 <text x="98" y="274" class="muted">last row</text>
-<path d="M89 312V334" class="wire" marker-end="url(#ah)"/>
+<path d="M89 312V334" class="wire" marker-end="url(#ah-hls-sm-1)"/>
 <text x="98" y="328" class="muted">pipeline empty</text>
-<path d="M134 243H158V195H136" class="wire" marker-end="url(#ah)"/>
+<path d="M134 243H158V195H136" class="wire" marker-end="url(#ah-hls-sm-1)"/>
 <text x="164" y="220" class="muted">more rows</text>
-<path d="M134 345H230V183H136" class="wire" marker-end="url(#ah)"/>
+<path d="M134 345H230V183H136" class="wire" marker-end="url(#ah-hls-sm-1)"/>
 <text x="224" y="274" class="muted" text-anchor="end">next kernel</text>
-<path d="M134 135H244V357H136" class="wire dash" marker-end="url(#ah)"/>
-<path d="M44 297H26V81H42" class="wire dash" marker-end="url(#ah)"/>
-<path d="M44 351H10V27H42" class="wire dash" marker-end="url(#ah)"/>
+<path d="M134 135H244V357H136" class="wire dash" marker-end="url(#ah-hls-sm-1)"/>
+<path d="M44 297H26V81H42" class="wire dash" marker-end="url(#ah-hls-sm-1)"/>
+<path d="M44 351H10V27H42" class="wire dash" marker-end="url(#ah-hls-sm-1)"/>
 <g class="st node"><rect x="44" y="12" width="90" height="30" rx="12"/><text x="89" y="31" text-anchor="middle">st_cnt</text></g>
 <g class="st node"><rect x="44" y="66" width="90" height="30" rx="12"/><text x="89" y="85" text-anchor="middle">st_img</text></g>
 <g class="st node"><rect x="44" y="120" width="90" height="30" rx="12"/><text x="89" y="139" text-anchor="middle">st_ker</text></g>

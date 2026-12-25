@@ -1,23 +1,23 @@
 <svg class="fig" viewBox="0 0 440 358" role="img" aria-label="Block diagram of the RTL accelerator. The DRAM reader feeds the buffer manager, which keeps rows in SRAM and feeds eight convolvers. Each convolver has four multipliers, an adder, and a leaky ReLU. Two pooling units combine the results of four convolvers each for the DRAM writer.">
-<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<defs><marker id="ah-rtl-overview" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
 <rect x="4" y="8" width="74" height="46" rx="3" class="ext"/><text x="41" y="27.5" class="strong" text-anchor="middle">Input</text><text x="41" y="42.5" class="strong" text-anchor="middle">DRAM</text>
 <rect x="106" y="8" width="82" height="46" rx="3" class="box"/><text x="147" y="27.5" class="strong" text-anchor="middle">DRAM</text><text x="147" y="42.5" class="strong" text-anchor="middle">reader</text>
 <rect x="216" y="8" width="88" height="46" rx="3" class="box"/><text x="260" y="27.5" class="strong" text-anchor="middle">Buffer</text><text x="260" y="42.5" class="strong" text-anchor="middle">manager</text>
 <rect x="336" y="8" width="100" height="46" rx="3" class="box"/><text x="386" y="27.5" class="strong" text-anchor="middle">SRAM</text><text x="386" y="42.5" class="strong" text-anchor="middle">driver</text>
 <rect x="336" y="78" width="100" height="30" rx="3" class="ext"/><text x="386" y="97.0" class="strong" text-anchor="middle">SRAM</text>
-<path d="M78 31H104" class="wire" marker-end="url(#ah)"/>
-<path d="M188 31H214" class="wire" marker-end="url(#ah)"/>
-<path d="M304 31H334" class="wire" marker-end="url(#ah)" marker-start="url(#ah)"/>
-<path d="M386 54V76" class="wire" marker-end="url(#ah)" marker-start="url(#ah)"/>
-<path d="M260 54V126" class="wire" marker-end="url(#ah)"/>
-<path d="M260 90H109V126" class="wire" marker-end="url(#ah)"/>
+<path d="M78 31H104" class="wire" marker-end="url(#ah-rtl-overview)"/>
+<path d="M188 31H214" class="wire" marker-end="url(#ah-rtl-overview)"/>
+<path d="M304 31H334" class="wire" marker-end="url(#ah-rtl-overview)" marker-start="url(#ah-rtl-overview)"/>
+<path d="M386 54V76" class="wire" marker-end="url(#ah-rtl-overview)" marker-start="url(#ah-rtl-overview)"/>
+<path d="M260 54V126" class="wire" marker-end="url(#ah-rtl-overview)"/>
+<path d="M260 90H109V126" class="wire" marker-end="url(#ah-rtl-overview)"/>
 <rect x="4" y="128" width="210" height="126" rx="3" class="box"/>
 <text x="109" y="144" class="strong" text-anchor="middle">Convolvers 0 to 3</text>
 <path class="comp" d="M27.25 154h19.5v9.5h-19.5zM27.25 165h19.5v9.5h-19.5zM27.25 176h19.5v9.5h-19.5zM27.25 187h19.5v9.5h-19.5z"/><path class="times" d="M34.4 156.15l5.2 5.2m0-5.2l-5.2 5.2M34.4 167.15l5.2 5.2m0-5.2l-5.2 5.2M34.4 178.15l5.2 5.2m0-5.2l-5.2 5.2M34.4 189.15l5.2 5.2m0-5.2l-5.2 5.2"/><path d="M37 196.5V203" class="wire"/><circle cx="37" cy="211" r="8" class="box"/><text x="37" y="215" class="strong" text-anchor="middle">+</text><path d="M37 219V226" class="wire"/><rect x="17" y="226" width="40" height="18" rx="3" class="box"/><text x="37" y="239" class="strong" text-anchor="middle">ReLU</text>
 <path class="comp" d="M75.25 154h19.5v9.5h-19.5zM75.25 165h19.5v9.5h-19.5zM75.25 176h19.5v9.5h-19.5zM75.25 187h19.5v9.5h-19.5z"/><path class="times" d="M82.4 156.15l5.2 5.2m0-5.2l-5.2 5.2M82.4 167.15l5.2 5.2m0-5.2l-5.2 5.2M82.4 178.15l5.2 5.2m0-5.2l-5.2 5.2M82.4 189.15l5.2 5.2m0-5.2l-5.2 5.2"/><path d="M85 196.5V203" class="wire"/><circle cx="85" cy="211" r="8" class="box"/><text x="85" y="215" class="strong" text-anchor="middle">+</text><path d="M85 219V226" class="wire"/><rect x="65" y="226" width="40" height="18" rx="3" class="box"/><text x="85" y="239" class="strong" text-anchor="middle">ReLU</text>
 <path class="comp" d="M123.25 154h19.5v9.5h-19.5zM123.25 165h19.5v9.5h-19.5zM123.25 176h19.5v9.5h-19.5zM123.25 187h19.5v9.5h-19.5z"/><path class="times" d="M130.4 156.15l5.2 5.2m0-5.2l-5.2 5.2M130.4 167.15l5.2 5.2m0-5.2l-5.2 5.2M130.4 178.15l5.2 5.2m0-5.2l-5.2 5.2M130.4 189.15l5.2 5.2m0-5.2l-5.2 5.2"/><path d="M133 196.5V203" class="wire"/><circle cx="133" cy="211" r="8" class="box"/><text x="133" y="215" class="strong" text-anchor="middle">+</text><path d="M133 219V226" class="wire"/><rect x="113" y="226" width="40" height="18" rx="3" class="box"/><text x="133" y="239" class="strong" text-anchor="middle">ReLU</text>
 <path class="comp" d="M171.25 154h19.5v9.5h-19.5zM171.25 165h19.5v9.5h-19.5zM171.25 176h19.5v9.5h-19.5zM171.25 187h19.5v9.5h-19.5z"/><path class="times" d="M178.4 156.15l5.2 5.2m0-5.2l-5.2 5.2M178.4 167.15l5.2 5.2m0-5.2l-5.2 5.2M178.4 178.15l5.2 5.2m0-5.2l-5.2 5.2M178.4 189.15l5.2 5.2m0-5.2l-5.2 5.2"/><path d="M181 196.5V203" class="wire"/><circle cx="181" cy="211" r="8" class="box"/><text x="181" y="215" class="strong" text-anchor="middle">+</text><path d="M181 219V226" class="wire"/><rect x="161" y="226" width="40" height="18" rx="3" class="box"/><text x="181" y="239" class="strong" text-anchor="middle">ReLU</text>
-<path d="M109 254V268" class="wire" marker-end="url(#ah)"/>
+<path d="M109 254V268" class="wire" marker-end="url(#ah-rtl-overview)"/>
 <rect x="79" y="270" width="60" height="28" rx="3" class="box"/><text x="109" y="288.0" class="strong" text-anchor="middle">Pool</text>
 <rect x="226" y="128" width="210" height="126" rx="3" class="box"/>
 <text x="331" y="144" class="strong" text-anchor="middle">Convolvers 4 to 7</text>
@@ -25,11 +25,11 @@
 <path class="comp" d="M297.25 154h19.5v9.5h-19.5zM297.25 165h19.5v9.5h-19.5zM297.25 176h19.5v9.5h-19.5zM297.25 187h19.5v9.5h-19.5z"/><path class="times" d="M304.4 156.15l5.2 5.2m0-5.2l-5.2 5.2M304.4 167.15l5.2 5.2m0-5.2l-5.2 5.2M304.4 178.15l5.2 5.2m0-5.2l-5.2 5.2M304.4 189.15l5.2 5.2m0-5.2l-5.2 5.2"/><path d="M307 196.5V203" class="wire"/><circle cx="307" cy="211" r="8" class="box"/><text x="307" y="215" class="strong" text-anchor="middle">+</text><path d="M307 219V226" class="wire"/><rect x="287" y="226" width="40" height="18" rx="3" class="box"/><text x="307" y="239" class="strong" text-anchor="middle">ReLU</text>
 <path class="comp" d="M345.25 154h19.5v9.5h-19.5zM345.25 165h19.5v9.5h-19.5zM345.25 176h19.5v9.5h-19.5zM345.25 187h19.5v9.5h-19.5z"/><path class="times" d="M352.4 156.15l5.2 5.2m0-5.2l-5.2 5.2M352.4 167.15l5.2 5.2m0-5.2l-5.2 5.2M352.4 178.15l5.2 5.2m0-5.2l-5.2 5.2M352.4 189.15l5.2 5.2m0-5.2l-5.2 5.2"/><path d="M355 196.5V203" class="wire"/><circle cx="355" cy="211" r="8" class="box"/><text x="355" y="215" class="strong" text-anchor="middle">+</text><path d="M355 219V226" class="wire"/><rect x="335" y="226" width="40" height="18" rx="3" class="box"/><text x="355" y="239" class="strong" text-anchor="middle">ReLU</text>
 <path class="comp" d="M393.25 154h19.5v9.5h-19.5zM393.25 165h19.5v9.5h-19.5zM393.25 176h19.5v9.5h-19.5zM393.25 187h19.5v9.5h-19.5z"/><path class="times" d="M400.4 156.15l5.2 5.2m0-5.2l-5.2 5.2M400.4 167.15l5.2 5.2m0-5.2l-5.2 5.2M400.4 178.15l5.2 5.2m0-5.2l-5.2 5.2M400.4 189.15l5.2 5.2m0-5.2l-5.2 5.2"/><path d="M403 196.5V203" class="wire"/><circle cx="403" cy="211" r="8" class="box"/><text x="403" y="215" class="strong" text-anchor="middle">+</text><path d="M403 219V226" class="wire"/><rect x="383" y="226" width="40" height="18" rx="3" class="box"/><text x="403" y="239" class="strong" text-anchor="middle">ReLU</text>
-<path d="M331 254V268" class="wire" marker-end="url(#ah)"/>
+<path d="M331 254V268" class="wire" marker-end="url(#ah-rtl-overview)"/>
 <rect x="301" y="270" width="60" height="28" rx="3" class="box"/><text x="331" y="288.0" class="strong" text-anchor="middle">Pool</text>
-<path d="M109 298V335H170" class="wire" marker-end="url(#ah)"/>
-<path d="M331 298V328H270" class="wire" marker-end="url(#ah)"/>
+<path d="M109 298V335H170" class="wire" marker-end="url(#ah-rtl-overview)"/>
+<path d="M331 298V328H270" class="wire" marker-end="url(#ah-rtl-overview)"/>
 <rect x="172" y="310" width="96" height="44" rx="3" class="box"/><text x="220" y="328.5" class="strong" text-anchor="middle">DRAM</text><text x="220" y="343.5" class="strong" text-anchor="middle">writer</text>
-<path d="M268 342H334" class="wire" marker-end="url(#ah)"/>
+<path d="M268 342H334" class="wire" marker-end="url(#ah-rtl-overview)"/>
 <rect x="336" y="310" width="100" height="44" rx="3" class="ext"/><text x="386" y="328.5" class="strong" text-anchor="middle">Output</text><text x="386" y="343.5" class="strong" text-anchor="middle">DRAM</text>
 </svg>

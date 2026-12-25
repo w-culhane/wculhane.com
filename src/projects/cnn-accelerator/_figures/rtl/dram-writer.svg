@@ -1,5 +1,5 @@
 <svg class="fig" viewBox="0 0 440 212" role="img" aria-label="The DRAM writer. Pairs of pixels from the pooling units go around a 16-byte circular buffer. When eight are waiting, they are copied out and written to DRAM one at a time.">
-<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<defs><marker id="ah-rtl-dram-writer" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
 <g class="px slot"><path d="M112.00 64.00L112.00 38.00A68 68 0 0 1 138.02 43.18L128.07 67.20A42 42 0 0 0 112.00 64.00z"/><text x="122.73" y="55.56" text-anchor="middle"></text></g>
 <g class="px slot"><path d="M128.07 67.20L138.02 43.18A68 68 0 0 1 160.08 57.92L141.70 76.30A42 42 0 0 0 128.07 67.20z"/><text x="142.56" y="63.77" text-anchor="middle"></text></g>
 <g class="px slot"><path d="M141.70 76.30L160.08 57.92A68 68 0 0 1 174.82 79.98L150.80 89.93A42 42 0 0 0 141.70 76.30z"/><text x="157.73" y="78.94" text-anchor="middle"></text></g>
@@ -17,8 +17,8 @@
 <g class="px slot"><path d="M82.30 76.30L63.92 57.92A68 68 0 0 1 85.98 43.18L95.93 67.20A42 42 0 0 0 82.30 76.30z"/><text x="81.44" y="63.77" text-anchor="middle"></text></g>
 <g class="px slot"><path d="M95.93 67.20L85.98 43.18A68 68 0 0 1 112.00 38.00L112.00 64.00A42 42 0 0 0 95.93 67.20z"/><text x="101.27" y="55.56" text-anchor="middle"></text></g>
 <text x="112" y="109" class="count" text-anchor="middle" data-w="count">2</text><text x="112" y="124" class="muted" text-anchor="middle">waiting</text>
-<g class="sel on" data-w="arrive" transform="rotate(202.5 112 106)"><path d="M112 22V35" class="wire" marker-end="url(#ah)"/></g><text x="72.2" y="196.8" class="strong" text-anchor="middle" data-w="pool">Pool</text>
-<g class="sel" data-w="copy"><path d="M183 106H222" class="wire" marker-end="url(#ah)"/></g>
+<g class="sel on" data-w="arrive" transform="rotate(202.5 112 106)"><path d="M112 22V35" class="wire" marker-end="url(#ah-rtl-dram-writer)"/></g><text x="72.2" y="196.8" class="strong" text-anchor="middle" data-w="pool">Pool</text>
+<g class="sel" data-w="copy"><path d="M183 106H222" class="wire" marker-end="url(#ah-rtl-dram-writer)"/></g>
 <text x="326" y="87" class="strong" text-anchor="middle">being written</text>
 <g class="px copy"><rect x="226" y="94" width="25" height="24" fill="rgb(178,178,178)"/><text x="238.5" y="110" text-anchor="middle">5</text></g>
 <g class="px copy"><rect x="251" y="94" width="25" height="24" fill="rgb(198,198,198)"/><text x="263.5" y="110" text-anchor="middle">7</text></g>
@@ -28,7 +28,7 @@
 <g class="px copy"><rect x="351" y="94" width="25" height="24"/><text x="363.5" y="110" text-anchor="middle"></text></g>
 <g class="px copy"><rect x="376" y="94" width="25" height="24"/><text x="388.5" y="110" text-anchor="middle"></text></g>
 <g class="px copy"><rect x="401" y="94" width="25" height="24"/><text x="413.5" y="110" text-anchor="middle"></text></g>
-<g class="sel on" data-w="send"><path d="M326 121V157" class="wire" marker-end="url(#ah)"/></g>
+<g class="sel on" data-w="send"><path d="M326 121V157" class="wire" marker-end="url(#ah-rtl-dram-writer)"/></g>
 <rect x="214" y="161" width="224" height="26" class="in"/>
 <g class="px out"><rect x="218" y="165" width="9" height="18" fill="rgb(168,168,168)"/></g>
 <g class="px out"><rect x="227" y="165" width="9" height="18" fill="rgb(128,128,128)"/></g>

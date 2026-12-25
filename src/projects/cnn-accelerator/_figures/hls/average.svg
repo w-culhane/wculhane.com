@@ -1,5 +1,5 @@
 <svg class="fig" viewBox="0 168 440 458" role="img" aria-label="The same path with the pooling highlighted. Pipeline stages 9 to 14. Two carry-save adders reduce the four results to two numbers. Separate adders add their low and high halves, and the next stage adds the carry to the high half. The sum is divided by 4, clamped, and moved into the word that goes to the output buffer.">
-<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<defs><marker id="ah-hls-average" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
 <g transform="translate(0 168)">
 <rect x="105" y="1" width="136" height="44" rx="3" class="box"/>
 <rect x="102" y="4" width="136" height="44" rx="3" class="box"/>
@@ -9,15 +9,15 @@
 <path class="comp" d="M104 23.2h16v8h-16z"/><path class="times" d="M109.7 24.9l4.6 4.6m0-4.6l-4.6 4.6"/>
 <path class="comp" d="M104 32.4h16v8h-16z"/><path class="times" d="M109.7 34.1l4.6 4.6m0-4.6l-4.6 4.6"/>
 <path class="comp" d="M104 41.6h16v8h-16z"/><path class="times" d="M109.7 43.3l4.6 4.6m0-4.6l-4.6 4.6"/>
-<path d="M120 32H134" class="wire" marker-end="url(#ah)"/>
+<path d="M120 32H134" class="wire" marker-end="url(#ah-hls-average)"/>
 <circle cx="145" cy="32" r="9" class="box"/><text x="145" y="36" class="strong" text-anchor="middle">+</text>
-<path d="M154 32H174" class="wire" marker-end="url(#ah)"/>
+<path d="M154 32H174" class="wire" marker-end="url(#ah-hls-average)"/>
 <rect x="176" y="19.0" width="44" height="26" rx="3" class="box"/><text x="198.0" y="36.0" class="strong" text-anchor="middle">ReLU</text>
 <rect x="4" y="14" width="62" height="36" rx="3" class="box"/><text x="35.0" y="28.5" class="strong" text-anchor="middle">Image</text><text x="35.0" y="43.5" class="strong" text-anchor="middle">buffer</text>
-<path d="M66 32H94" class="wire" marker-end="url(#ah)"/>
-<path d="M241 32H262" class="wire" marker-end="url(#ah)"/>
+<path d="M66 32H94" class="wire" marker-end="url(#ah-hls-average)"/>
+<path d="M241 32H262" class="wire" marker-end="url(#ah-hls-average)"/>
 <g class="st on"><rect x="264" y="18" width="50" height="28" rx="3"/><text x="289" y="36" text-anchor="middle">Pool</text></g>
-<path d="M314 32H336" class="wire" marker-end="url(#ah)"/>
+<path d="M314 32H336" class="wire" marker-end="url(#ah-hls-average)"/>
 <rect x="338" y="14" width="98" height="36" rx="3" class="box"/><text x="387.0" y="28.5" class="strong" text-anchor="middle">Output</text><text x="387.0" y="43.5" class="strong" text-anchor="middle">buffer</text>
 </g>
 <text x="24" y="283.0" class="muted" text-anchor="end">9</text>
@@ -43,13 +43,13 @@
 <rect x="215" y="240" width="26" height="12" class="reg"/>
 <rect x="247" y="240" width="26" height="12" class="reg"/>
 <text x="280" y="250" class="muted">results</text>
-<path d="M164 252V262" class="wire" marker-end="url(#ah)"/>
-<path d="M196 252V262" class="wire" marker-end="url(#ah)"/>
-<path d="M228 252V262" class="wire" marker-end="url(#ah)"/>
-<path d="M260 252V292" class="wire" marker-end="url(#ah)"/>
+<path d="M164 252V262" class="wire" marker-end="url(#ah-hls-average)"/>
+<path d="M196 252V262" class="wire" marker-end="url(#ah-hls-average)"/>
+<path d="M228 252V262" class="wire" marker-end="url(#ah-hls-average)"/>
+<path d="M260 252V292" class="wire" marker-end="url(#ah-hls-average)"/>
 <rect x="150" y="264" width="92" height="18" rx="3" class="box"/><text x="196" y="277.0" class="strong" text-anchor="middle">CSA</text>
-<path d="M178 282V292" class="wire" marker-end="url(#ah)"/>
-<path d="M210 282V292" class="wire" marker-end="url(#ah)"/>
+<path d="M178 282V292" class="wire" marker-end="url(#ah-hls-average)"/>
+<path d="M210 282V292" class="wire" marker-end="url(#ah-hls-average)"/>
 <rect x="150" y="294" width="124" height="18" rx="3" class="box"/><text x="212" y="307.0" class="strong" text-anchor="middle">CSA</text>
 <path d="M184 312V326" class="wire"/>
 <path d="M236 312V333" class="wire"/>
@@ -57,47 +57,47 @@
 <path d="M156 333H260" class="wire"/>
 <circle cx="184" cy="326" r="2.2" class="arrow"/>
 <circle cx="236" cy="333" r="2.2" class="arrow"/>
-<path d="M144 326V348" class="wire" marker-end="url(#ah)"/>
-<path d="M156 333V348" class="wire" marker-end="url(#ah)"/>
-<path d="M248 326V348" class="wire" marker-end="url(#ah)"/>
-<path d="M260 333V348" class="wire" marker-end="url(#ah)"/>
+<path d="M144 326V348" class="wire" marker-end="url(#ah-hls-average)"/>
+<path d="M156 333V348" class="wire" marker-end="url(#ah-hls-average)"/>
+<path d="M248 326V348" class="wire" marker-end="url(#ah-hls-average)"/>
+<path d="M260 333V348" class="wire" marker-end="url(#ah-hls-average)"/>
 <circle cx="150" cy="357" r="9" class="box"/><text x="150" y="361" class="strong" text-anchor="middle">+</text>
 <circle cx="254" cy="357" r="9" class="box"/><text x="254" y="361" class="strong" text-anchor="middle">+</text>
 <text x="136" y="361" class="muted" text-anchor="end">low half</text>
 <text x="268" y="361" class="muted">high half</text>
 <path d="M150 366V412" class="wire"/>
 <circle cx="150" cy="391" r="2.2" class="arrow"/>
-<path d="M150 391H243" class="wire" marker-end="url(#ah)"/>
+<path d="M150 391H243" class="wire" marker-end="url(#ah-hls-average)"/>
 <text x="196" y="387" class="muted" text-anchor="middle">carry</text>
-<path d="M254 366V380" class="wire" marker-end="url(#ah)"/>
+<path d="M254 366V380" class="wire" marker-end="url(#ah-hls-average)"/>
 <circle cx="254" cy="391" r="9" class="box"/><text x="254" y="395" class="strong" text-anchor="middle">+</text>
 <path d="M254 400V412" class="wire"/>
 <path d="M142 413H262" class="wire" stroke-width="3"/>
 <path d="M202 413V456" class="wire"/>
 <circle cx="202" cy="420" r="2.2" class="arrow"/>
 <path d="M202 420H122" class="wire"/>
-<path d="M122 420V432" class="wire" marker-end="url(#ah)"/>
+<path d="M122 420V432" class="wire" marker-end="url(#ah-hls-average)"/>
 <circle cx="122" cy="443" r="9" class="box"/><text x="122" y="447" class="strong" text-anchor="middle">+3</text>
-<path d="M122 452V458" class="wire" marker-end="url(#ah)"/>
+<path d="M122 452V458" class="wire" marker-end="url(#ah-hls-average)"/>
 <rect x="102" y="460" width="40" height="18" rx="3" class="box"/><text x="122" y="473.0" class="strong" text-anchor="middle">&gt;&gt; 2</text>
-<path d="M202 420V458" class="wire" marker-end="url(#ah)"/>
+<path d="M202 420V458" class="wire" marker-end="url(#ah-hls-average)"/>
 <rect x="182" y="460" width="40" height="18" rx="3" class="box"/><text x="202" y="473.0" class="strong" text-anchor="middle">&gt;&gt; 2</text>
 <path d="M202 420H284" class="wire"/>
-<path d="M284 420V458" class="wire" marker-end="url(#ah)"/>
+<path d="M284 420V458" class="wire" marker-end="url(#ah-hls-average)"/>
 <rect x="262" y="460" width="44" height="18" rx="3" class="box"/><text x="284" y="473.0" class="strong" text-anchor="middle">&lt; 0</text>
 <path d="M122 478V482H148" class="wire"/>
-<path d="M148 482V494" class="wire" marker-end="url(#ah)"/>
+<path d="M148 482V494" class="wire" marker-end="url(#ah-hls-average)"/>
 <path d="M202 478V482H176" class="wire"/>
-<path d="M176 482V494" class="wire" marker-end="url(#ah)"/>
+<path d="M176 482V494" class="wire" marker-end="url(#ah-hls-average)"/>
 <text x="116" y="490" class="muted" text-anchor="end">yes</text>
 <text x="209" y="490" class="muted">no</text>
 <path d="M134 496H190L182 512H142z" class="box"/>
-<path d="M284 478V504H188" class="wire" marker-end="url(#ah)"/>
-<path d="M162 512V534" class="wire" marker-end="url(#ah)"/>
+<path d="M284 478V504H188" class="wire" marker-end="url(#ah-hls-average)"/>
+<path d="M162 512V534" class="wire" marker-end="url(#ah-hls-average)"/>
 <rect x="137" y="536" width="50" height="20" rx="3" class="box"/><text x="162" y="550.0" class="strong" text-anchor="middle">clamp</text>
 <text x="162" y="571" class="muted" text-anchor="middle">−128 to 127</text>
-<path d="M187 546H214" class="wire" marker-end="url(#ah)"/>
+<path d="M187 546H214" class="wire" marker-end="url(#ah-hls-average)"/>
 <rect x="215" y="536" width="46" height="20" rx="3" class="box"/><text x="238" y="550.0" class="strong" text-anchor="middle">+128</text>
-<path d="M238 556V600" class="wire" marker-end="url(#ah)"/>
+<path d="M238 556V600" class="wire" marker-end="url(#ah-hls-average)"/>
 <rect x="213" y="602" width="50" height="18" class="reg"/><text x="238" y="615.0" text-anchor="middle">word</text>
 </svg>

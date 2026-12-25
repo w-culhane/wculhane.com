@@ -1,25 +1,25 @@
 <svg class="fig" viewBox="0 0 440 158" role="img" aria-label="Datapath of one convolver: four pixels are multiplied by a row of the kernel, the products are added to a running total, and the total goes through the leaky ReLU.">
-<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<defs><marker id="ah-rtl-convolver" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
 <text x="24" y="14" class="muted" text-anchor="middle">pixels</text>
 <text x="90" y="14" class="muted" text-anchor="middle">kernel</text>
 <text x="170" y="14" class="muted" text-anchor="middle">products</text>
 <g data-g="1" class="on row2"><g data-v="mp0"><rect x="4" y="26" width="40" height="22" class="reg"/><text x="24" y="41" text-anchor="middle">1</text></g><g data-v="mp1"><rect x="4" y="54" width="40" height="22" class="reg"/><text x="24" y="69" text-anchor="middle">1</text></g><g data-v="mp2"><rect x="4" y="82" width="40" height="22" class="reg"/><text x="24" y="97" text-anchor="middle">2</text></g><g data-v="mp3"><rect x="4" y="110" width="40" height="22" class="reg"/><text x="24" y="125" text-anchor="middle">3</text></g></g>
 <g data-g="1" class="on row2"><g data-v="mk0"><rect x="70" y="26" width="40" height="22" class="reg"/><text x="90" y="41" text-anchor="middle">1</text></g><g data-v="mk1"><rect x="70" y="54" width="40" height="22" class="reg"/><text x="90" y="69" text-anchor="middle">1</text></g><g data-v="mk2"><rect x="70" y="82" width="40" height="22" class="reg"/><text x="90" y="97" text-anchor="middle">1</text></g><g data-v="mk3"><rect x="70" y="110" width="40" height="22" class="reg"/><text x="90" y="125" text-anchor="middle">1</text></g></g>
 <g data-g="2" class="on row1"><g data-v="pr0"><rect x="150" y="26" width="40" height="22" class="reg"/><text x="170" y="41" text-anchor="middle">0</text></g><g data-v="pr1"><rect x="150" y="54" width="40" height="22" class="reg"/><text x="170" y="69" text-anchor="middle">0</text></g><g data-v="pr2"><rect x="150" y="82" width="40" height="22" class="reg"/><text x="170" y="97" text-anchor="middle">0</text></g><g data-v="pr3"><rect x="150" y="110" width="40" height="22" class="reg"/><text x="170" y="125" text-anchor="middle">0</text></g></g>
-<text x="57" y="41" class="strong" text-anchor="middle">×</text><path d="M110 37H148" class="wire" marker-end="url(#ah)"/><path d="M190 37H204" class="wire"/>
-<text x="57" y="69" class="strong" text-anchor="middle">×</text><path d="M110 65H148" class="wire" marker-end="url(#ah)"/><path d="M190 65H204" class="wire"/>
-<text x="57" y="97" class="strong" text-anchor="middle">×</text><path d="M110 93H148" class="wire" marker-end="url(#ah)"/><path d="M190 93H204" class="wire"/>
-<text x="57" y="125" class="strong" text-anchor="middle">×</text><path d="M110 121H148" class="wire" marker-end="url(#ah)"/><path d="M190 121H204" class="wire"/>
+<text x="57" y="41" class="strong" text-anchor="middle">×</text><path d="M110 37H148" class="wire" marker-end="url(#ah-rtl-convolver)"/><path d="M190 37H204" class="wire"/>
+<text x="57" y="69" class="strong" text-anchor="middle">×</text><path d="M110 65H148" class="wire" marker-end="url(#ah-rtl-convolver)"/><path d="M190 65H204" class="wire"/>
+<text x="57" y="97" class="strong" text-anchor="middle">×</text><path d="M110 93H148" class="wire" marker-end="url(#ah-rtl-convolver)"/><path d="M190 93H204" class="wire"/>
+<text x="57" y="125" class="strong" text-anchor="middle">×</text><path d="M110 121H148" class="wire" marker-end="url(#ah-rtl-convolver)"/><path d="M190 121H204" class="wire"/>
 <path d="M204 37V121" class="wire"/>
-<path d="M204 79H220" class="wire" marker-end="url(#ah)"/>
+<path d="M204 79H220" class="wire" marker-end="url(#ah-rtl-convolver)"/>
 <circle cx="232" cy="79" r="10" class="box"/><text x="232" y="83" class="strong" text-anchor="middle">+</text>
-<path d="M242 79H260" class="wire" marker-end="url(#ah)"/>
+<path d="M242 79H260" class="wire" marker-end="url(#ah-rtl-convolver)"/>
 <g data-g="3" class="on row0"><g data-v="acc0"><rect x="262" y="68" width="46" height="22" class="reg"/><text x="285" y="83" text-anchor="middle">-4</text></g></g>
 <text x="285" y="59" class="muted" text-anchor="middle">total</text>
-<path d="M285 90V112H232V91" class="wire" marker-end="url(#ah)"/>
-<path d="M308 79H324" class="wire" marker-end="url(#ah)"/>
+<path d="M285 90V112H232V91" class="wire" marker-end="url(#ah-rtl-convolver)"/>
+<path d="M308 79H324" class="wire" marker-end="url(#ah-rtl-convolver)"/>
 <rect x="326" y="65" width="44" height="28" rx="3" class="box"/><text x="348" y="83.0" class="strong" text-anchor="middle">ReLU</text>
-<path d="M370 79H386" class="wire" marker-end="url(#ah)"/>
+<path d="M370 79H386" class="wire" marker-end="url(#ah-rtl-convolver)"/>
 <g data-g="4"><g data-v="res0"><rect x="388" y="68" width="46" height="22" class="reg"/><text x="411" y="83" text-anchor="middle">-2</text></g></g>
 <text x="411" y="59" class="muted" text-anchor="middle">result</text>
 <text x="57" y="152" class="muted" text-anchor="middle" data-row="1">row 3</text>

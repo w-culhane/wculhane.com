@@ -1,19 +1,19 @@
 <div class="panels">
 <div class="machine on">
 <svg class="fig" viewBox="0 0 250 332" role="group" aria-label="State machine of the DRAM reader. It goes through its states in order: await start, read kernel, first, middle, and last rows, and cleanup.">
-<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<defs><marker id="ah-rtl-sm-1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
 <text x="22" y="16" class="strong">DRAM reader</text>
-<path d="M88 58V80" class="wire" marker-end="url(#ah)"/>
+<path d="M88 58V80" class="wire" marker-end="url(#ah-rtl-sm-1)"/>
 <text x="97" y="74" class="muted">start</text>
-<path d="M88 112V134" class="wire" marker-end="url(#ah)"/>
+<path d="M88 112V134" class="wire" marker-end="url(#ah-rtl-sm-1)"/>
 <text x="97" y="128" class="muted">kernel read</text>
-<path d="M88 166V188" class="wire" marker-end="url(#ah)"/>
+<path d="M88 166V188" class="wire" marker-end="url(#ah-rtl-sm-1)"/>
 <text x="97" y="182" class="muted">end of row</text>
-<path d="M88 220V242" class="wire" marker-end="url(#ah)"/>
+<path d="M88 220V242" class="wire" marker-end="url(#ah-rtl-sm-1)"/>
 <text x="97" y="236" class="muted">one row left</text>
-<path d="M88 274V296" class="wire" marker-end="url(#ah)"/>
+<path d="M88 274V296" class="wire" marker-end="url(#ah-rtl-sm-1)"/>
 <text x="97" y="290" class="muted">end of row</text>
-<path d="M22 313H6V43H20" class="wire" marker-end="url(#ah)"/>
+<path d="M22 313H6V43H20" class="wire" marker-end="url(#ah-rtl-sm-1)"/>
 <g class="st node"><rect x="22" y="28" width="132" height="30" rx="12"/><text x="88.0" y="47" class="" text-anchor="middle">AWAIT_START</text></g>
 <g class="st node"><rect x="22" y="82" width="132" height="30" rx="12"/><text x="88.0" y="101" class="" text-anchor="middle">READ_KERNEL</text></g>
 <g class="st node"><rect x="22" y="136" width="132" height="30" rx="12"/><text x="88.0" y="155" class="" text-anchor="middle">READ_FIRST_ROW</text></g>
@@ -82,17 +82,17 @@ address_count == 12&#x27;h408</code></dd>
 </div>
 <div class="machine">
 <svg class="fig" viewBox="0 0 250 332" role="group" aria-label="State machine of the buffer manager. It goes through its states in order: idle, first row, active, last row, and wait for result.">
-<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<defs><marker id="ah-rtl-sm-2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
 <text x="22" y="16" class="strong">Buffer manager</text>
-<path d="M88 58V80" class="wire" marker-end="url(#ah)"/>
+<path d="M88 58V80" class="wire" marker-end="url(#ah-rtl-sm-2)"/>
 <text x="97" y="74" class="muted">start</text>
-<path d="M88 112V134" class="wire" marker-end="url(#ah)"/>
+<path d="M88 112V134" class="wire" marker-end="url(#ah-rtl-sm-2)"/>
 <text x="97" y="128" class="muted">end of row</text>
-<path d="M88 166V188" class="wire" marker-end="url(#ah)"/>
+<path d="M88 166V188" class="wire" marker-end="url(#ah-rtl-sm-2)"/>
 <text x="97" y="182" class="muted">one row left</text>
-<path d="M88 220V242" class="wire" marker-end="url(#ah)"/>
+<path d="M88 220V242" class="wire" marker-end="url(#ah-rtl-sm-2)"/>
 <text x="97" y="236" class="muted">end of row</text>
-<path d="M22 259H6V43H20" class="wire" marker-end="url(#ah)"/>
+<path d="M22 259H6V43H20" class="wire" marker-end="url(#ah-rtl-sm-2)"/>
 <g class="st node"><rect x="22" y="28" width="132" height="30" rx="12"/><text x="88.0" y="47" class="" text-anchor="middle">IDLE</text></g>
 <g class="st node"><rect x="22" y="82" width="132" height="30" rx="12"/><text x="88.0" y="101" class="" text-anchor="middle">FIRST_ROW</text></g>
 <g class="st node on"><rect x="22" y="136" width="132" height="30" rx="12"/><text x="88.0" y="155" class="" text-anchor="middle">ACTIVE</text></g>
@@ -148,14 +148,14 @@ load_end_of_row == 1&#x27;b1</code></dd>
 </div>
 <div class="machine">
 <svg class="fig" viewBox="0 0 250 332" role="group" aria-label="State machine of a convolver. It goes from idle to run to transition, and then back to run if there are more pixels or to idle if not.">
-<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<defs><marker id="ah-rtl-sm-3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
 <text x="22" y="16" class="strong">Convolver</text>
-<path d="M88 58V80" class="wire" marker-end="url(#ah)"/>
+<path d="M88 58V80" class="wire" marker-end="url(#ah-rtl-sm-3)"/>
 <text x="97" y="74" class="muted">pixels arrive</text>
-<path d="M88 112V134" class="wire" marker-end="url(#ah)"/>
+<path d="M88 112V134" class="wire" marker-end="url(#ah-rtl-sm-3)"/>
 <text x="97" y="128" class="muted">4th row</text>
-<path d="M22 151H6V43H20" class="wire" marker-end="url(#ah)"/>
-<path d="M154 151H172V97H156" class="wire" marker-end="url(#ah)"/>
+<path d="M22 151H6V43H20" class="wire" marker-end="url(#ah-rtl-sm-3)"/>
+<path d="M154 151H172V97H156" class="wire" marker-end="url(#ah-rtl-sm-3)"/>
 <text x="178" y="128" class="muted">more pixels</text>
 <g class="st node"><rect x="22" y="28" width="132" height="30" rx="12"/><text x="88.0" y="47" class="" text-anchor="middle">IDLE</text></g>
 <g class="st node on"><rect x="22" y="82" width="132" height="30" rx="12"/><text x="88.0" y="101" class="" text-anchor="middle">RUN</text></g>
@@ -191,17 +191,17 @@ load_end_of_row == 1&#x27;b1</code></dd>
 </div>
 <div class="machine">
 <svg class="fig" viewBox="0 0 250 332" role="group" aria-label="State machines of the SRAM and DRAM writers. Each one goes between idle and active.">
-<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
+<defs><marker id="ah-rtl-sm-4" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="arrow"/></marker></defs>
 <text x="22" y="16" class="strong">SRAM writer</text>
-<path d="M88 58V80" class="wire" marker-end="url(#ah)"/>
+<path d="M88 58V80" class="wire" marker-end="url(#ah-rtl-sm-4)"/>
 <text x="97" y="74" class="muted">row 5 starts</text>
-<path d="M22 97H6V43H20" class="wire" marker-end="url(#ah)"/>
+<path d="M22 97H6V43H20" class="wire" marker-end="url(#ah-rtl-sm-4)"/>
 <g class="st node"><rect x="22" y="28" width="132" height="30" rx="12"/><text x="88.0" y="47" class="" text-anchor="middle">SRAM_IDLE</text></g>
 <g class="st node"><rect x="22" y="82" width="132" height="30" rx="12"/><text x="88.0" y="101" class="" text-anchor="middle">SRAM_ACTIVE</text></g>
 <text x="22" y="160" class="strong">DRAM writer</text>
-<path d="M88 202V224" class="wire" marker-end="url(#ah)"/>
+<path d="M88 202V224" class="wire" marker-end="url(#ah-rtl-sm-4)"/>
 <text x="97" y="218" class="muted">8 pixels ready</text>
-<path d="M22 241H6V187H20" class="wire" marker-end="url(#ah)"/>
+<path d="M22 241H6V187H20" class="wire" marker-end="url(#ah-rtl-sm-4)"/>
 <g class="st node"><rect x="22" y="172" width="132" height="30" rx="12"/><text x="88.0" y="191" class="" text-anchor="middle">IDLE</text></g>
 <g class="st node on"><rect x="22" y="226" width="132" height="30" rx="12"/><text x="88.0" y="245" class="" text-anchor="middle">ACTIVE</text></g>
 </svg>
