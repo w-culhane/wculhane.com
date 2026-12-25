@@ -12,6 +12,11 @@ const [MOST, START] = [10, 3]; // how much taller than it actually is it can be,
 const MOVE = 280; // how long moving to a view takes, in ms
 const LONGEST = 32; // that a frame counts for, so that slow ones don't skip the rest of a move
 
+const SLOW = 24; // ms for each frame that is slow enough to make them less sharp while the view moves
+const SAMPLES = 8; // frames to go by before each change
+const [STEP, LEAST] = [0.8, 0.5]; // how much less sharp that makes them each time, and at most
+const REST = 150; // ms after it stops until it is sharp again
+
 // The color that each material reflects in daylight, from its measured optical constants
 // (refractiveindex.info). All of them are inside glass, where they reflect less than in air.
 export const LOOKS = {
@@ -30,6 +35,33 @@ export async function loadStack3d(attempt) {
   const { default: init, Viewer } = await import(`/js/stack3d.js${attempt ? `?try=${attempt}` : ""}`);
   await init();
   return Viewer;
+}
+
+// How sharp frames should be while the view moves, as a part of all of the pixels across, from how long they take.
+// This is for devices that are too slow to draw all of them.
+export function createPacer() {
+  let [part, before] = [1, 0];
+  let isDone = false; // since fewer pixels didn't help, such as when the browser limits frames to save power
+  let times = [];
+  return {
+    get part() { return part; },
+    add(took) {
+      times.push(took);
+      if (isDone) times = [];
+      if (times.length < SAMPLES) return;
+      const pace = times.sort((a, b) => a - b)[SAMPLES / 2];
+      times = [];
+      if (before && pace > 0.92 * before) {
+        part = Math.min(1, part / STEP);
+        isDone = true;
+      } else if (pace > SLOW && part * STEP >= LEAST) {
+        part *= STEP;
+        before = pace;
+      } else {
+        before = 0;
+      }
+    },
+  };
 }
 
 // Show a scene in a figure that has the picture and the buttons, as _figures/controls-3d.py makes.
@@ -74,6 +106,10 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   let going = null; // { view, isFit } of where it is moving to
   let timer = 0;
   let hintTimer = 0;
+  let restTimer = 0;
+  let sharpness = 1; // of the canvas now, as createPacer() has it
+  let tick = 0;
+  const pacer = createPacer();
 
   let canvas = makeCanvas();
   function makeCanvas() {
@@ -96,10 +132,19 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   const height = () => MOST ** Number(slider.value);
   const stop = () => { cancelAnimationFrame(moveFrame); moveFrame = 0; going = null; };
   const draw = () => { if (!frame) frame = requestAnimationFrame(paint); };
-  function paint() {
+  // This gets the time when it is for a frame, and not for a new size.
+  function paint(now) {
     frame = 0;
     if (!viewer) return;
+    if (now !== undefined) {
+      setSharpness(pacer.part);
+      clearTimeout(restTimer);
+      if (sharpness < 1) restTimer = setTimeout(sharpen, REST);
+    }
     const isUnfinished = viewer.draw();
+    cancelAnimationFrame(tick);
+    // The browser is ready for another frame later if this one is slow. Ones that also get something ready don't count.
+    if (now !== undefined && !isUnfinished) tick = requestAnimationFrame((next) => pacer.add(next - now));
     const level = viewer.level();
     const [minLevel, maxLevel] = viewer.level_bounds();
     const [, , , yaw, pitch] = viewer.view();
@@ -111,6 +156,18 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
     if (isUnfinished) draw();
     clearTimeout(timer);
     timer = setTimeout(prepare, 50);
+  }
+  const fitCanvas = () => viewer.resize(root.clientWidth, root.clientHeight, sharpness * Math.min(devicePixelRatio, 2));
+  function setSharpness(next) {
+    if (next === sharpness || !root.clientWidth || !root.clientHeight) return;
+    sharpness = next;
+    fitCanvas();
+  }
+  function sharpen() {
+    if (!viewer) return;
+    setSharpness(1);
+    cancelAnimationFrame(frame);
+    paint();
   }
   function drawRulers() {
     if (rulers.getAttribute("aria-pressed") !== "true") {
@@ -184,7 +241,7 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   });
   const resize = () => {
     if (!viewer || !root.clientWidth || !root.clientHeight) return;
-    viewer.resize(root.clientWidth, root.clientHeight, Math.min(devicePixelRatio, 2));
+    fitCanvas();
     cancelAnimationFrame(frame);
     paint(); // now, since this clears the canvas and the next frame would be too late
   };
@@ -434,10 +491,12 @@ export function showScene(host, { Viewer, nearest, levelOf, lowest, getVersion, 
   return {
     destroy() {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(tick);
       frame = 0;
       stop();
       clearTimeout(timer);
       clearTimeout(hintTimer);
+      clearTimeout(restTimer);
       observer.disconnect();
       controls.destroy();
       for (const old of [viewer, lost]) old?.free();

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { showScene } from "../src/js/stack-view.js";
+import { createPacer, showScene } from "../src/js/stack-view.js";
 import { makeNode } from "./cnn_test_helpers.mjs";
 
 class MockViewer {
@@ -198,4 +198,20 @@ test("showScene layer toggles, alt-click solo/unsolo, peel, realistic with/witho
   uiNoOxide.realistic.click();
   assert.equal(uiNoOxide.realistic.getAttribute("aria-pressed"), "true");
   handle2.destroy();
+});
+
+test("frames only get less sharp when they are slow and that helps", () => {
+  // Draw many frames that each take some time for how sharp they are, and get how sharp that ends up.
+  const run = (timeOf) => {
+    const pacer = createPacer();
+    for (let i = 0; i < 200; i += 1) pacer.add(timeOf(pacer.part));
+    return pacer.part;
+  };
+  assert.equal(run(() => 16), 1);
+  // Mostly from pixels
+  const part = run((sharp) => 40 * sharp ** 2);
+  assert.ok(part < 1 && 40 * part ** 2 <= 24);
+  assert.ok(run((sharp) => 200 * sharp ** 2) >= 0.5);
+  // Limited by something else
+  assert.equal(run(() => 33), 1);
 });
