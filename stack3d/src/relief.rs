@@ -1,4 +1,5 @@
-//! A picture of how high things are from straight above, for darkening what is near taller things.
+//! Pictures of how high things are from straight above, for darkening what is near taller things. One is of
+//! what is around where the viewer looks, and the other is of the whole scene, for what is past that.
 
 use web_sys::{
     WebGl2RenderingContext as Gl, WebGlFramebuffer, WebGlProgram, WebGlTexture,
@@ -10,7 +11,7 @@ use crate::geometry::Bounds;
 const PIXELS: i32 = 2048; // along each side
 const LEVELS: i32 = 12; // down to one pixel
 const REACH: f32 = 4.; // the least that it covers, times the distance to the viewer
-const MOVE: f32 = 0.125; // how much of its size the view can move before it does
+const MOVE: f32 = 0.125; // how much of its size the view can move before it does, and the steps that it moves by
 
 /// What is in the picture, which only has to be drawn again when that isn't enough
 pub struct Contents {
@@ -36,14 +37,17 @@ pub struct Relief {
     pub program: WebGlProgram,
     pub region: Option<WebGlUniformLocation>,
     pub height: Option<WebGlUniformLocation>,
+    unit: u32,
     frame: WebGlFramebuffer,
     texture: WebGlTexture,
     pub contents: Option<Contents>,
 }
 
 impl Relief {
-    pub fn new(gl: &Gl, program: WebGlProgram) -> Result<Relief, String> {
+    /// `unit` is the number of the texture for the shader.
+    pub fn new(gl: &Gl, program: WebGlProgram, unit: u32) -> Result<Relief, String> {
         let texture = gl.create_texture().ok_or("no texture")?;
+        gl.active_texture(Gl::TEXTURE0 + unit);
         gl.bind_texture(Gl::TEXTURE_2D, Some(&texture));
         // Smaller steps than 256 for the whole height keep it from having bands. Most devices can draw
         // on the first one, and all of them can on the second.
@@ -72,6 +76,7 @@ impl Relief {
             region: gl.get_uniform_location(&program, "region"),
             height: gl.get_uniform_location(&program, "height"),
             program,
+            unit,
             frame,
             texture,
             contents: None,
@@ -92,6 +97,7 @@ impl Relief {
     /// Go back to drawing the view.
     pub fn finish(&self, gl: &Gl) {
         gl.bind_framebuffer(Gl::FRAMEBUFFER, None);
+        gl.active_texture(Gl::TEXTURE0 + self.unit);
         gl.bind_texture(Gl::TEXTURE_2D, Some(&self.texture));
         gl.generate_mipmap(Gl::TEXTURE_2D);
         gl.enable(Gl::DEPTH_TEST);
@@ -99,34 +105,37 @@ impl Relief {
     }
 }
 
-/// The region to have a picture of: all of a scene (with its width and height), or a part around where
-/// the viewer looks. It stays the same as before while that still works, and moves by whole pixels, so
-/// that nothing seems to move in it.
+/// The region with all of a scene, from its width and height
+pub fn whole([width, height]: [f32; 2]) -> [f32; 3] {
+    let size = width.max(height);
+    [(width - size) / 2., (-height - size) / 2., size]
+}
+
+/// The region around where the viewer looks to have a picture of, or none from so far away that the one of
+/// everything is as good. It stays the same as before while that still works. It moves by enough pixels at
+/// once that the smaller versions of the picture also move by whole pixels, so that nothing seems to move in them.
 pub fn region(
     [x, y]: [f32; 2],
     distance: f32,
-    [width, height]: [f32; 2],
+    extent: [f32; 2],
     before: Option<[f32; 3]>,
-) -> [f32; 3] {
-    let whole = width.max(height);
+) -> Option<[f32; 3]> {
     let least = REACH * distance;
+    if 2. * least > whole(extent)[2] {
+        return None;
+    }
     if let Some(old) = before {
         let [a, b, size] = old;
         let limit = MOVE * size;
         let near = (x - a - size / 2.).abs() < limit && (y - b - size / 2.).abs() < limit;
-        if (least < size || size >= whole)
-            && (size < 3. * least && near || size >= whole && 3. * least > whole)
-        {
-            return old;
+        if near && least < size && size < 3. * least {
+            return before;
         }
     }
     let size = 2f32.powf(least.log2().floor() + 1.);
-    if size >= whole {
-        return [(width - whole) / 2., (-height - whole) / 2., whole];
-    }
-    let pixel = size / PIXELS as f32;
-    let snap = |middle: f32| ((middle - size / 2.) / pixel).round() * pixel;
-    [snap(x), snap(y), size]
+    let step = MOVE * size;
+    let snap = |middle: f32| ((middle - size / 2.) / step).round() * step;
+    Some([snap(x), snap(y), size])
 }
 
 pub fn overlaps([x, y, size]: [f32; 3], bounds: &Bounds) -> bool {
@@ -144,24 +153,45 @@ mod tests {
     const SCENE: [f32; 2] = [260., 250.];
 
     #[test]
-    fn far_away_has_the_whole_scene() {
-        let whole = region([130., -125.], 400., SCENE, None);
-        assert_eq!(whole, [0., -255., 260.]);
-        assert_eq!(region([10., -20.], 300., SCENE, Some(whole)), whole);
+    fn far_away_only_needs_the_whole_scene() {
+        assert_eq!(whole(SCENE), [0., -255., 260.]);
+        assert_eq!(region([130., -125.], 40., SCENE, None), None);
+        let near = region([130., -125.], 32., SCENE, None);
+        assert!(near.unwrap()[2] <= 260.);
+        assert_eq!(region([130., -125.], 33., SCENE, near), None);
     }
 
     #[test]
     fn close_up_has_what_is_around_the_middle_of_the_view() {
-        let near = region([100., -100.], 5., SCENE, None);
+        let at = |x, distance, before| region([x, -100.], distance, SCENE, before).unwrap();
+        let near = at(100., 5., None);
         let [x, y, size] = near;
         assert_eq!(size, 32.);
-        assert!((x + 16. - 100.).abs() < 0.02 && (y + 16. + 100.).abs() < 0.02);
-        assert_eq!(region([101., -99.], 5.5, SCENE, Some(near)), near);
-        let moved = region([110., -100.], 5., SCENE, Some(near));
-        assert!((moved[0] + 16. - 110.).abs() < 0.02);
-        assert_eq!(((moved[0] - x) * 64.).fract(), 0.);
-        assert_eq!(region([100., -100.], 9., SCENE, Some(near))[2], 64.);
-        assert!(region([100., -100.], 2., SCENE, Some(near))[2] < 32.);
+        assert!((x + 16. - 100.).abs() <= 2. && (y + 16. + 100.).abs() <= 2.);
+        assert_eq!(at(101., 5.5, Some(near)), near);
+        let moved = at(110., 5., Some(near));
+        assert!((moved[0] + 16. - 110.).abs() <= 2.);
+        // 256 pixels, which are one in the smallest version that is used
+        assert_eq!(((moved[0] - x) / 4.).fract(), 0.);
+        assert_eq!(at(100., 9., Some(near))[2], 64.);
+        assert!(at(100., 2., Some(near))[2] < 32.);
+    }
+
+    #[test]
+    fn it_always_goes_as_far_as_the_shader_needs() {
+        let mut before = None;
+        for i in 0..2000 {
+            let distance = 1.5 + 30. * (0.5 + 0.5 * (i as f32 * 0.013).sin());
+            let target = [
+                130. + 90. * (i as f32 * 0.017).cos(),
+                -125. + i as f32 * 0.05,
+            ];
+            before = region(target, distance, SCENE, before);
+            let Some([x, y, size]) = before else { continue };
+            for (middle, low) in target.into_iter().zip([x, y]) {
+                assert!((middle - low).min(low + size - middle) >= 1.5 * distance);
+            }
+        }
     }
 
     #[test]
@@ -184,7 +214,7 @@ mod tests {
     #[test]
     fn a_step_back_does_not_change_the_size_again() {
         let mut now = region([100., -100.], 7.9, SCENE, None);
-        now = region([100., -100.], 8.1, SCENE, Some(now));
-        assert_eq!(region([100., -100.], 7.9, SCENE, Some(now)), now);
+        now = region([100., -100.], 8.1, SCENE, now);
+        assert_eq!(region([100., -100.], 7.9, SCENE, now), now);
     }
 }

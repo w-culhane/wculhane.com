@@ -5,9 +5,12 @@ uniform highp float shine; // or 0 for flat colors
 uniform float clear; // how much to show of a clear layer, or 0 for others
 uniform bool is_reflecting; // whether to show the long lights in what is shiny or clear
 uniform vec3 lamp; // the direction of it
-uniform highp vec3 region; // the lowest x and y of the picture of the heights, and its size
+uniform highp vec3 region; // the lowest x and y of the picture of the heights around the focus, and its size
+uniform highp vec3 whole; // the same for the picture of everything
+uniform highp vec3 focus; // the x and y of where the viewer looks, and how far away that is
 uniform highp float highest; // what 1 is in it
 uniform highp sampler2D heights;
+uniform highp sampler2D all_heights;
 uniform highp vec2 fade; // the bottom of the base and where it starts to fade out, or the same for others
 
 in vec4 shade;
@@ -29,9 +32,18 @@ const float NEAR[3] = float[](0.7, 0.2, 0.06);
 const vec2 WAYS[6] = vec2[](vec2(0.97, 0.26), vec2(0.26, 0.97), vec2(-0.71, 0.71), vec2(-0.97, -0.26), vec2(-0.26, -0.97), vec2(0.71, -0.71));
 const float DARK = 1.6; // how much darker things get between taller ones
 
-// How much taller things are at a place in the picture
-highp float above(highp vec2 place, float level) {
-    highp float height = textureLod(heights, place, level).r;
+// Which smaller version of a picture to use, where the pixels are as far apart as the places to look in are.
+// Otherwise, the edges of things leave lines.
+float level_of(highp sampler2D picture, highp float size, float away) {
+    return max(log2(away * float(textureSize(picture, 0).x) / size) + 0.2, 0.0);
+}
+
+// How much taller things are at a place. `near` is how much of that is from the picture around the focus,
+// and the levels are of that picture and of the one of everything.
+highp float above(highp vec2 place, float near, vec2 levels) {
+    highp float height = 0.0;
+    if (near > 0.0) height += near * textureLod(heights, (place - region.xy) / region.z, levels.x).r;
+    if (near < 1.0) height += (1.0 - near) * textureLod(all_heights, (place - whole.xy) / whole.z, levels.y).r;
     // The heights aren't exact, so ignore what is about the same.
     return max(height * height * highest - spot.z - 0.012 * height * highest - 0.004, 0.0);
 }
@@ -39,28 +51,32 @@ highp float above(highp vec2 place, float level) {
 // How much light is left between the taller things around a face
 float open(vec3 facing) {
     highp vec2 out_of = facing.xy;
-    highp vec2 start = spot.xy + 0.03 * out_of / region.z;
-    highp float pixels = float(textureSize(heights, 0).x) / region.z;
+    highp vec2 start = spot.xy + 0.03 * out_of;
+    // The picture around the focus always goes at least 1.5 times as far as that is away. All of this is from
+    // where the viewer is instead of what the picture has now, so that nothing jumps when that changes.
+    highp vec2 aside = abs(spot.xy - focus.xy) / focus.z;
+    float inside = 1.0 - smoothstep(0.9, 1.35, max(aside.x, aside.y));
+    inside *= 1.0 - smoothstep(0.09, 0.125, focus.z / whole.z); // it isn't there from farther away
     float taken = 0.0;
-    int count = 0;
+    float count = 0.0;
     // The closest ones are too close to tell apart from far away, or on something about as thin as a pixel.
     int rings = shade.a < 0.7 ? 1 : 3;
     for (int ring = 0; ring < rings; ring++) {
         float away = NEAR[ring];
-        if (ring > 0 && away * pixels < 1.5) break;
-        // Each one is from a smaller version of the picture where the pixels are as far apart as the
-        // places are. Otherwise, the edges of things leave lines.
-        float level = max(log2(away * float(pixels)) + 0.2, 0.0);
+        float seen = ring > 0 ? 1.0 - smoothstep(80.0, 110.0, focus.z / away) : 1.0;
+        if (seen == 0.0) break;
+        float near = inside * (1.0 - smoothstep(0.35, 0.5, away / focus.z)); // or it would go past the picture
+        vec2 levels = vec2(level_of(heights, region.z, away), level_of(all_heights, whole.z, away));
         for (int i = 0; i < 6; i++) {
             highp vec2 way = ring == 1 ? vec2(-WAYS[i].y, WAYS[i].x) : WAYS[i];
             if (dot(way, out_of) < 0.0) way = -way; // not into what the face is on
-            highp float up = above(start + away * way / region.z, level);
-            taken += up / sqrt(up * up + away * away);
-            count++;
+            highp float up = above(start + away * way, near, levels);
+            taken += seen * up / sqrt(up * up + away * away);
+            count += seen;
         }
     }
-    vec2 edge = smoothstep(0.0, 0.05, 0.5 - abs(spot.xy - 0.5));
-    return exp(-DARK * edge.x * edge.y * taken / float(count));
+    vec2 edge = smoothstep(0.0, 0.05, 0.5 - abs((spot.xy - whole.xy) / whole.z - 0.5));
+    return exp(-DARK * edge.x * edge.y * taken / count);
 }
 
 // How much of the light a shiny face reflects from this angle, by Schlick's version of Fresnel

@@ -12,7 +12,7 @@ use web_sys::{
 
 use crate::camera::{Camera, Mat4};
 use crate::geometry::{Bounds, Grid, Rect, sort};
-use crate::relief::{Contents, Relief, overlaps, region};
+use crate::relief::{Contents, Relief, overlaps, region, whole};
 use crate::scene::{FLOOR, Kind, Layer, Place, Places, exposure, flip, light, linear};
 
 const VERTICES: i32 = 18; // two triangles for each of three faces
@@ -51,8 +51,10 @@ struct Inside {
 pub struct Renderer {
     gl: Gl,
     program: WebGlProgram,
-    relief: Relief,
-    region: Option<WebGlUniformLocation>, // of the relief
+    relief: Relief,                       // around where the viewer looks
+    all_relief: Relief,                   // of everything
+    region: Option<WebGlUniformLocation>, // of the first one
+    focus: Option<WebGlUniformLocation>,
     highest: Option<WebGlUniformLocation>,
     matrix: Option<WebGlUniformLocation>,
     eye: Option<WebGlUniformLocation>,
@@ -133,7 +135,8 @@ impl Renderer {
             include_str!("relief.vert"),
             include_str!("relief.frag"),
         )?;
-        let relief = Relief::new(&gl, flat)?;
+        let relief = Relief::new(&gl, flat.clone(), 0)?;
+        let all_relief = Relief::new(&gl, flat, 1)?;
         gl.use_program(Some(&program));
         for location in 0..2 {
             gl.vertex_attrib_divisor(location, 1);
@@ -145,6 +148,10 @@ impl Renderer {
         gl.clear_color(0., 0., 0., 1.);
         let uniform = |name| gl.get_uniform_location(&program, name);
         gl.uniform1f(uniform("seen").as_ref(), SEEN);
+        gl.uniform1i(uniform("heights").as_ref(), 0);
+        gl.uniform1i(uniform("all_heights").as_ref(), 1);
+        let [x, y, size] = whole([width, height]);
+        gl.uniform3f(uniform("whole").as_ref(), x, y, size);
         Ok(Renderer {
             matrix: uniform("matrix"),
             eye: uniform("eye"),
@@ -159,8 +166,10 @@ impl Renderer {
             reflecting: uniform("is_reflecting"),
             fade: uniform("fade"),
             region: uniform("region"),
+            focus: uniform("focus"),
             highest: uniform("highest"),
             relief,
+            all_relief,
             program,
             extent: [width, height],
             area: width * height,
@@ -281,6 +290,8 @@ impl Renderer {
         gl.uniform3fv_with_f32_array(self.eye.as_ref(), &camera.eye());
         gl.uniform3fv_with_f32_array(self.lamp.as_ref(), &camera.lamp());
         gl.uniform1f(self.pixel.as_ref(), camera.pixel());
+        let [x, y] = camera.target();
+        gl.uniform3f(self.focus.as_ref(), x, y, camera.distance());
         gl.uniform1i(self.reflecting.as_ref(), self.reflects.into());
         gl.uniform1f(self.highest.as_ref(), self.highest() * self.stretch);
 
@@ -375,15 +386,19 @@ impl Renderer {
         order
     }
 
-    /// Update the picture of the heights around where the camera looks, if it isn't still right.
-    /// Only shiny layers use it.
+    /// Update the pictures of the heights, if they aren't still right. Only shiny layers use them.
     fn draw_relief(&mut self, camera: &Camera, order: &[usize]) {
-        let layers = &self.layers;
-        if !layers.iter().any(|layer| layer.visible && layer.shine > 0.) {
+        let is_used = |layer: &Layer| layer.visible && layer.shine > 0.;
+        if !self.layers.iter().any(is_used) {
             return;
         }
+        self.draw_all_relief(order);
+        let layers = &self.layers;
         let before = self.relief.contents.as_ref().map(|now| now.region);
-        let region = region(camera.target(), camera.distance(), self.extent, before);
+        let around = region(camera.target(), camera.distance(), self.extent, before);
+        let Some(region) = around else {
+            return;
+        };
         let pixel = SEEN * camera.pixel() * camera.distance();
         let mut tiles = self.close(camera, 1.);
         tiles.retain(|tile| {
@@ -412,11 +427,36 @@ impl Renderer {
             }
         }
 
-        let (gl, relief) = (&self.gl, &self.relief);
+        self.paint_relief(&self.relief, &contents, order);
+        let [x, y, size] = region;
+        self.gl.uniform3f(self.region.as_ref(), x, y, size);
+        self.relief.contents = Some(contents);
+    }
+
+    /// The one of everything leaves out what is too small to see from far away, so moving never changes it.
+    fn draw_all_relief(&mut self, order: &[usize]) {
+        let contents = Contents {
+            region: whole(self.extent),
+            layers: (self.layers.iter())
+                .map(|l| l.visible && !l.clear)
+                .collect(),
+            batches: self.batches.iter().map(|b| b.detail == 0.).collect(),
+            tiles: vec![],
+        };
+        let now = self.all_relief.contents.as_ref();
+        if !now.is_some_and(|now| now.covers(&contents)) {
+            self.paint_relief(&self.all_relief, &contents, order);
+            self.all_relief.contents = Some(contents);
+        }
+    }
+
+    /// Draw a picture of the heights of some contents.
+    fn paint_relief(&self, relief: &Relief, contents: &Contents, order: &[usize]) {
+        let (gl, region) = (&self.gl, contents.region);
         let highest = self.highest();
         relief.start(gl, region);
         for &layer in order.iter().filter(|&&layer| contents.layers[layer]) {
-            let height = (layers[layer].top.max(0.) / highest).sqrt();
+            let height = (self.layers[layer].top.max(0.) / highest).sqrt();
             gl.uniform1f(relief.height.as_ref(), height);
             for (batch, _) in (self.batches.iter().zip(&contents.batches))
                 .filter(|(batch, is_seen)| batch.layer == layer && **is_seen)
@@ -434,9 +474,6 @@ impl Renderer {
         }
         relief.finish(gl);
         gl.use_program(Some(&self.program));
-        let [x, y, size] = region;
-        gl.uniform3f(self.region.as_ref(), x, y, size);
-        self.relief.contents = Some(contents);
     }
 
     /// The lowest and highest z of anything that is repeated

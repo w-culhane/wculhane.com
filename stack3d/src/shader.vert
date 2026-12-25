@@ -13,7 +13,6 @@ uniform float pixel; // the size of a pixel at a distance of 1
 uniform float detail; // the length that has to be large enough to see, or 0
 uniform float shine; // or 0 for flat colors
 uniform vec3 light; // how much gets to the bottom and top of the sides, and to the top, if it is shiny
-uniform vec3 region; // the lowest x and y of the picture of the heights, and its size
 uniform mediump float clear; // above 0 for a clear layer
 uniform vec2 fade; // the bottom of the base and where it starts to fade out, or the same for others
 uniform bool is_round; // whether to draw cylinders
@@ -25,7 +24,7 @@ out vec3 within; // where it is from the middle of the box
 flat out vec3 half_box;
 out vec3 toward; // from the face to the viewer
 out float bright; // how much light gets there
-out vec3 spot; // where it is in the picture of the heights, and its height
+out vec3 spot; // where it is
 
 const vec2 CORNERS[6] = vec2[](vec2(-1, -1), vec2(1, -1), vec2(1, 1), vec2(-1, -1), vec2(1, 1), vec2(-1, 1));
 const vec3 LIGHT = vec3(0.72, 0.52, 1.0); // on the faces across x, y, and z
@@ -75,7 +74,7 @@ void main() {
     toward = eye - point;
     within = half_size * place;
     half_box = half_size;
-    spot = vec3((point.xy - region.xy) / region.z, point.z);
+    spot = point;
     bright = is_top ? light.z : place.z > 0.0 ? light.y : light.x;
     // Details fade in, so that they don't appear all at once.
     if (detail > 0.0) shade.a *= smoothstep(seen, 2.0 * seen, detail / (pixel * distance(eye, middle)));
